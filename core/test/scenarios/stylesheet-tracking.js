@@ -64,6 +64,34 @@ function getSortedStylesheetContents(stylesheets) {
     .sort((a, b) => a.localeCompare(b));
 }
 
+/**
+ * Custom gatherer that enables `DOM` and `CSS` and intentionally omits disabling them.
+ */
+class LeakingCustomGatherer extends BaseGatherer {
+  /** @type {LH.Gatherer.GathererMeta} */
+  meta = {
+    supportedModes: ['snapshot', 'navigation'],
+  };
+
+  /** @type {boolean|undefined} */
+  domEnabled = undefined;
+  /** @type {boolean|undefined} */
+  cssEnabled = undefined;
+
+  /**
+   * @param {LH.Gatherer.Context} context
+   * @return {Promise<LH.Artifacts['Stylesheets']>}
+   */
+  async getArtifact(context) {
+    const session = context.driver.defaultSession;
+    await session.sendCommand('DOM.enable');
+    await session.sendCommand('CSS.enable');
+    this.domEnabled = session.isDomainEnabled?.('DOM');
+    this.cssEnabled = session.isDomainEnabled?.('CSS');
+    return [];
+  }
+}
+
 describe('User flow stylesheet tracking', function() {
   // eslint-disable-next-line no-invalid-this
   this.timeout(120_000);
@@ -204,30 +232,34 @@ describe('User flow stylesheet tracking', function() {
       expect(getSortedStylesheetContents(customStylesheets)).toEqual(expectedStylesheets);
     });
 
-  it('collects stylesheets in standalone config when CSSUsage runs first',
-    async () => {
-      const pageUrl = `${state.serverBaseUrl}/start.html`;
-      await state.page.goto(pageUrl, {waitUntil: ['networkidle0']});
+  it('resets CSS domain for out-of-order standalone config after leaking gatherer', async () => {
+    const pageUrl = `${state.serverBaseUrl}/start.html`;
+    await state.page.goto(pageUrl, {waitUntil: ['networkidle0']});
 
-      const {artifacts} = await snapshotGather(state.page, {
-        config: {
-          artifacts: [
-            {id: 'CSSUsage', gatherer: 'css-usage'},
-            {id: 'Stylesheets', gatherer: 'stylesheets'},
-          ],
-        },
-      });
-
-      expect(getSortedStylesheetContents(artifacts.Stylesheets)).toEqual([
-        'body {\n  border: 5px solid black;\n}',
-        'h1 {color: gray}',
-      ]);
-
-      const headerStyleSheetIds = artifacts.Stylesheets
-        .map(s => s.header.styleSheetId)
-        .sort((a, b) => a.localeCompare(b));
-      const usageStyleSheetIds = Array.from(new Set(artifacts.CSSUsage.map(r => r.styleSheetId)))
-        .sort((a, b) => a.localeCompare(b));
-      expect(usageStyleSheetIds).toEqual(headerStyleSheetIds);
+    const leakingGatherer = new LeakingCustomGatherer();
+    const {artifacts} = await snapshotGather(state.page, {
+      config: {
+        artifacts: [
+          {id: 'LeakingCustomGatherer', gatherer: {instance: leakingGatherer}},
+          {id: 'CSSUsage', gatherer: 'css-usage'},
+          {id: 'Stylesheets', gatherer: 'stylesheets'},
+        ],
+      },
     });
+
+    expect(leakingGatherer.domEnabled).toBe(true);
+    expect(leakingGatherer.cssEnabled).toBe(true);
+
+    expect(getSortedStylesheetContents(artifacts.Stylesheets)).toEqual([
+      'body {\n  border: 5px solid black;\n}',
+      'h1 {color: gray}',
+    ]);
+
+    const headerStyleSheetIds = artifacts.Stylesheets
+      .map(s => s.header.styleSheetId)
+      .sort((a, b) => a.localeCompare(b));
+    const usageStyleSheetIds = Array.from(new Set(artifacts.CSSUsage.map(r => r.styleSheetId)))
+      .sort((a, b) => a.localeCompare(b));
+    expect(usageStyleSheetIds).toEqual(headerStyleSheetIds);
+  });
 });
