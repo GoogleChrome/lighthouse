@@ -26,6 +26,7 @@
 
 import log from '../lib/lighthouse-logger.js';
 import {LighthouseError} from '../lib/lh-error.js';
+import {sharedDomCssDomainSymbol} from './base-gatherer.js';
 import {Sentry} from '../lib/sentry.js';
 import {throwIfPageHung} from './driver/wait-for-condition.js';
 
@@ -39,6 +40,15 @@ const FATAL_GATHER_ERROR_CODES = new Set(['PAGE_HUNG', 'TARGET_CRASHED']);
 function mightBePageHang(err) {
   if (err instanceof LighthouseError) return err.code === 'PROTOCOL_TIMEOUT';
   return /** @type {any} */ (err)?.protocolError === 'Execution was terminated';
+}
+
+/**
+ * @param {LH.Gatherer.AnyGathererInstance|undefined} gatherer
+ * @return {boolean}
+ */
+function usesSharedDomCssDomain(gatherer) {
+  return Boolean(gatherer && sharedDomCssDomainSymbol in gatherer &&
+    gatherer[sharedDomCssDomainSymbol]);
 }
 
 /**
@@ -136,13 +146,13 @@ async function collectPhaseArtifacts(options) {
   /** @type {Promise<any> | undefined} */
   let fatalGatherErrorPromise;
 
-  for (const artifactDefn of artifactDefinitions) {
+  for (let i = 0; i < artifactDefinitions.length; i++) {
+    const artifactDefn = artifactDefinitions[i];
     if (fatalGatherErrorPromise) {
       // Reuse the already-handled rejection rather than creating new (unhandled) ones.
       artifactState[phase][artifactDefn.id] = fatalGatherErrorPromise;
       continue;
     }
-
     log.verbose(`artifacts:${phase}`, artifactDefn.id);
     const gatherer = artifactDefn.gatherer.instance;
     const auditIds = getAuditIdsForArtifact(artifactDefn, options);
@@ -196,6 +206,18 @@ async function collectPhaseArtifacts(options) {
       log.error(artifactDefn.id, err.message);
     });
     artifactState[phase][artifactDefn.id] = artifactPromise;
+
+    if (isFinalPhase && !fatalGatherErrorPromise && usesSharedDomCssDomain(gatherer)) {
+      const nextGatherer = artifactDefinitions[i + 1]?.gatherer.instance;
+      if (!usesSharedDomCssDomain(nextGatherer)) {
+        if (driver.defaultSession.isDomainEnabled?.('CSS')) {
+          await driver.defaultSession.sendCommandAndIgnore('CSS.disable');
+        }
+        if (driver.defaultSession.isDomainEnabled?.('DOM')) {
+          await driver.defaultSession.sendCommandAndIgnore('DOM.disable');
+        }
+      }
+    }
   }
 }
 

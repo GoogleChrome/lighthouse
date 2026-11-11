@@ -30,6 +30,7 @@ function createMockSession() {
     sendCommand: mockSendCommand,
     /** @type {LH.Gatherer.ProtocolSession['sendCommandAndIgnore']} */
     sendCommandAndIgnore: (...args) => mockSendCommand(...args).catch(() => {}),
+    isDomainEnabled: fnAny().mockImplementation(domain => mockSendCommand.isDomainEnabled(domain)),
     setNextProtocolTimeout: fnAny(),
     hasNextProtocolTimeout: fnAny(),
     getNextProtocolTimeout: fnAny(),
@@ -38,7 +39,9 @@ function createMockSession() {
     off: fnAny(),
     addProtocolMessageListener: createMockOnFn(),
     removeProtocolMessageListener: fnAny(),
-    dispose: fnAny(),
+    dispose: fnAny().mockImplementation(() => {
+      mockSendCommand.clearEnabledDomains();
+    }),
     onCrashPromise: fnAny().mockReturnValue(new Promise(() => {})),
 
     /** @return {LH.Gatherer.ProtocolSession} */
