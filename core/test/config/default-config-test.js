@@ -39,4 +39,40 @@ describe('Default Config', () => {
       {id: 'SourceMaps', value: true},
     ]);
   });
+
+  it('orders Accessibility after read-only DOM gatherers and SourceMaps', () => {
+    assert.ok(defaultConfig.artifacts);
+    const artifactIds = defaultConfig.artifacts.map(a => a.id);
+    /** @param {string} id */
+    const indexOf = id => {
+      const idx = artifactIds.indexOf(id);
+      assert.notEqual(idx, -1, `Expected artifact ${id} in defaultConfig`);
+      return idx;
+    };
+
+    const accessibilityIdx = indexOf('Accessibility');
+    const inputsIdx = indexOf('Inputs');
+    const traceElementsIdx = indexOf('TraceElements');
+
+    for (const id of [
+      'AgentResourceDiscovery',
+      'AnchorElements',
+      'ImageElements',
+      'Stylesheets',
+      'SourceMaps',
+    ]) {
+      assert.ok(
+        accessibilityIdx > indexOf(id),
+        `Expected Accessibility to run after ${id}`
+      );
+    }
+    assert.ok(
+      accessibilityIdx < inputsIdx,
+      'Expected Accessibility to run before Inputs'
+    );
+    assert.ok(
+      inputsIdx < traceElementsIdx,
+      'Expected Inputs to run before TraceElements'
+    );
+  });
 });

@@ -137,12 +137,10 @@ const defaultConfig = {
     {id: 'WebMcpSchemaIssues', gatherer: 'webmcp-schema'},
     {id: 'LlmsTxt', gatherer: 'agentic/llms-txt'},
     {id: 'AgentResourceDiscovery', gatherer: 'agentic/ard'},
-    {id: 'Accessibility', gatherer: 'accessibility'},
     {id: 'AnchorElements', gatherer: 'anchor-elements'},
     {id: 'ConsoleMessages', gatherer: 'console-messages'},
     {id: 'CSSUsage', gatherer: 'css-usage'},
     {id: 'Doctype', gatherer: 'dobetterweb/doctype'},
-    {id: 'Inputs', gatherer: 'inputs'},
     {id: 'IFrameElements', gatherer: 'iframe-elements'},
     {id: 'ImageElements', gatherer: 'image-elements'},
     {id: 'InspectorIssues', gatherer: 'inspector-issues'},
@@ -157,6 +155,12 @@ const defaultConfig = {
     // shaped networks ahead of small SEO/agentic fetches or contend with ImageElements's budget.
     {id: 'Scripts', gatherer: 'scripts'},
     {id: 'SourceMaps', gatherer: 'source-maps'},
+    // Accessibility runs after the other read-only DOM gatherers and SourceMaps so RobotsTxt ->
+    // AgentResourceDiscovery can finish its DOM check and start network fetches before axe.run()
+    // blocks the main thread, and SourceMaps can overlap axe.run(). Inputs stays after
+    // Accessibility because it dispatches synthetic paste events.
+    {id: 'Accessibility', gatherer: 'accessibility'},
+    {id: 'Inputs', gatherer: 'inputs'},
     {id: 'TraceElements', gatherer: 'trace-elements'},
     {id: 'ViewportDimensions', gatherer: 'viewport-dimensions'},
 
