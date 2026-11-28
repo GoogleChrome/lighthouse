@@ -30,6 +30,7 @@ function createMockSession() {
     sendCommand: mockSendCommand,
     sendCommandAndIgnore: mockSendCommand,
     setNextProtocolTimeout: fnAny(),
+    clearNextProtocolTimeout: fnAny(),
     hasNextProtocolTimeout: fnAny(),
     getNextProtocolTimeout: fnAny(),
     once: createMockOnceFn(),

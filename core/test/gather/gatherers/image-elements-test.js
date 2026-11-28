@@ -121,11 +121,12 @@ describe('ImageElements', () => {
         );
 
         expect(skipped).toEqual([]);
-        expect(driver.defaultSession.setNextProtocolTimeout).toHaveBeenCalledWith(2500);
+        expect(driver.defaultSession.setNextProtocolTimeout).not.toHaveBeenCalled();
         expect(driver._executionContext.evaluate).toHaveBeenCalledTimes(1);
         expect(driver._executionContext.evaluate.mock.calls[0][1]).toEqual({
           args: [['https://example.com/a.png', 'https://example.com/broken.png'], 250],
           useIsolation: true,
+          timeout: 2500,
         });
         expect(elA1.naturalDimensions).toEqual({width: 400, height: 300});
         expect(elA2.naturalDimensions).toEqual({width: 400, height: 300});
@@ -149,7 +150,7 @@ describe('ImageElements', () => {
         {deadline: Date.now() + 1800}
       );
       expect(skipped1).toEqual([]);
-      expect(driver.defaultSession.setNextProtocolTimeout).toHaveBeenLastCalledWith(1800);
+      expect(driver._executionContext.evaluate.mock.calls[0][1].timeout).toBe(1800);
 
       const skipped2 = await gatherer.fetchElementsWithSizeInformation(
         driver.asDriver(),
@@ -157,7 +158,7 @@ describe('ImageElements', () => {
         {deadline: Date.now() + 900}
       );
       expect(skipped2).toEqual([]);
-      expect(driver.defaultSession.setNextProtocolTimeout).toHaveBeenLastCalledWith(1250);
+      expect(driver._executionContext.evaluate.mock.calls[1][1].timeout).toBe(1250);
 
       const skippedEl = mockElement({src: 'https://example.com/c.png'});
       const skipped3 = await gatherer.fetchElementsWithSizeInformation(
@@ -168,7 +169,7 @@ describe('ImageElements', () => {
       expect(skipped3).toEqual([skippedEl]);
       expect(skippedEl.naturalDimensions).toBeUndefined();
       expect(driver._executionContext.evaluate).toHaveBeenCalledTimes(2);
-      expect(driver.defaultSession.setNextProtocolTimeout).toHaveBeenCalledTimes(2);
+      expect(driver.defaultSession.setNextProtocolTimeout).not.toHaveBeenCalled();
     });
 
     it('skips previously attempted URLs without retrying while still serving cached URLs',

@@ -19,6 +19,7 @@ class SourceMaps extends BaseGatherer {
     symbol: SourceMaps.symbol,
     supportedModes: ['timespan', 'navigation'],
     dependencies: {Scripts: Scripts.symbol},
+    __internalCanRunInParallel: true,
   };
 
   /**

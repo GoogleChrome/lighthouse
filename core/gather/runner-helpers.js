@@ -61,6 +61,42 @@ const phaseToPriorPhase = {
 };
 
 /**
+ * Core gatherer paths (as resolved by `requireGatherer`) whose `getArtifact` implementations
+ * are read-only and do not block the Node event loop on heavy trace parsing. Any artifact outside
+ * this set — including `inputs` (dispatches synthetic paste events), destructive core gatherers
+ * (`full-page-screenshot`, `bf-cache-failures`), CPU-heavy `trace-elements`, and any custom or
+ * plugin gatherer (even if it overrides a core artifact ID) — acts as a barrier that drains
+ * in-flight parallel gatherers before starting.
+ */
+const SAFE_TO_OVERLAP_CORE_GATHERER_PATHS = new Set([
+  'devtools-log',
+  'trace',
+  'seo/robots-txt',
+  'scripts',
+  'source-maps',
+  'webmcp',
+  'webmcp-schema',
+  'agentic/llms-txt',
+  'agentic/ard',
+  'accessibility',
+  'anchor-elements',
+  'console-messages',
+  'css-usage',
+  'dobetterweb/doctype',
+  'iframe-elements',
+  'image-elements',
+  'inspector-issues',
+  'js-usage',
+  'link-elements',
+  'main-document-content',
+  'meta-elements',
+  'network-user-agent',
+  'stacks',
+  'stylesheets',
+  'viewport-dimensions',
+]);
+
+/**
  * Runs the gatherer methods for a particular navigation phase (startInstrumentation/getArtifact/etc).
  * All gatherer method return values are stored on the artifact state object, organized by phase.
  * This method collects required dependencies, runs the applicable gatherer methods, and saves the
@@ -83,50 +119,79 @@ async function collectPhaseArtifacts(options) {
   const priorPhase = phaseToPriorPhase[phase];
   const priorPhaseArtifacts = (priorPhase && artifactState[priorPhase]) || {};
   const isFinalPhase = phase === 'getArtifact';
+  /** @type {Array<Promise<unknown>>} */
+  const pendingParallel = [];
 
-  for (const artifactDefn of artifactDefinitions) {
-    log.verbose(`artifacts:${phase}`, artifactDefn.id);
-    const gatherer = artifactDefn.gatherer.instance;
-
-    const priorArtifactPromise = priorPhaseArtifacts[artifactDefn.id] || Promise.resolve();
-    const artifactPromise = priorArtifactPromise.then(async () => {
-      const dependencies = isFinalPhase
-        ? await collectArtifactDependencies(artifactDefn, artifactState.getArtifact)
-        : /** @type {Dependencies} */ ({});
-
-      const status = {
-        msg: `Getting artifact: ${artifactDefn.id}`,
-        id: `lh:gather:getArtifact:${artifactDefn.id}`,
-      };
-      if (isFinalPhase) {
-        log.time(status);
+  try {
+    for (const artifactDefn of artifactDefinitions) {
+      const gatherer = artifactDefn.gatherer.instance;
+      const canRunInParallel = isFinalPhase && Boolean(gatherer.meta.__internalCanRunInParallel);
+      const isSafeCoreGatherer =
+        typeof artifactDefn.gatherer.path === 'string' &&
+        SAFE_TO_OVERLAP_CORE_GATHERER_PATHS.has(artifactDefn.gatherer.path);
+      if (
+        isFinalPhase &&
+        pendingParallel.length &&
+        !canRunInParallel &&
+        !isSafeCoreGatherer
+      ) {
+        await Promise.all(pendingParallel);
+        pendingParallel.length = 0;
       }
 
-      const artifact = await gatherer[phase]({
-        gatherMode,
-        driver,
-        page,
-        baseArtifacts,
-        dependencies,
-        computedCache,
-        settings,
+      log.verbose(`artifacts:${phase}`, artifactDefn.id);
+
+      const priorArtifactPromise = priorPhaseArtifacts[artifactDefn.id] || Promise.resolve();
+      const artifactPromise = priorArtifactPromise.then(async () => {
+        const dependencies = isFinalPhase
+          ? await collectArtifactDependencies(artifactDefn, artifactState.getArtifact)
+          : /** @type {Dependencies} */ ({});
+
+        const status = {
+          msg: `Getting artifact: ${artifactDefn.id}`,
+          id: `lh:gather:getArtifact:${artifactDefn.id}`,
+        };
+        if (isFinalPhase) {
+          log.time(status);
+        }
+
+        const artifact = await gatherer[phase]({
+          gatherMode,
+          driver,
+          page,
+          baseArtifacts,
+          dependencies,
+          computedCache,
+          settings,
+        });
+
+        if (isFinalPhase) {
+          log.timeEnd(status);
+        }
+
+        return artifact;
       });
 
-      if (isFinalPhase) {
-        log.timeEnd(status);
+      artifactState[phase][artifactDefn.id] = artifactPromise;
+      const handledPromise = artifactPromise.catch((err) => {
+        Sentry.captureException(err, {
+          tags: {gatherer: artifactDefn.id, phase},
+          level: 'error',
+        });
+        log.error(artifactDefn.id, err.message);
+      });
+
+      if (canRunInParallel) {
+        pendingParallel.push(handledPromise);
+      } else {
+        await handledPromise;
       }
-
-      return artifact;
-    });
-
-    await artifactPromise.catch((err) => {
-      Sentry.captureException(err, {
-        tags: {gatherer: artifactDefn.id, phase},
-        level: 'error',
-      });
-      log.error(artifactDefn.id, err.message);
-    });
-    artifactState[phase][artifactDefn.id] = artifactPromise;
+    }
+  } finally {
+    if (pendingParallel.length) {
+      await Promise.all(pendingParallel);
+      pendingParallel.length = 0;
+    }
   }
 }
 

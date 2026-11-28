@@ -413,10 +413,10 @@ class ImageElements extends BaseGatherer {
         NATURAL_SIZE_PROTOCOL_TIMEOUT_MS;
 
       try {
-        driver.defaultSession.setNextProtocolTimeout(protocolTimeout);
         const sizes = await driver.executionContext.evaluate(determineNaturalSizes, {
           args: [batchUrls, NATURAL_SIZE_TIMEOUT_MS],
           useIsolation: true,
+          timeout: protocolTimeout,
         });
         for (let j = 0; j < batchUrls.length; j++) {
           const url = batchUrls[j];
