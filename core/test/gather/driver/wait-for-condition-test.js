@@ -405,4 +405,69 @@ describe('waitForCPUIdle()', () => {
     await expect(waitPromise).rejects.toThrow('Session closed');
     expect(session.sendCommand.findAllInvocations('Runtime.evaluate')).toHaveLength(3);
   });
+
+  it('should dispose ExecutionContext listeners on resolve and cancel', async () => {
+    session.sendCommand
+      .mockResponse('Runtime.evaluate', {result: {value: undefined}})
+      .mockResponse('Runtime.evaluate', {result: {value: 2000}});
+
+    await wait.waitForCPUIdle(session, 1000).promise;
+    expect(session.off).toHaveBeenCalledWith('Page.frameNavigated', expect.any(Function));
+    expect(session.off).toHaveBeenCalledWith(
+      'Runtime.executionContextDestroyed',
+      expect.any(Function)
+    );
+
+    const cancelSession = createMockSession();
+    cancelSession.sendCommand
+      .mockResponse('Page.enable')
+      .mockResponse('Runtime.enable')
+      .mockResponse('Page.getFrameTree', {frameTree: {frame: {id: 'frame-1'}}})
+      .mockResponse('Page.createIsolatedWorld', {executionContextId: 1})
+      .mockResponse('Runtime.evaluate', {result: {value: undefined}})
+      .mockResponse('Runtime.evaluate', {result: {value: 100}});
+
+    const {promise, cancel} = wait.waitForCPUIdle(cancelSession, 1000);
+    const waitPromise = makePromiseInspectable(promise);
+    await flushAllTimersAndMicrotasks(50);
+    cancel();
+    await expect(waitPromise).rejects.toThrow('Wait for CPU idle canceled');
+    expect(cancelSession.off).toHaveBeenCalledWith('Page.frameNavigated', expect.any(Function));
+  });
+
+  it('should re-register observer after main-frame navigation clears context', async () => {
+    session.sendCommand
+      .mockResponse('Runtime.evaluate', {result: {value: undefined}})
+      .mockResponse('Runtime.evaluate', {result: {value: 100}})
+      // New isolated world created after main-frame navigation.
+      .mockResponse('Page.enable')
+      .mockResponse('Runtime.enable')
+      .mockResponse('Page.getFrameTree', {frameTree: {frame: {id: 'frame-1'}}})
+      .mockResponse('Page.createIsolatedWorld', {executionContextId: 2})
+      // Re-register observer in new context, then check returns idle.
+      .mockResponse('Runtime.evaluate', {result: {value: undefined}})
+      .mockResponse('Runtime.evaluate', {result: {value: 1200}});
+
+    const waitPromise = makePromiseInspectable(wait.waitForCPUIdle(session, 1000).promise);
+    await flushAllTimersAndMicrotasks(50);
+    expect(waitPromise).not.toBeDone();
+
+    const frameNavListener = session.on.findListener('Page.frameNavigated');
+    // Subframe navigation should not clear context or force re-registration.
+    frameNavListener({frame: {id: 'sub', parentId: 'frame-1'}});
+    // Main-frame navigation clears context and forces re-registration on next check.
+    frameNavListener({frame: {id: 'frame-1'}});
+
+    timers.advanceTimersByTime(950);
+    await flushAllTimersAndMicrotasks();
+    expect(waitPromise).toBeDone('Did not resolve after re-registering on new context');
+    await waitPromise;
+
+    const evalExprs = session.sendCommand.findAllInvocations('Runtime.evaluate')
+      .map(args => String(args?.expression || ''));
+    expect(evalExprs.filter(e => e.includes('function registerPerformanceObserverInPage')))
+      .toHaveLength(2);
+    expect(evalExprs.filter(e => e.includes('function checkTimeSinceLastLongTaskInPage')))
+      .toHaveLength(2);
+  });
 });

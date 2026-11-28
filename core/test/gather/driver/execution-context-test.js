@@ -38,7 +38,7 @@ describe('ExecutionContext', () => {
     };
   });
 
-  it('should clear context on frame navigations', async () => {
+  it('should clear context on main frame navigations only', async () => {
     const executionContext = new ExecutionContext(sessionMock);
 
     const frameListener = sessionMock.on.mock.calls
@@ -47,6 +47,17 @@ describe('ExecutionContext', () => {
 
     await forceNewContextId(executionContext, 42);
     expect(executionContext.getContextId()).toEqual(42);
+
+    // Subframe navigations should not clear the main-frame isolated context.
+    frameListener[1]({frame: {id: 'sub', parentId: '1337'}});
+    expect(executionContext.getContextId()).toEqual(42);
+
+    // Main-frame navigations (with or without explicit event payload) should clear it.
+    frameListener[1]({frame: {id: '1337'}});
+    expect(executionContext.getContextId()).toEqual(undefined);
+
+    await forceNewContextId(executionContext, 43);
+    expect(executionContext.getContextId()).toEqual(43);
     frameListener[1]();
     expect(executionContext.getContextId()).toEqual(undefined);
   });
@@ -64,6 +75,27 @@ describe('ExecutionContext', () => {
     expect(executionContext.getContextId()).toEqual(42);
     executionDestroyed[1]({executionContextId: 42});
     expect(executionContext.getContextId()).toEqual(undefined);
+  });
+
+  it('should detach protocol listeners and clear context on dispose', async () => {
+    const executionContext = new ExecutionContext(sessionMock);
+
+    const frameListener = sessionMock.on.mock.calls
+      .find(call => call[0] === 'Page.frameNavigated')?.[1];
+    const destroyedListener = sessionMock.on.mock.calls
+      .find(call => call[0] === 'Runtime.executionContextDestroyed')?.[1];
+
+    await forceNewContextId(executionContext, 42);
+    expect(executionContext.getContextId()).toEqual(42);
+
+    executionContext.dispose();
+
+    expect(executionContext.getContextId()).toEqual(undefined);
+    expect(sessionMock.off).toHaveBeenCalledWith('Page.frameNavigated', frameListener);
+    expect(sessionMock.off).toHaveBeenCalledWith(
+      'Runtime.executionContextDestroyed',
+      destroyedListener
+    );
   });
 
   // it('TODO: should cache native objects in page');
