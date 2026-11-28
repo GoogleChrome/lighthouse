@@ -9,7 +9,7 @@ import {getChromePath} from 'chrome-launcher';
 import * as LH from '../../../../types/lh.js';
 import {createMockContext} from '../../gather/mock-driver.js';
 import FullPageScreenshotGatherer from '../../../gather/gatherers/full-page-screenshot.js';
-import {fnAny} from '../../test-utils.js';
+import {fnAny, makePromiseInspectable, timers} from '../../test-utils.js';
 import lighthouse from '../../../index.js';
 import {Server} from '../../../../cli/test/fixtures/static-server.js';
 
@@ -222,6 +222,463 @@ describe('FullPageScreenshot gatherer', () => {
         height: 16383,
       }
     );
+  });
+
+  function trackResizeCallOrder() {
+    /** @type {string[]} */
+    const callOrder = [];
+    let captured = false;
+    const cancel = fnAny().mockImplementation(() => callOrder.push('cancel'));
+    fpsGatherer.waitForNetworkIdle = fnAny().mockImplementation(() => {
+      callOrder.push('waitForNetworkIdle');
+      return {promise: Promise.resolve(), cancel};
+    });
+
+    const baseSendCommand = mockContext.driver.defaultSession.sendCommand.getMockImplementation();
+    mockContext.driver.defaultSession.sendCommand.mockImplementation((method, params) => {
+      if (method === 'Page.captureScreenshot') captured = true;
+      if (method === 'Emulation.setDeviceMetricsOverride' && !captured) {
+        callOrder.push('setDeviceMetricsOverride');
+      }
+      return baseSendCommand?.(method, params);
+    });
+
+    const baseEvaluate = mockContext.driver._executionContext.evaluate.getMockImplementation();
+    mockContext.driver._executionContext.evaluate.mockImplementation((fn, opts) => {
+      if (fn.name === 'waitForDoubleRaf') {
+        callOrder.push('waitForDoubleRaf');
+      }
+      return baseEvaluate?.(fn, opts);
+    });
+
+    return {callOrder, cancel};
+  }
+
+  it('skips waitForNetworkIdle when height matches viewport and network is idle', async () => {
+    contentSize = {width: 412, height: 412};
+    screenSize = {width: 412, height: 412, dpr: 1};
+    screenshotSize = contentSize;
+    mockContext.settings = {
+      ...mockContext.settings,
+      formFactor: 'mobile',
+      screenEmulation: {
+        height: screenSize.height,
+        width: screenSize.width,
+        deviceScaleFactor: screenSize.dpr,
+        mobile: true,
+        disabled: false,
+      },
+    };
+    mockContext.driver.networkMonitor.isCriticalIdle = fnAny().mockReturnValue(true);
+
+    await fpsGatherer.getArtifact(mockContext.asContext());
+
+    expect(fpsGatherer.waitForNetworkIdle).not.toHaveBeenCalled();
+    expect(mockContext.driver.networkMonitor.isCriticalIdle).toHaveBeenCalledTimes(1);
+    expect(mockContext.driver.networkMonitor.listenerCount('requeststarted')).toBe(0);
+    expect(mockContext.driver.defaultSession.sendCommand).toHaveBeenCalledWith(
+      'Emulation.setDeviceMetricsOverride',
+      {
+        mobile: true,
+        deviceScaleFactor: 1,
+        width: 412,
+        height: 412,
+      }
+    );
+    const doubleRafCalls = mockContext.driver._executionContext.evaluate.mock.calls
+      .filter(([fn]) => fn.name === 'waitForDoubleRaf');
+    expect(doubleRafCalls).toHaveLength(1);
+  });
+
+  it('skips waitForNetworkIdle when screenEmulation is disabled and layout matches', async () => {
+    contentSize = {width: 1000, height: 800};
+    screenSize = {width: 1000, height: 800, dpr: 2};
+    screenshotSize = contentSize;
+    mockContext.settings = {
+      ...mockContext.settings,
+      formFactor: 'desktop',
+      screenEmulation: {
+        height: 940,
+        width: 1350,
+        deviceScaleFactor: 1,
+        mobile: false,
+        disabled: true,
+      },
+    };
+    mockContext.driver.networkMonitor.isCriticalIdle = fnAny().mockReturnValue(true);
+
+    await fpsGatherer.getArtifact(mockContext.asContext());
+
+    expect(fpsGatherer.waitForNetworkIdle).not.toHaveBeenCalled();
+    expect(mockContext.driver.networkMonitor.listenerCount('requeststarted')).toBe(0);
+    expect(mockContext.driver.defaultSession.sendCommand).toHaveBeenCalledWith(
+      'Emulation.setDeviceMetricsOverride',
+      {
+        mobile: false,
+        deviceScaleFactor: 1,
+        width: 1000,
+        height: 800,
+      }
+    );
+    const doubleRafCalls = mockContext.driver._executionContext.evaluate.mock.calls
+      .filter(([fn]) => fn.name === 'waitForDoubleRaf');
+    expect(doubleRafCalls).toHaveLength(1);
+  });
+
+  it('waits for network idle when screenEmulation is disabled and layout differs', async () => {
+    // Simulate docked DevTools: window.outerWidth/Height (1440x900) differ from
+    // cssLayoutViewport (940x813) even though content fits within the layout viewport.
+    contentSize = {width: 940, height: 813};
+    screenSize = {width: 940, height: 813, dpr: 1};
+    screenshotSize = contentSize;
+    mockContext.settings = {
+      ...mockContext.settings,
+      formFactor: 'desktop',
+      screenEmulation: {
+        height: 940,
+        width: 1350,
+        deviceScaleFactor: 1,
+        mobile: false,
+        disabled: true,
+      },
+    };
+    mockContext.driver.networkMonitor.isCriticalIdle = fnAny().mockReturnValue(true);
+
+    const {callOrder, cancel} = trackResizeCallOrder();
+    const baseEvaluate = mockContext.driver._executionContext.evaluate.getMockImplementation();
+    mockContext.driver._executionContext.evaluate.mockImplementation((fn, opts) => {
+      if (fn.name === 'getObservedDeviceMetrics') {
+        return {
+          width: 1440,
+          height: 900,
+          screenOrientation: {type: 'landscapePrimary', angle: 0},
+          deviceScaleFactor: 1,
+        };
+      }
+      return baseEvaluate?.(fn, opts);
+    });
+
+    await fpsGatherer.getArtifact(mockContext.asContext());
+
+    expect(fpsGatherer.waitForNetworkIdle).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(callOrder).toEqual([
+      'waitForNetworkIdle',
+      'setDeviceMetricsOverride',
+      'cancel',
+      'waitForDoubleRaf',
+    ]);
+  });
+
+  it('waits for network idle in snapshot mode when layout differs from emulation', async () => {
+    // snapshotGather does not apply screenEmulation before getArtifact, so cssLayoutViewport
+    // (800x600) can differ from settings.screenEmulation (412x823) even with disabled: false.
+    contentSize = {width: 800, height: 600};
+    screenSize = {width: 800, height: 600, dpr: 1};
+    screenshotSize = contentSize;
+    mockContext.gatherMode = 'snapshot';
+    mockContext.settings = {
+      ...mockContext.settings,
+      formFactor: 'mobile',
+      screenEmulation: {
+        height: 823,
+        width: 412,
+        deviceScaleFactor: 1.75,
+        mobile: true,
+        disabled: false,
+      },
+    };
+    mockContext.driver.networkMonitor.isCriticalIdle = fnAny().mockReturnValue(true);
+
+    const {callOrder, cancel} = trackResizeCallOrder();
+
+    await fpsGatherer.getArtifact(mockContext.asContext());
+
+    expect(fpsGatherer.waitForNetworkIdle).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(callOrder).toEqual([
+      'waitForNetworkIdle',
+      'setDeviceMetricsOverride',
+      'cancel',
+      'waitForDoubleRaf',
+    ]);
+  });
+
+  it('waits for network idle in timespan mode when caller resized viewport mid-run', async () => {
+    // A Puppeteer script in timespan mode can call page.setViewport({width: 800, height: 600})
+    // mid-run even when screenEmulation.disabled is false.
+    contentSize = {width: 800, height: 600};
+    screenSize = {width: 800, height: 600, dpr: 1};
+    screenshotSize = contentSize;
+    mockContext.gatherMode = 'timespan';
+    mockContext.settings = {
+      ...mockContext.settings,
+      formFactor: 'mobile',
+      screenEmulation: {
+        height: 823,
+        width: 412,
+        deviceScaleFactor: 1.75,
+        mobile: true,
+        disabled: false,
+      },
+    };
+    mockContext.driver.networkMonitor.isCriticalIdle = fnAny().mockReturnValue(true);
+
+    const {callOrder, cancel} = trackResizeCallOrder();
+
+    await fpsGatherer.getArtifact(mockContext.asContext());
+
+    expect(fpsGatherer.waitForNetworkIdle).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(callOrder).toEqual([
+      'waitForNetworkIdle',
+      'setDeviceMetricsOverride',
+      'cancel',
+      'waitForDoubleRaf',
+    ]);
+  });
+
+  it('waits for network idle when viewport height shrinks', async () => {
+    contentSize = {width: 412, height: 300};
+    screenSize = {width: 412, height: 823, dpr: 2};
+    screenshotSize = contentSize;
+    mockContext.settings = {
+      ...mockContext.settings,
+      formFactor: 'mobile',
+      screenEmulation: {
+        height: screenSize.height,
+        width: screenSize.width,
+        deviceScaleFactor: screenSize.dpr,
+        mobile: true,
+        disabled: false,
+      },
+    };
+    mockContext.driver.networkMonitor.isCriticalIdle = fnAny().mockReturnValue(true);
+
+    const {callOrder, cancel} = trackResizeCallOrder();
+
+    await fpsGatherer.getArtifact(mockContext.asContext());
+
+    expect(fpsGatherer.waitForNetworkIdle).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(callOrder).toEqual([
+      'waitForNetworkIdle',
+      'setDeviceMetricsOverride',
+      'cancel',
+      'waitForDoubleRaf',
+    ]);
+  });
+
+  it('falls back to waitForNetworkIdle when critical request is in flight', async () => {
+    contentSize = {width: 412, height: 412};
+    screenSize = {width: 412, height: 412, dpr: 2};
+    screenshotSize = contentSize;
+    mockContext.settings = {
+      ...mockContext.settings,
+      formFactor: 'mobile',
+      screenEmulation: {
+        height: screenSize.height,
+        width: screenSize.width,
+        deviceScaleFactor: screenSize.dpr,
+        mobile: true,
+        disabled: false,
+      },
+    };
+    mockContext.driver.networkMonitor.isCriticalIdle = fnAny().mockReturnValue(false);
+
+    const {callOrder, cancel} = trackResizeCallOrder();
+
+    await fpsGatherer.getArtifact(mockContext.asContext());
+
+    expect(fpsGatherer.waitForNetworkIdle).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(mockContext.driver.networkMonitor.listenerCount('requeststarted')).toBe(0);
+    expect(callOrder).toEqual([
+      'setDeviceMetricsOverride',
+      'waitForDoubleRaf',
+      'waitForNetworkIdle',
+      'cancel',
+      'waitForDoubleRaf',
+    ]);
+  });
+
+  it('falls back to waitForNetworkIdle when requeststarted fires during resize', async () => {
+    contentSize = {width: 412, height: 412};
+    screenSize = {width: 412, height: 412, dpr: 2};
+    screenshotSize = contentSize;
+    mockContext.settings = {
+      ...mockContext.settings,
+      formFactor: 'mobile',
+      screenEmulation: {
+        height: screenSize.height,
+        width: screenSize.width,
+        deviceScaleFactor: screenSize.dpr,
+        mobile: true,
+        disabled: false,
+      },
+    };
+    // Simulate snapshot/timespan or low-priority image fetch where isCriticalIdle() stays true.
+    mockContext.driver.networkMonitor.isCriticalIdle = fnAny().mockReturnValue(true);
+
+    const {callOrder, cancel} = trackResizeCallOrder();
+    const baseEvaluate = mockContext.driver._executionContext.evaluate.getMockImplementation();
+    let emitted = false;
+    mockContext.driver._executionContext.evaluate.mockImplementation((fn, opts) => {
+      if (fn.name === 'waitForDoubleRaf' && !emitted) {
+        emitted = true;
+        mockContext.driver.networkMonitor.emit('requeststarted', /** @type {any} */ ({}));
+      }
+      return baseEvaluate?.(fn, opts);
+    });
+
+    await fpsGatherer.getArtifact(mockContext.asContext());
+
+    expect(fpsGatherer.waitForNetworkIdle).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(mockContext.driver.networkMonitor.listenerCount('requeststarted')).toBe(0);
+    expect(callOrder).toEqual([
+      'setDeviceMetricsOverride',
+      'waitForDoubleRaf',
+      'waitForNetworkIdle',
+      'cancel',
+      'waitForDoubleRaf',
+    ]);
+  });
+
+  it('waits for network idle before resizing when viewport height grows', async () => {
+    contentSize = {width: 412, height: 2000};
+    screenSize = {width: 412, height: 412, dpr: 1};
+    screenshotSize = contentSize;
+    mockContext.settings = {
+      ...mockContext.settings,
+      formFactor: 'mobile',
+      screenEmulation: {
+        height: screenSize.height,
+        width: screenSize.width,
+        deviceScaleFactor: screenSize.dpr,
+        mobile: true,
+        disabled: false,
+      },
+    };
+
+    const {callOrder, cancel} = trackResizeCallOrder();
+
+    await fpsGatherer.getArtifact(mockContext.asContext());
+
+    expect(fpsGatherer.waitForNetworkIdle).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(callOrder).toEqual([
+      'waitForNetworkIdle',
+      'setDeviceMetricsOverride',
+      'cancel',
+      'waitForDoubleRaf',
+    ]);
+  });
+
+  it('cancels waitForNetworkIdle if setDeviceMetricsOverride fails on tall page', async () => {
+    contentSize = {width: 412, height: 2000};
+    screenSize = {width: 412, height: 412, dpr: 1};
+    mockContext.settings = {
+      ...mockContext.settings,
+      formFactor: 'mobile',
+      screenEmulation: {
+        height: screenSize.height,
+        width: screenSize.width,
+        deviceScaleFactor: screenSize.dpr,
+        mobile: true,
+        disabled: false,
+      },
+    };
+
+    const cancel = fnAny();
+    fpsGatherer.waitForNetworkIdle = fnAny().mockImplementation(() => ({
+      promise: new Promise(() => {}),
+      cancel,
+    }));
+
+    const baseSendCommand = mockContext.driver.defaultSession.sendCommand.getMockImplementation();
+    mockContext.driver.defaultSession.sendCommand.mockImplementation((method, params) => {
+      if (method === 'Emulation.setDeviceMetricsOverride' && params.height === 2000) {
+        return Promise.reject(new Error('emulation failed'));
+      }
+      return baseSendCommand?.(method, params);
+    });
+
+    await expect(fpsGatherer.getArtifact(mockContext.asContext())).rejects.toThrow(
+      'emulation failed'
+    );
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels waitForNetworkIdle if fallback waitForNetworkIdle rejects', async () => {
+    contentSize = {width: 412, height: 412};
+    screenSize = {width: 412, height: 412, dpr: 2};
+    mockContext.settings = {
+      ...mockContext.settings,
+      formFactor: 'mobile',
+      screenEmulation: {
+        height: screenSize.height,
+        width: screenSize.width,
+        deviceScaleFactor: screenSize.dpr,
+        mobile: true,
+        disabled: false,
+      },
+    };
+    mockContext.driver.networkMonitor.isCriticalIdle = fnAny().mockReturnValue(false);
+
+    const cancel = fnAny();
+    fpsGatherer.waitForNetworkIdle = fnAny().mockImplementation(() => ({
+      promise: Promise.reject(new Error('idle failed')),
+      cancel,
+    }));
+
+    await expect(fpsGatherer.getArtifact(mockContext.asContext())).rejects.toThrow('idle failed');
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(mockContext.driver.networkMonitor.listenerCount('requeststarted')).toBe(0);
+  });
+
+  it('resolves after 5s timeout and cancels waitForNetworkIdle if idle stalls', async () => {
+    timers.useFakeTimers();
+    try {
+      contentSize = {width: 412, height: 2000};
+      screenSize = {width: 412, height: 412, dpr: 1};
+      screenshotSize = contentSize;
+      mockContext.settings = {
+        ...mockContext.settings,
+        formFactor: 'mobile',
+        screenEmulation: {
+          height: screenSize.height,
+          width: screenSize.width,
+          deviceScaleFactor: screenSize.dpr,
+          mobile: true,
+          disabled: false,
+        },
+      };
+
+      const cancel = fnAny();
+      fpsGatherer.waitForNetworkIdle = fnAny().mockImplementation(() => ({
+        promise: new Promise(() => {}),
+        cancel,
+      }));
+
+      const artifactPromise = makePromiseInspectable(
+        fpsGatherer.getArtifact(mockContext.asContext())
+      );
+
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      timers.advanceTimersByTime(4999);
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      expect(artifactPromise.isDone()).toBe(false);
+      expect(cancel).not.toHaveBeenCalled();
+
+      timers.advanceTimersByTime(1);
+      await artifactPromise;
+
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(timers.getTimerCount()).toBe(0);
+    } finally {
+      timers.useRealTimers();
+    }
   });
 
   // Tests that our node rects line up with content in the screenshot image data.
