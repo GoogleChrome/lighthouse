@@ -116,6 +116,61 @@ describe('SEO: Crawlable anchors audit', () => {
     assert.equal(auditResultNoListener, 1, 'valid href with no event listener is a pass');
   });
 
+  it('handles anchors with omitted listeners property', () => {
+    const baseNode = {
+      snippet: '',
+      devtoolsNodePath: '',
+      nodeSelector: '',
+      boundingRect: null,
+      selector: '',
+    };
+    const auditOne = anchor => CrawlableAnchorsAudit.audit({
+      AnchorElements: [{
+        rawHref: '',
+        href: '',
+        name: '',
+        onclick: '',
+        role: '',
+        id: '',
+        attributeNames: [],
+        node: baseNode,
+        ...anchor,
+      }],
+      URL: {finalDisplayedUrl: 'http://example.com'},
+    }).score;
+
+    assert.equal(
+      auditOne({rawHref: '/validPath', href: 'https://example.com/validPath', attributeNames: ['href']}),
+      1,
+      'valid href with omitted listeners is a pass'
+    );
+    assert.equal(
+      auditOne({rawHref: 'javascript:void(0)', attributeNames: ['href']}),
+      0,
+      'invalid href with omitted listeners is a fail'
+    );
+    assert.equal(
+      auditOne({attributeNames: ['target']}),
+      0,
+      'href-associated attr without href and omitted listeners is a fail'
+    );
+    assert.equal(
+      auditOne({role: 'button', attributeNames: ['role']}),
+      1,
+      'role anchor with omitted listeners is a pass'
+    );
+    assert.equal(
+      auditOne({id: 'section-1', attributeNames: ['id']}),
+      1,
+      'id anchor with omitted listeners is a pass'
+    );
+    assert.equal(
+      auditOne({}),
+      1,
+      'placeholder anchor with omitted listeners is a pass'
+    );
+  });
+
   it('disallows uncrawlable anchors', () => {
     assert.equal(
       runAudit({attributeNames: ['href']}),
