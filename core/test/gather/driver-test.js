@@ -99,10 +99,12 @@ describe('.disconnect', () => {
     await driver.disconnect();
   });
 
-  it('should invoke session dispose', async () => {
+  it('should invoke executionContext and session dispose', async () => {
     await driver.connect();
     const dispose = driver.defaultSession.dispose = fnAny();
+    const executionContextDispose = driver.executionContext.dispose = fnAny();
     await driver.disconnect();
+    expect(executionContextDispose).toHaveBeenCalled();
     expect(dispose).toHaveBeenCalled();
   });
 });
