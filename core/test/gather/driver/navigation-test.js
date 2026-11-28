@@ -13,7 +13,11 @@ import {
 
 // Some imports needs to be done dynamically, so that their dependencies will be mocked.
 // https://github.com/GoogleChrome/lighthouse/blob/main/docs/hacking-tips.md#mocking-modules-with-testdouble
-const {gotoURL, getNavigationWarnings} = await import('../../../gather/driver/navigation.js');
+const {
+  gotoURL,
+  getNavigationWarnings,
+  resolveWaitForFullyLoadedOptions,
+} = await import('../../../gather/driver/navigation.js');
 
 describe('.gotoURL', () => {
   before(() => timers.useFakeTimers());
@@ -345,5 +349,52 @@ describe('.getNavigationWarnings()', () => {
     const mainDocumentUrl = 'chrome-error://chromewebdata/';
     const warnings = getNavigationWarnings({...normalNavigation, mainDocumentUrl});
     expect(warnings).toHaveLength(1);
+  });
+});
+
+describe('.resolveWaitForFullyLoadedOptions()', () => {
+  it('bounds criticalNetworkQuietThresholdMs only for observed throttling methods', () => {
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+    }).criticalNetworkQuietThresholdMs).toBeUndefined();
+
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'simulate',
+      networkQuietThresholdMs: 5250,
+    }).criticalNetworkQuietThresholdMs).toBeUndefined();
+
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'devtools',
+    }).criticalNetworkQuietThresholdMs).toBe(1000);
+
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'provided',
+      networkQuietThresholdMs: 5250,
+    }).criticalNetworkQuietThresholdMs).toBe(1000);
+
+    // Continuous cap with no threshold cliff above 5250ms while preserving networkQuietThresholdMs.
+    const highThreshold = resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'provided',
+      networkQuietThresholdMs: 7000,
+    });
+    expect(highThreshold.networkQuietThresholdMs).toBe(7000);
+    expect(highThreshold.criticalNetworkQuietThresholdMs).toBe(1000);
+
+    // Lower thresholds are never inflated to 1000ms.
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'provided',
+      networkQuietThresholdMs: 500,
+    }).criticalNetworkQuietThresholdMs).toBe(500);
+
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'devtools',
+      networkQuietThresholdMs: 0,
+    }).criticalNetworkQuietThresholdMs).toBe(0);
   });
 });

@@ -30,7 +30,25 @@ describe('waitForFullyLoaded (real Chrome)', function() {
   let driver;
 
   before(async () => {
+    const svgImage = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">' +
+      '<rect width="200" height="200" fill="green"/></svg>';
+
     server = http.createServer((req, res) => {
+      if (req.url === '/slow-api') {
+        setTimeout(() => {
+          res.writeHead(200, {'Content-Type': 'text/plain; charset=utf-8'});
+          res.end('ok');
+        }, 3000);
+        return;
+      }
+      if (req.url === '/slow-img.svg') {
+        setTimeout(() => {
+          res.writeHead(200, {'Content-Type': 'image/svg+xml'});
+          res.end(svgImage);
+        }, 3000);
+        return;
+      }
+
       if (req.url === '/quiet') {
         res.writeHead(200, {'Content-Type': 'text/html'});
         res.end('<!doctype html><html><body><h1>Quiet Page</h1></body></html>');
@@ -69,6 +87,28 @@ describe('waitForFullyLoaded (real Chrome)', function() {
       if (req.url === '/redirect-start') {
         res.writeHead(200, {'Content-Type': 'text/html'});
         res.end('<!doctype html><html><body><h1>Redirect Start</h1></body></html>');
+        return;
+      }
+
+      if (req.url === '/delayed-lcp') {
+        res.writeHead(200, {'Content-Type': 'text/html'});
+        res.end(`<!doctype html>
+          <html><body>
+            <h1>Delayed LCP page</h1>
+            <script>
+              window.__imageLoaded = false;
+              window.__imageLoadedTime = 0;
+              fetch('/slow-api').then(r => r.text()).then(() => {
+                const img = document.createElement('img');
+                img.onload = () => {
+                  window.__imageLoaded = true;
+                  window.__imageLoadedTime = Date.now();
+                };
+                img.src = '/slow-img.svg';
+                document.body.append(img);
+              });
+            </script>
+          </body></html>`);
         return;
       }
 
@@ -272,5 +312,32 @@ describe('waitForFullyLoaded (real Chrome)', function() {
     ).toBe(false);
     expect(registerCount).toBeGreaterThanOrEqual(2);
     expect(elapsed).toBeLessThan(10000);
+  });
+
+  it('waits for chained fetch -> img (delayed LCP) and settles ~1s after image', async () => {
+    const start = performance.now();
+    await gotoURL(driver, `${baseUrl}/delayed-lcp`, {
+      waitUntil: ['fcp', 'load'],
+      throttlingMethod: 'provided',
+      pauseAfterFcpMs: 2000,
+      pauseAfterLoadMs: 2000,
+      networkQuietThresholdMs: 5000,
+      cpuQuietThresholdMs: 1500,
+    });
+    const finishTime = Date.now();
+    const elapsed = performance.now() - start;
+
+    const {imageLoaded, imageLoadedTime} = await page.evaluate(() => ({
+      imageLoaded: Boolean(/** @type {any} */ (globalThis).__imageLoaded),
+      imageLoadedTime: Number(/** @type {any} */ (globalThis).__imageLoadedTime),
+    }));
+    expect(imageLoaded).toBe(true);
+    expect(imageLoadedTime).toBeGreaterThan(0);
+
+    // 3s fetch + 3s unsized image = ~6s (past 5s networkQuietThresholdMs), plus 1s bounded
+    // critical quiet + ~150ms CPU check = ~7.2s (vs ~11.2s without the 1s critical cap).
+    expect(elapsed).toBeGreaterThanOrEqual(7000);
+    expect(finishTime - imageLoadedTime).toBeLessThan(4000);
+    expect(elapsed).toBeLessThan(15000);
   });
 });

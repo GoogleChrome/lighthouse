@@ -57,10 +57,18 @@ function resolveWaitForFullyLoadedOptions(options) {
 
   if (!options.waitUntil.includes('fcp')) maxFCPMs = undefined;
 
+  const isObservedThrottling = Boolean(
+    options.throttlingMethod && options.throttlingMethod !== 'simulate'
+  );
+  const criticalNetworkQuietThresholdMs = isObservedThrottling ?
+    Math.min(networkQuietThresholdMs, constants.defaultSettings.networkQuietThresholdMs) :
+    undefined;
+
   return {
     pauseAfterFcpMs,
     pauseAfterLoadMs,
     networkQuietThresholdMs,
+    criticalNetworkQuietThresholdMs,
     cpuQuietThresholdMs,
     maxWaitForLoadedMs: maxWaitMs,
     maxWaitForFcpMs: maxFCPMs,
@@ -204,4 +212,4 @@ function getNavigationWarnings(navigation) {
   return warnings;
 }
 
-export {gotoURL, getNavigationWarnings, UIStrings};
+export {gotoURL, getNavigationWarnings, resolveWaitForFullyLoadedOptions, UIStrings};
