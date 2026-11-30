@@ -4,7 +4,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {createRequire} from 'module';
 import fs from 'fs';
 
 import esbuild from 'esbuild';
@@ -12,8 +11,6 @@ import esbuild from 'esbuild';
 import * as plugins from './esbuild-plugins.js';
 import {GhPagesApp} from './gh-pages-app.js';
 import {LH_ROOT} from '../shared/root.js';
-
-const require = createRequire(import.meta.url);
 
 /** @param {{flow?: boolean}} options */
 async function buildReportGenerator({flow = false} = {}) {
@@ -63,7 +60,6 @@ async function main() {
       // TODO: import report generator async
       // https://github.com/GoogleChrome/lighthouse/pull/13429
       reportGeneratorJs,
-      {path: require.resolve('pako/browser/inflate')},
       {path: 'src/main.js', esbuild: true, esbuildPlugins: [
         plugins.replaceModules({
           [`${LH_ROOT}/shared/localization/locales.js`]: 'export const locales = {};',
