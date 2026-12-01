@@ -1,8 +1,3 @@
-# Noise reduction strategy:
-# 1. Weekly updates on Sundays to avoid daily interruptions.
-# 2. Group ALL updates (major, minor, patch) into a single PR per project.
-# 3. Limit total open PRs to prevent backlog accumulation.
-
 version: 2
 updates:
   - package-ecosystem: "npm"
@@ -11,21 +6,10 @@ updates:
       - "/core/scripts/legacy-javascript"
     schedule:
       interval: "weekly"
-      day: "sunday"
-    open-pull-requests-limit: 3
-    cooldown:
-      default-days: 14
+    # Disable version updates; allow Dependabot security updates only.
+    open-pull-requests-limit: 0
     commit-message:
       prefix: "deps"
-    allow:
-      - dependency-type: "production"
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
-    groups:
-      everything:
-        patterns:
-          - "*"
 
   - package-ecosystem: "github-actions"
     directory: "/"
