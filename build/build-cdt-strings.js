@@ -94,7 +94,7 @@ async function fetchWithRetry(url, maxAttempts = 3) {
 
 // core/lib/deprecations-strings.js
 {
-  let chromiumCommit = '26fd5b50588a0c10c6611b21493af9c30646cd93';
+  let chromiumCommit = '6476afc67543284f8811a571a95a57a7a8f1f773';
   const isRoll = process.argv.includes('--roll');
   const outFile = `${LH_ROOT}/core/lib/deprecations-strings.js`;
   const existingDeprecations = fs.existsSync(outFile) ? fs.readFileSync(outFile, 'utf-8') : '';
