@@ -119,6 +119,7 @@ const RESOURCE_TYPES = {
   CSPViolationReport: 'CSPViolationReport',
   Prefetch: 'Prefetch',
   FedCM: 'FedCM',
+  EmailVerification: 'EmailVerification',
 };
 
 class NetworkRequest {
