@@ -1003,6 +1003,6 @@ describe('Runner', () => {
       {...baseArtifacts, AgentResourceDiscovery: {manifest: null, discoverySignals: {}}},
       {resolvedConfig, computedCache: new Map()}
     );
-    assert.strictEqual(withArd.lhr.environment.credits['ard'], '0.91 (f073b1e)');
+    assert.strictEqual(withArd.lhr.environment.credits['ard'], '0.91 (03063a3)');
   });
 });

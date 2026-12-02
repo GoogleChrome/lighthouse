@@ -337,7 +337,9 @@ async function testUrlFromDevtools(url, options = {}) {
 
     const page = (await browser.pages())[0];
 
-    const inspectorTarget = await browser.waitForTarget(t => t.url().includes('devtools'));
+    const inspectorTarget = await browser.waitForTarget(
+      t => (t.type() === 'page' || t.type() === 'other') && t.url().includes('devtools')
+    );
     inspectorSession = await inspectorTarget.createCDPSession();
 
     /** @type {string[]} */
