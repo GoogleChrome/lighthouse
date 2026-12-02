@@ -101,8 +101,8 @@ class LlmsTxt extends Audit {
       };
     }
 
-    const hasH1 = /^\s*#\s+.+/m.test(content);
-    const hasLink = /\[.+\]\(.+\)/.test(content);
+    const hasH1 = /^[^\S\r\n]*#[^\S\r\n]+.+/m.test(content);
+    const hasLink = /\[[^[\]\r\n]+\]\([^)\r\n]+\)/.test(content);
     const isTooShort = content.length < 50;
 
     const errors = [];

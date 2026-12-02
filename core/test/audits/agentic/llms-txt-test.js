@@ -192,4 +192,22 @@ This content is long enough to pass the length check and has a link [Here](https
       assert.equal(auditResult.score, 1);
     });
   });
+
+  it('handles adversarial inputs in linear time (no ReDoS)', () => {
+    const payloads = [
+      '['.repeat(5000) + ']('.repeat(5000),
+      ' \n'.repeat(50000),
+    ];
+
+    for (const content of payloads) {
+      const start = performance.now();
+      const auditResult = LlmsTxtAudit.audit({
+        LlmsTxt: {status: 200, content},
+      });
+      const elapsedMs = performance.now() - start;
+
+      assert.equal(auditResult.score, 0);
+      assert.ok(elapsedMs < 500, `Expected audit to finish in <500ms, took ${elapsedMs}ms`);
+    }
+  });
 });

@@ -60,16 +60,29 @@ describe('Timespan', function() {
     await waitForTimespanStarted(devToolsPage);
 
     await inspectedPage.bringToFront();
+    await inspectedPage.waitForFunction(() => inspectedPage.evaluate(() => document.visibilityState === 'visible'));
+    // Wait for at least one full frame to paint and commit after bringing the
+    // page to the front. The first rAF runs before paint, and the second runs
+    // on the next frame after that paint completes.
+    await inspectedPage.raf();
+    await inspectedPage.raf();
+
+    const initialInteractions =
+        await inspectedPage.evaluate(() => (performance as Performance & {interactionCount: number}).interactionCount);
 
     await inspectedPage.page.click('button');
     await inspectedPage.page.click('button');
     await inspectedPage.page.click('button');
 
-    // Wait for content to be painted so that the INP event gets emitted.
-    // If we don't do this, `frontend.bringToFront()` can disable paints on the target page before INP is emitted.
-    await inspectedPage.evaluate(() => {
-      return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-    });
+    // Wait for content to be painted and all 3 interactions to be flushed after presentation feedback
+    // so that the INP trace events are guaranteed to be recorded.
+    // If we don't do this, `devToolsPage.bringToFront()` can disable paints on the target page before INP is emitted.
+    await inspectedPage.waitForFunction(
+        () => inspectedPage.evaluate(
+            expectedCount =>
+                (performance as Performance & {interactionCount: number}).interactionCount >= expectedCount,
+            initialInteractions + 3));
+    await inspectedPage.raf();
 
     await devToolsPage.bringToFront();
 
@@ -90,23 +103,24 @@ describe('Timespan', function() {
     assert.strictEqual(innerWidth, 1280);
     assert.strictEqual(devicePixelRatio, 1);
 
-    const {auditResults, erroredAudits, failedAudits} = getAuditsBreakdown(lhr);
+    const {auditResults, erroredAudits, failedAudits} =
+        getAuditsBreakdown(lhr, ['interaction-to-next-paint', 'total-blocking-time']);
     assert.lengthOf(auditResults, 49);
     assert.deepEqual(erroredAudits, []);
-    assert.deepEqual(failedAudits.map(audit => audit), []);
+    assert.deepEqual(failedAudits.map(audit => audit.id), []);
 
     // Ensure the timespan captured the user interaction.
     const interactionAudit = lhr.audits['interaction-to-next-paint'];
-    assert.isOk(interactionAudit.score);
-    assert.isOk(interactionAudit.numericValue);
+    assert.exists(interactionAudit.score);
+    assert.isAtLeast(interactionAudit.score, 0);
+    assert.exists(interactionAudit.numericValue);
+    assert.isAtLeast(interactionAudit.numericValue, 0);
     assert.strictEqual(interactionAudit.scoreDisplayMode, 'numeric');
 
     // Trace was collected in timespan mode.
     // Timespan mode can only do DevTools throttling so the text will be "View Trace".
-    const viewTraceButton = await devToolsPage.$textContent('View Trace', reportEl);
-    if (!viewTraceButton) {
-      throw new Error('Could not find view trace button');
-    }
+    const viewTraceButton = await devToolsPage.waitForElementWithTextContent('View Trace', reportEl);
+    assert.isOk(viewTraceButton);
 
     // Ensure service worker is not cleared in timespan mode.
     assert.strictEqual(await getServiceWorkerCount(inspectedPage), 1);
