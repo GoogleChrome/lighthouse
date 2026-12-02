@@ -14,6 +14,7 @@ class RobotsTxt extends BaseGatherer {
   meta = {
     symbol: RobotsTxt.symbol,
     supportedModes: ['snapshot', 'navigation'],
+    __internalCanRunInParallel: true,
   };
 
   /**

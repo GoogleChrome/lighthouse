@@ -102,6 +102,10 @@ class ProtocolSession extends CrdpEventEmitter {
     this._nextProtocolTimeout = ms;
   }
 
+  clearNextProtocolTimeout() {
+    this._nextProtocolTimeout = undefined;
+  }
+
   /**
    * @template {keyof LH.CrdpCommands} C
    * @param {C} method

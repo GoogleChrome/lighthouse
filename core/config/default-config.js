@@ -151,10 +151,12 @@ const defaultConfig = {
     {id: 'MainDocumentContent', gatherer: 'main-document-content'},
     {id: 'MetaElements', gatherer: 'meta-elements'},
     {id: 'NetworkUserAgent', gatherer: 'network-user-agent'},
-    {id: 'Scripts', gatherer: 'scripts'},
-    {id: 'SourceMaps', gatherer: 'source-maps'},
     {id: 'Stacks', gatherer: 'stacks'},
     {id: 'Stylesheets', gatherer: 'stylesheets'},
+    // Placed after Stylesheets (and ImageElements) so large source map fetches don't saturate
+    // shaped networks ahead of small SEO/agentic fetches or contend with ImageElements's budget.
+    {id: 'Scripts', gatherer: 'scripts'},
+    {id: 'SourceMaps', gatherer: 'source-maps'},
     {id: 'TraceElements', gatherer: 'trace-elements'},
     {id: 'ViewportDimensions', gatherer: 'viewport-dimensions'},
 

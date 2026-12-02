@@ -16,6 +16,8 @@ class ExecutionContext {
 
     /** @type {number|undefined} */
     this._executionContextId = undefined;
+    /** @type {Promise<number>|undefined} */
+    this._isolatedContextPromise = undefined;
     /**
      * Marks how many execution context ids have been created, for purposes of having a unique
      * value (that doesn't expose the actual execution context id) to
@@ -48,17 +50,13 @@ class ExecutionContext {
    */
   clearContextId() {
     this._executionContextId = undefined;
+    this._isolatedContextPromise = undefined;
   }
 
   /**
-   * Returns the cached isolated execution context ID or creates a new execution context for the main
-   * frame. The cached execution context is cleared on every gotoURL invocation, so a new one will
-   * always be created on the first call on a new page.
    * @return {Promise<number>}
    */
-  async _getOrCreateIsolatedContextId() {
-    if (typeof this._executionContextId === 'number') return this._executionContextId;
-
+  async _createIsolatedContextId() {
     await this._session.sendCommand('Page.enable');
     await this._session.sendCommand('Runtime.enable');
 
@@ -70,9 +68,33 @@ class ExecutionContext {
       worldName: 'lighthouse_isolated_context',
     });
 
-    this._executionContextId = isolatedWorldResponse.executionContextId;
-    this._executionContextIdentifiersCreated++;
     return isolatedWorldResponse.executionContextId;
+  }
+
+  /**
+   * Returns the cached isolated execution context ID or creates a new execution context for the main
+   * frame. The cached execution context is cleared on every gotoURL invocation, so a new one will
+   * always be created on the first call on a new page.
+   * @return {Promise<number>}
+   */
+  async _getOrCreateIsolatedContextId() {
+    if (typeof this._executionContextId === 'number') return this._executionContextId;
+    if (this._isolatedContextPromise) return this._isolatedContextPromise;
+
+    const createPromise = this._createIsolatedContextId().then(executionContextId => {
+      if (this._isolatedContextPromise === createPromise) {
+        this._executionContextId = executionContextId;
+        this._executionContextIdentifiersCreated++;
+      }
+      return executionContextId;
+    }).finally(() => {
+      if (this._isolatedContextPromise === createPromise) {
+        this._isolatedContextPromise = undefined;
+      }
+    });
+
+    this._isolatedContextPromise = createPromise;
+    return createPromise;
   }
 
   /**
@@ -159,16 +181,28 @@ class ExecutionContext {
    * @deprecated Use `evaluate` instead! It has a better API, and unlike `evaluateAsync` doesn't sometimes
    * execute invalid code.
    * @param {string} expression
-   * @param {{useIsolation?: boolean}=} options
+   * @param {{useIsolation?: boolean, timeout?: number}=} options
    * @return {Promise<*>}
    */
   async evaluateAsync(expression, options = {}) {
     // Use a higher than default timeout if the user hasn't specified a specific timeout.
     // Otherwise, use whatever was requested.
-    const timeout = this._session.hasNextProtocolTimeout() ?
-      this._session.getNextProtocolTimeout() :
-      60000;
-    const contextId = options.useIsolation ? await this._getOrCreateIsolatedContextId() : undefined;
+    let timeout;
+    if (options.timeout !== undefined) {
+      timeout = options.timeout;
+    } else if (this._session.hasNextProtocolTimeout()) {
+      timeout = this._session.getNextProtocolTimeout();
+      this._session.clearNextProtocolTimeout?.();
+    } else {
+      timeout = 60000;
+    }
+
+    let contextId;
+    if (options.useIsolation) {
+      contextId = typeof this._executionContextId === 'number' ?
+        this._executionContextId :
+        await this._getOrCreateIsolatedContextId();
+    }
 
     try {
       // `await` is not redundant here because we want to `catch` the async errors
@@ -176,7 +210,9 @@ class ExecutionContext {
     } catch (err) {
       // If we were using isolation and the context disappeared on us, retry one more time.
       if (contextId && err.message.includes('Cannot find context')) {
-        this.clearContextId();
+        if (this._executionContextId === contextId) {
+          this.clearContextId();
+        }
         const freshContextId = await this._getOrCreateIsolatedContextId();
         return this._evaluateInContext(expression, freshContextId, timeout);
       }
@@ -192,7 +228,7 @@ class ExecutionContext {
    * Returns a promise that resolves on a value of `mainFn`'s return type.
    * @template {unknown[]} T, R
    * @param {((...args: T) => R)} mainFn The main function to call.
-   * @param {{args: T, useIsolation?: boolean, deps?: Array<Function|string>}} options `args` should
+   * @param {{args: T, useIsolation?: boolean, deps?: Array<Function|string>, timeout?: number}} options `args` should
    *   match the args of `mainFn`, and can be any serializable value. `deps` are functions that must be
    *   defined for `mainFn` to work.
    * @return {Promise<Awaited<R>>}
