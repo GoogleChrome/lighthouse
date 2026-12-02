@@ -10,13 +10,17 @@
  * and the Lighthouse-specific adaptations.
  */
 
-import log from 'lighthouse-logger';
+import log from '../../core/lib/lighthouse-logger.js';
 import {ArdManifest as validateArdManifest, ArdEntry as validateArdEntry} from './schema-validator.js';
 
-const ARD_VERSION = '0.91 (f073b1e)';
+const ARD_VERSION = '0.91 (03063a3)';
 
-// Strict URN Regex matching urn:air:<publisher>:<namespace>:<agent-name>
-const URN_REGEX = /^urn:air:([a-zA-Z0-9.-]+)(?::([a-zA-Z0-9._:-]+))?:([a-zA-Z0-9._-]+)$/;
+// urn:air:<publisher>:<name>[:<kind>], AI Catalog's grammar (ADR-0011). Colons separate only the three components;
+// the name and kind are RFC 8141 NSS characters other than ":", so a name may carry "/" or "." for its own structure.
+const URN_COMPONENT = "(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+";
+const URN_REGEX = new RegExp(
+    "^urn:air:(?<publisher>[a-zA-Z0-9.-]+):(?<name>" + URN_COMPONENT + ")(?::(?<kind>" + URN_COMPONENT + "))?$"
+);
 
 // RFC 6838 restricted-name for type/subtype plus RFC 9110 parameters.
 const RESTRICTED_NAME = '[0-9A-Za-z][0-9A-Za-z!#$&^_.+\\-]{0,126}';
@@ -361,11 +365,11 @@ class ConformanceTester {
                 // URN pattern checks
                 const match = URN_REGEX.exec(ident);
                 if (!match) {
-                    this.add_error(`Identifier '${ident}' does not match RFC 8141 URN pattern 'urn:air:<publisher>:<namespace>:<agent-name>'.`, label);
+                    this.add_error(`Identifier '${ident}' does not match the URN pattern 'urn:air:<publisher>:<name>[:<kind>]'.`, label);
                 } else {
-                    const publisher = match[1];
-                    const name = match[3];
-                    log.verbose('ARD', `[${label}] Valid URN format. Publisher: '${publisher}', Name: '${name}'.`);
+                    const groups = /** @type {Record<string, string|undefined>} */ (match.groups);
+                    const kind = groups.kind ? `, Kind: '${groups.kind}'` : "";
+                    log.verbose('ARD', `[${label}] Valid URN format. Publisher: '${groups.publisher}', Name: '${groups.name}'${kind}.`);
                 }
             }
 
