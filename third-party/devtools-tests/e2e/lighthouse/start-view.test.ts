@@ -86,7 +86,7 @@ describe('The Lighthouse start view', () => {
 
     await navigateToLighthouseTab(devToolsPage, inspectedPage, 'empty.html');
 
-    let warningElem = await devToolsPage.waitFor('.lighthouse-warning-text.hidden');
+    let warningElem = await devToolsPage.waitFor('.lighthouse-warning-text[hidden]');
     const warningText1 = await warningElem.evaluate(node => node.textContent?.trim());
     assert.strictEqual(warningText1, '');
 
@@ -94,7 +94,7 @@ describe('The Lighthouse start view', () => {
     // Wait for storage state to lazily update
     await waitForStorageUsage(quota => quota > 0, devToolsPage);
 
-    warningElem = await devToolsPage.waitFor('.lighthouse-warning-text:not(.hidden)');
+    warningElem = await devToolsPage.waitFor('.lighthouse-warning-text:not([hidden])');
     const expected =
         'There may be stored data affecting loading performance in this location: IndexedDB. Audit this page in an incognito window to stop those resources from affecting your scores.';
     const warningText2 = await warningElem.evaluate(node => node.textContent?.trim());

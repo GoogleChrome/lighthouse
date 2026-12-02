@@ -6,7 +6,7 @@ import {assert} from 'chai';
 import type * as puppeteer from 'puppeteer-core';
 
 import {expectError} from '../../conductor/events.js';
-import {DEVTOOLS_BUNDLED_CHROMIUM_DEPS} from '../../conductor/paths.js';
+import {BUILD_WITH_CHROMIUM} from '../../conductor/paths.js';
 import {describe, it, setup} from '../conductor/mocha-interface.js';
 import {
   clickStartButton,
@@ -88,7 +88,7 @@ describe('Navigation', function() {
       // 1 refresh after auditing to reset state
       assert.strictEqual(numNavigations, 5);
 
-      assert.strictEqual(lhr.lighthouseVersion, '13.6.0');
+      assert.strictEqual(lhr.lighthouseVersion, '13.7.0');
       assert.match(lhr.finalUrl, /^https:\/\/localhost:[0-9]+\/test\/e2e\/resources\/lighthouse\/hello.html/);
 
       assert.strictEqual(lhr.configSettings.throttlingMethod, 'simulate');
@@ -113,7 +113,8 @@ describe('Navigation', function() {
         devicePixelRatio: 1.75,
       });
 
-      const {auditResults, erroredAudits, failedAudits} = getAuditsBreakdown(lhr, ['max-potential-fid']);
+      const {auditResults, erroredAudits, failedAudits} =
+          getAuditsBreakdown(lhr, ['max-potential-fid', 'render-blocking-insight']);
       assert.lengthOf(auditResults, 155);
       assert.deepEqual(erroredAudits, []);
       assert.deepEqual(failedAudits.map(audit => audit.id), [
@@ -122,7 +123,6 @@ describe('Navigation', function() {
         'landmark-one-main',
         'meta-description',
         'network-dependency-tree-insight',
-        'render-blocking-insight',
       ]);
 
       const viewTraceButton = await devToolsPage.$textContent('View Trace', reportEl);
@@ -141,9 +141,11 @@ describe('Navigation', function() {
       await navigateToLighthouseTab(devToolsPage, inspectedPage, undefined);
 
       // Test .lh-node is linkified to Elements panel.
-      const lcpBreakdownAudit = await devToolsPage.waitForElementWithTextContent('LCP breakdown', reportEl);
-      await lcpBreakdownAudit.click();
-      const lcpElementLink = await devToolsPage.waitForElementWithTextContent('button');
+      const lcpBreakdownAudit = await devToolsPage.waitFor('#lcp-breakdown-insight', reportEl);
+      await (await devToolsPage.waitForElementWithTextContent('LCP breakdown', lcpBreakdownAudit)).click();
+      const lcpNode = await devToolsPage.waitFor('.lh-node', lcpBreakdownAudit);
+      const lcpElementLink = await devToolsPage.waitFor('.node-link', lcpNode);
+      assert.strictEqual(await lcpElementLink.evaluate(el => el.textContent), 'button');
       await lcpElementLink.click();
 
       selectedTab = await devToolsPage.waitFor('.tabbed-pane-header-tab.selected[aria-label="Elements"]');
@@ -238,7 +240,7 @@ describe('Navigation', function() {
 
       const {lhr} = await waitForResult(devToolsPage, inspectedPage);
 
-      assert.strictEqual(lhr.lighthouseVersion, '13.6.0');
+      assert.strictEqual(lhr.lighthouseVersion, '13.7.0');
     } catch (e) {
       console.error(consoleLog.join('\n'));
       throw e;
@@ -276,7 +278,7 @@ describe('Navigation', function() {
          const {erroredAudits} = getAuditsBreakdown(lhr);
          assert.deepEqual(erroredAudits, []);
 
-         assert.strictEqual(lhr.lighthouseVersion, '13.6.0');
+         assert.strictEqual(lhr.lighthouseVersion, '13.7.0');
        } catch (e) {
          console.error(consoleLog.join('\n'));
          throw e;
@@ -303,7 +305,7 @@ describe('with changed settings', function() {
     devToolsPage.page.on('console', consoleListener);
     try {
       expectErrors();
-      if (!DEVTOOLS_BUNDLED_CHROMIUM_DEPS) {
+      if (BUILD_WITH_CHROMIUM) {
         expectError(/timed out fetching locale|Unexpected token/);
       }
       await navigateToLighthouseTab(devToolsPage, inspectedPage, 'lighthouse/hello.html');
@@ -343,8 +345,8 @@ describe('with changed settings', function() {
       // Lighthouse locale files (third_party/lighthouse/locales/*.json) are
       // shipped separately and not bundled into resources.pak. Only check
       // localized Lighthouse report strings when running with
-      // --custom-devtools-frontend (DEVTOOLS_BUNDLED_CHROMIUM_DEPS).
-      if (DEVTOOLS_BUNDLED_CHROMIUM_DEPS) {
+      // --custom-devtools-frontend (!BUILD_WITH_CHROMIUM).
+      if (!BUILD_WITH_CHROMIUM) {
         const viewTreemapButton = await devToolsPage.$textContent('查看树状图', reportEl);
         assert.isOk(viewTreemapButton);
 
