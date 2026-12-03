@@ -116,6 +116,7 @@ class AgentResourceDiscovery extends BaseGatherer {
   meta = {
     supportedModes: ['snapshot', 'navigation'],
     dependencies: {RobotsTxt: RobotsTxt.symbol},
+    __internalCanRunInParallel: true,
   };
 
   /**

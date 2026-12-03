@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import {EventEmitter} from 'events';
+
 import log from '../../../lib/lighthouse-logger.js';
 import * as wait from '../../../gather/driver/wait-for-condition.js';
 import {
@@ -404,5 +406,315 @@ describe('waitForCPUIdle()', () => {
     expect(waitPromise).toBeDone('Did not reject when the idle check failed');
     await expect(waitPromise).rejects.toThrow('Session closed');
     expect(session.sendCommand.findAllInvocations('Runtime.evaluate')).toHaveLength(3);
+  });
+
+  it('should dispose ExecutionContext listeners on resolve and cancel', async () => {
+    session.sendCommand
+      .mockResponse('Runtime.evaluate', {result: {value: undefined}})
+      .mockResponse('Runtime.evaluate', {result: {value: 2000}});
+
+    await wait.waitForCPUIdle(session, 1000).promise;
+    expect(session.off).toHaveBeenCalledWith('Page.frameNavigated', expect.any(Function));
+    expect(session.off).toHaveBeenCalledWith(
+      'Runtime.executionContextDestroyed',
+      expect.any(Function)
+    );
+
+    const cancelSession = createMockSession();
+    cancelSession.sendCommand
+      .mockResponse('Page.enable')
+      .mockResponse('Runtime.enable')
+      .mockResponse('Page.getFrameTree', {frameTree: {frame: {id: 'frame-1'}}})
+      .mockResponse('Page.createIsolatedWorld', {executionContextId: 1})
+      .mockResponse('Runtime.evaluate', {result: {value: undefined}})
+      .mockResponse('Runtime.evaluate', {result: {value: 100}});
+
+    const {promise, cancel} = wait.waitForCPUIdle(cancelSession, 1000);
+    const waitPromise = makePromiseInspectable(promise);
+    await flushAllTimersAndMicrotasks(50);
+    cancel();
+    await expect(waitPromise).rejects.toThrow('Wait for CPU idle canceled');
+    expect(cancelSession.off).toHaveBeenCalledWith('Page.frameNavigated', expect.any(Function));
+  });
+
+  it('should re-register observer after main-frame navigation clears context', async () => {
+    session.sendCommand
+      .mockResponse('Runtime.evaluate', {result: {value: undefined}})
+      .mockResponse('Runtime.evaluate', {result: {value: 100}})
+      // New isolated world created after main-frame navigation.
+      .mockResponse('Page.enable')
+      .mockResponse('Runtime.enable')
+      .mockResponse('Page.getFrameTree', {frameTree: {frame: {id: 'frame-1'}}})
+      .mockResponse('Page.createIsolatedWorld', {executionContextId: 2})
+      // Re-register observer in new context, then check returns idle.
+      .mockResponse('Runtime.evaluate', {result: {value: undefined}})
+      .mockResponse('Runtime.evaluate', {result: {value: 1200}});
+
+    const waitPromise = makePromiseInspectable(wait.waitForCPUIdle(session, 1000).promise);
+    await flushAllTimersAndMicrotasks(50);
+    expect(waitPromise).not.toBeDone();
+
+    const frameNavListener = session.on.findListener('Page.frameNavigated');
+    // Subframe navigation should not clear context or force re-registration.
+    frameNavListener({frame: {id: 'sub', parentId: 'frame-1'}});
+    // Main-frame navigation clears context and forces re-registration on next check.
+    frameNavListener({frame: {id: 'frame-1'}});
+
+    timers.advanceTimersByTime(950);
+    await flushAllTimersAndMicrotasks();
+    expect(waitPromise).toBeDone('Did not resolve after re-registering on new context');
+    await waitPromise;
+
+    const evalExprs = session.sendCommand.findAllInvocations('Runtime.evaluate')
+      .map(args => String(args?.expression || ''));
+    expect(evalExprs.filter(e => e.includes('function registerPerformanceObserverInPage')))
+      .toHaveLength(2);
+    expect(evalExprs.filter(e => e.includes('function checkTimeSinceLastLongTaskInPage')))
+      .toHaveLength(2);
+  });
+});
+
+describe('waitForFullyLoaded() continuous critical network idle', () => {
+  before(() => timers.useFakeTimers());
+  after(() => timers.dispose());
+
+  async function flushMicrotasks() {
+    for (let i = 0; i < 25; i++) {
+      await Promise.resolve();
+    }
+  }
+
+  /**
+   * @param {boolean} initialCriticalIdle
+   */
+  function createFakeNetworkMonitor(initialCriticalIdle = true) {
+    const emitter = new EventEmitter();
+    let criticalIdle = initialCriticalIdle;
+    return Object.assign(emitter, {
+      getInflightRequests: fnAny().mockReturnValue([]),
+      is2Idle: () => true,
+      isCriticalIdle: () => criticalIdle,
+      setCriticalIdle(/** @type {boolean} */ value) {
+        criticalIdle = value;
+        emitter.emit(value ? 'network-critical-idle' : 'network-critical-busy');
+      },
+    });
+  }
+
+  /**
+   * @param {ReturnType<typeof createMockSession>} session
+   * @param {ReturnType<typeof createFakeNetworkMonitor>} networkMonitor
+   * @param {Partial<import('../../../gather/driver/wait-for-condition.js').WaitOptions>} [extra]
+   */
+  function startWait(session, networkMonitor, extra = {}) {
+    const waitForLoadEvent = createMockWaitForFn();
+    const waitForNetworkIdle = createMockWaitForFn();
+    const waitForCPUIdle = createMockWaitForFn();
+    const loadPromise = makePromiseInspectable(wait.waitForFullyLoaded(
+      session.asSession(),
+      /** @type {any} */ (networkMonitor),
+      {
+        pauseAfterFcpMs: 0,
+        pauseAfterLoadMs: 0,
+        networkQuietThresholdMs: 5250,
+        criticalNetworkQuietThresholdMs: 1000,
+        cpuQuietThresholdMs: 5250,
+        maxWaitForLoadedMs: 45000,
+        maxWaitForFcpMs: undefined,
+        _waitForTestOverrides: {
+          waitForFcp: createMockWaitForFn(),
+          waitForLoadEvent,
+          waitForNetworkIdle,
+          waitForCPUIdle,
+        },
+        ...extra,
+      }
+    ));
+    return {loadPromise, waitForLoadEvent, waitForNetworkIdle, waitForCPUIdle};
+  }
+
+  it('resolves immediately when critical idle already exceeded 1000ms', async () => {
+    const session = createMockSession();
+    const networkMonitor = createFakeNetworkMonitor(true);
+    const {loadPromise, waitForLoadEvent, waitForNetworkIdle, waitForCPUIdle} =
+      startWait(session, networkMonitor);
+
+    const dclListener = session.on.findListener('Page.domContentEventFired');
+    dclListener();
+    timers.advanceTimersByTime(5250);
+    waitForLoadEvent.mockResolve();
+    waitForNetworkIdle.mockResolve();
+    await flushMicrotasks();
+
+    // Critical idle was already >= 1000ms, so waitForCPUIdle starts immediately.
+    expect(waitForCPUIdle).toHaveBeenCalledTimes(1);
+    waitForCPUIdle.mockResolve();
+    await flushMicrotasks();
+    expect(loadPromise).toBeDone();
+    expect(await loadPromise).toMatchObject({timedOut: false});
+  });
+
+  it('waits for delayed critical request after DCL + 1000ms (no early latch)', async () => {
+    const session = createMockSession();
+    const networkMonitor = createFakeNetworkMonitor(true);
+    const {loadPromise, waitForLoadEvent, waitForNetworkIdle, waitForCPUIdle} =
+      startWait(session, networkMonitor);
+
+    const dclListener = session.on.findListener('Page.domContentEventFired');
+    dclListener();
+
+    // Critical network is quiet for 1500ms after DCL (> 1000ms), then a delayed critical fetch starts.
+    timers.advanceTimersByTime(1500);
+    networkMonitor.setCriticalIdle(false);
+
+    // network-2-idle resolves while the single delayed critical request is still in flight.
+    timers.advanceTimersByTime(3750);
+    waitForLoadEvent.mockResolve();
+    waitForNetworkIdle.mockResolve();
+    await flushMicrotasks();
+    expect(waitForCPUIdle).not.toHaveBeenCalled();
+
+    // Delayed critical request finishes; must wait a full 1000ms critical quiet window.
+    networkMonitor.setCriticalIdle(true);
+    timers.advanceTimersByTime(900);
+    await flushMicrotasks();
+    expect(waitForCPUIdle).not.toHaveBeenCalled();
+
+    timers.advanceTimersByTime(150);
+    await flushMicrotasks();
+    expect(waitForCPUIdle).toHaveBeenCalledTimes(1);
+
+    waitForCPUIdle.mockResolve();
+    await flushMicrotasks();
+    expect(loadPromise).toBeDone();
+  });
+
+  it('settles 1000ms after a periodic critical beacon instead of waiting 5250ms', async () => {
+    const session = createMockSession();
+    const networkMonitor = createFakeNetworkMonitor(true);
+    const {loadPromise, waitForLoadEvent, waitForNetworkIdle, waitForCPUIdle} =
+      startWait(session, networkMonitor);
+
+    const dclListener = session.on.findListener('Page.domContentEventFired');
+    dclListener();
+
+    // Periodic beacon starts at 4800ms and finishes at 5000ms; network-2-idle resolves at 5250ms.
+    timers.advanceTimersByTime(4800);
+    networkMonitor.setCriticalIdle(false);
+    timers.advanceTimersByTime(200);
+    networkMonitor.setCriticalIdle(true);
+    timers.advanceTimersByTime(250);
+    waitForLoadEvent.mockResolve();
+    waitForNetworkIdle.mockResolve();
+    await flushMicrotasks();
+    expect(waitForCPUIdle).not.toHaveBeenCalled();
+
+    // Only 750ms remaining to reach 1000ms critical quiet since 5000ms.
+    timers.advanceTimersByTime(700);
+    await flushMicrotasks();
+    expect(waitForCPUIdle).not.toHaveBeenCalled();
+
+    timers.advanceTimersByTime(100);
+    await flushMicrotasks();
+    expect(waitForCPUIdle).toHaveBeenCalledTimes(1);
+
+    waitForCPUIdle.mockResolve();
+    await flushMicrotasks();
+    expect(loadPromise).toBeDone();
+  });
+
+  it('resets critical idle on main-frame navigation but ignores subframe navigation', async () => {
+    const session = createMockSession();
+    const networkMonitor = createFakeNetworkMonitor(true);
+    const {loadPromise, waitForLoadEvent, waitForNetworkIdle, waitForCPUIdle} =
+      startWait(session, networkMonitor);
+
+    const dclListener = session.on.findListener('Page.domContentEventFired');
+    const navListener = session.on.findListener('Page.frameNavigated');
+    dclListener();
+    timers.advanceTimersByTime(1500);
+
+    // Subframe navigation must not reset DCL or critical idle.
+    navListener({frame: {id: 'sub', parentId: 'main'}});
+    // Main-frame navigation resets DCL and critical idle until the new document fires DCL.
+    navListener({frame: {id: 'main'}});
+
+    waitForLoadEvent.mockResolve();
+    waitForNetworkIdle.mockResolve();
+    await flushMicrotasks();
+    expect(waitForCPUIdle).not.toHaveBeenCalled();
+
+    dclListener();
+    timers.advanceTimersByTime(950);
+    await flushMicrotasks();
+    expect(waitForCPUIdle).not.toHaveBeenCalled();
+
+    timers.advanceTimersByTime(100);
+    await flushMicrotasks();
+    expect(waitForCPUIdle).toHaveBeenCalledTimes(1);
+
+    waitForCPUIdle.mockResolve();
+    await flushMicrotasks();
+    expect(loadPromise).toBeDone();
+  });
+
+  it('cleans up continuous critical waiter listeners on timeout', async () => {
+    const session = createMockSession();
+    session.sendCommand.mockResponse('Runtime.evaluate', {result: {value: 'ping'}});
+    const networkMonitor = createFakeNetworkMonitor(false);
+    const {loadPromise, waitForLoadEvent, waitForNetworkIdle} =
+      startWait(session, networkMonitor, {maxWaitForLoadedMs: 5000});
+
+    const dclListener = session.on.findListener('Page.domContentEventFired');
+    dclListener();
+    waitForLoadEvent.mockResolve();
+    waitForNetworkIdle.mockResolve();
+    await flushMicrotasks();
+
+    timers.advanceTimersByTime(5001);
+    await flushMicrotasks();
+    expect(loadPromise).toBeDone();
+    expect(await loadPromise).toMatchObject({timedOut: true});
+    expect(networkMonitor.listenerCount('network-critical-idle')).toBe(0);
+    expect(networkMonitor.listenerCount('network-critical-busy')).toBe(0);
+  });
+
+  it('passes criticalNetworkQuietThresholdMs when >= networkQuietThresholdMs', async () => {
+    const session = createMockSession();
+    const networkMonitor = createFakeNetworkMonitor(true);
+    const waitForLoadEvent = createMockWaitForFn();
+    const waitForNetworkIdle = createMockMultipleInvocationWaitForFn();
+    const waitForCPUIdle = createMockWaitForFn();
+
+    const loadPromise = makePromiseInspectable(wait.waitForFullyLoaded(
+      session.asSession(),
+      /** @type {any} */ (networkMonitor),
+      {
+        pauseAfterFcpMs: 0,
+        pauseAfterLoadMs: 0,
+        networkQuietThresholdMs: 1000,
+        criticalNetworkQuietThresholdMs: 2500,
+        cpuQuietThresholdMs: 0,
+        maxWaitForLoadedMs: 10000,
+        maxWaitForFcpMs: undefined,
+        _waitForTestOverrides: {
+          waitForFcp: createMockWaitForFn(),
+          waitForLoadEvent,
+          waitForNetworkIdle,
+          waitForCPUIdle,
+        },
+      }
+    ));
+
+    expect(waitForNetworkIdle.waitForCalls).toHaveLength(2);
+    expect(waitForNetworkIdle.waitForCalls[0].arguments[2].networkQuietThresholdMs).toBe(1000);
+    expect(waitForNetworkIdle.waitForCalls[1].arguments[2].networkQuietThresholdMs).toBe(2500);
+
+    waitForLoadEvent.mockResolve();
+    waitForNetworkIdle.waitForCalls[0].mockResolve();
+    waitForNetworkIdle.waitForCalls[1].mockResolve();
+    waitForCPUIdle.mockResolve();
+    await flushMicrotasks();
+    expect(loadPromise).toBeDone();
   });
 });

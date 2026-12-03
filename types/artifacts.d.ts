@@ -404,6 +404,12 @@ declare namespace Artifacts {
     onclick: string
     id: string
     attributeNames: Array<string>
+    /**
+     * Event listeners attached to the anchor element.
+     * Set to `undefined` if listener collection was skipped (for anchors with a `role`, `name`,
+     * `id`, `href`, or href-associated attribute, which `crawlable-anchors` evaluates without
+     * inspecting listeners).
+     */
     listeners?: Array<{
       type: Crdp.DOMDebugger.EventListener['type']
     }>
@@ -447,7 +453,9 @@ declare namespace Artifacts {
      * The width/height of the element as defined by matching CSS rules.
      * These are distinct from the `computedStyles` properties in that they are the raw property value.
      * e.g. `width` would be `"100vw"`, not the computed width in pixels.
-     * Set to `undefined` if the data was not collected.
+     * Set to `undefined` if the data was not collected (e.g. skipped for out-of-flow
+     * `fixed`/`absolute`, 0x0, shadow DOM, CSS, or HTML-sized images, or when the gathering
+     * budget is exceeded).
      */
     cssEffectiveRules?: {
       /** The width of the image as expressed by CSS rules. Set to `null` if there was no width set in CSS. */

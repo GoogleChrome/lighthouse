@@ -238,5 +238,13 @@ describe('ProtocolSession', () => {
       expect(session.hasNextProtocolTimeout()).toBe(true);
       expect(session.getNextProtocolTimeout()).toBe(2147483597);
     });
+
+    it('should clear explicit timeout with clearNextProtocolTimeout', () => {
+      session.setNextProtocolTimeout(5_000);
+      expect(session.hasNextProtocolTimeout()).toBe(true);
+      session.clearNextProtocolTimeout();
+      expect(session.hasNextProtocolTimeout()).toBe(false);
+      expect(session.getNextProtocolTimeout()).toBe(DEFAULT_TIMEOUT);
+    });
   });
 });
