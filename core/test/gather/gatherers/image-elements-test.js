@@ -103,6 +103,11 @@ describe('ImageElements', () => {
 
       await gatherer.fetchElementWithSizeInformation(driver.asDriver(), element);
 
+      expect(driver.defaultSession.setNextProtocolTimeout).not.toHaveBeenCalled();
+      expect(driver._executionContext.evaluate).toHaveBeenCalledWith(
+        expect.any(Function),
+        {args: [element.src], useIsolation: true, timeout: 250}
+      );
       expect(gatherer._naturalSizeCache.get(element.src)).toEqual({
         naturalWidth: 200,
         naturalHeight: 200,

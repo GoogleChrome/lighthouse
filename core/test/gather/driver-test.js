@@ -13,6 +13,7 @@ const DELEGATED_FUNCTIONS = [
   'hasNextProtocolTimeout',
   'getNextProtocolTimeout',
   'setNextProtocolTimeout',
+  'clearNextProtocolTimeout',
   'on',
   'off',
   'sendCommand',

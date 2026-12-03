@@ -11,6 +11,7 @@ class LlmsTxt extends BaseGatherer {
   /** @type {LH.Gatherer.GathererMeta} */
   meta = {
     supportedModes: ['snapshot', 'navigation'],
+    __internalCanRunInParallel: true,
   };
 
   /**

@@ -307,10 +307,10 @@ class ImageElements extends BaseGatherer {
     if (!size) {
       try {
         // We don't want this to take forever, 250ms should be enough for images that are cached
-        driver.defaultSession.setNextProtocolTimeout(250);
         size = await driver.executionContext.evaluate(determineNaturalSize, {
           args: [url],
           useIsolation: true,
+          timeout: 250,
         });
         this._naturalSizeCache.set(url, size);
       } catch (_) {

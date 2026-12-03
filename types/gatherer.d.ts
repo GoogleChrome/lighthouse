@@ -29,6 +29,7 @@ declare namespace Gatherer {
     hasNextProtocolTimeout(): boolean;
     getNextProtocolTimeout(): number;
     setNextProtocolTimeout(ms: number): void;
+    clearNextProtocolTimeout?(): void;
     on<TEvent extends keyof CrdpEvents>(event: TEvent, callback: (...args: CrdpEvents[TEvent]) => void): void;
     once<TEvent extends keyof CrdpEvents>(event: TEvent, callback: (...args: CrdpEvents[TEvent]) => void): void;
     off<TEvent extends keyof CrdpEvents>(event: TEvent, callback: (...args: CrdpEvents[TEvent]) => void): void;
@@ -98,6 +99,10 @@ declare namespace Gatherer {
     symbol?: Symbol;
     /** Lists the modes in which this gatherer can run. */
     supportedModes: Array<GatherMode>;
+    /**
+     * Internal-only: if true, `getArtifact` may overlap with subsequent read-only core gatherers.
+     */
+    __internalCanRunInParallel?: boolean;
   }
 
   interface GathererMetaWithDependencies<
