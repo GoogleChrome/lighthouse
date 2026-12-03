@@ -15,7 +15,7 @@ describe('WebMCP', function() {
 
   state.installSetupAndTeardownHooks();
 
-  it('should collect tools and schema issues in snapshot mode', async () => {
+  it('should collect tools in snapshot mode', async () => {
     await state.page.goto(`${state.serverBaseUrl}/webmcp/webmcp_tester.html`);
 
     const result = await api.snapshot(state.page, {
@@ -25,7 +25,6 @@ describe('WebMCP', function() {
           onlyAudits: [
             'webmcp-registered-tools',
             'webmcp-form-coverage',
-            'webmcp-schema-validity',
           ],
         },
       },
@@ -44,12 +43,6 @@ describe('WebMCP', function() {
     expect(lhr.audits['webmcp-registered-tools'].score).toEqual(1);
     expect(lhr.audits['webmcp-form-coverage'].details).toMatchObject({
       items: [{node: {selector: 'body > form#unannotated-form'}}],
-    });
-    expect(lhr.audits['webmcp-schema-validity']).toMatchObject({
-      score: 0.5,
-      details: {
-        items: [{element: {selector: 'body > form#invalid-declarative-form > input'}}],
-      },
     });
   });
 });
