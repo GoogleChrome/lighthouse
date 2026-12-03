@@ -8,37 +8,39 @@ import assert from 'assert/strict';
 
 import CrawlableAnchorsAudit from '../../../audits/seo/crawlable-anchors.js';
 
-function runAudit({
-  rawHref = '',
-  href = rawHref,
-  role = '',
-  onclick = '',
-  name = '',
-  id = '',
-  attributeNames = [
-    (rawHref || href) ? 'href' : null, role ? 'role' : null, name ? 'name' : null,
-  ].filter(Boolean),
-  listeners = onclick.trim().length ? [{type: 'click'}] : [],
-  node = {
-    snippet: '',
-    devtoolsNodePath: '',
-    nodeSelector: '',
-    boundingRect: null,
-    selector: '',
-  },
-}) {
+function runAudit(opts) {
+  const {
+    rawHref = '',
+    href = rawHref,
+    role = '',
+    onclick = '',
+    name = '',
+    id = '',
+    attributeNames = [
+      (rawHref || href) ? 'href' : null, role ? 'role' : null, name ? 'name' : null,
+    ].filter(Boolean),
+    listeners = onclick.trim().length ? [{type: 'click'}] : [],
+    node = {
+      snippet: '',
+      devtoolsNodePath: '',
+      nodeSelector: '',
+      boundingRect: null,
+      selector: '',
+    },
+  } = opts;
+  const anchor = {
+    rawHref,
+    href,
+    name,
+    onclick,
+    role,
+    node,
+    id,
+    attributeNames,
+    ...(!('listeners' in opts && opts.listeners === undefined) && {listeners}),
+  };
   const {score} = CrawlableAnchorsAudit.audit({
-    AnchorElements: [{
-      rawHref,
-      href,
-      name,
-      listeners,
-      onclick,
-      role,
-      node,
-      id,
-      attributeNames,
-    }],
+    AnchorElements: [anchor],
     URL: {
       finalDisplayedUrl: 'http://example.com',
     },
@@ -117,55 +119,38 @@ describe('SEO: Crawlable anchors audit', () => {
   });
 
   it('handles anchors with omitted listeners property', () => {
-    const baseNode = {
-      snippet: '',
-      devtoolsNodePath: '',
-      nodeSelector: '',
-      boundingRect: null,
-      selector: '',
-    };
-    const auditOne = anchor => CrawlableAnchorsAudit.audit({
-      AnchorElements: [{
-        rawHref: '',
-        href: '',
-        name: '',
-        onclick: '',
-        role: '',
-        id: '',
-        attributeNames: [],
-        node: baseNode,
-        ...anchor,
-      }],
-      URL: {finalDisplayedUrl: 'http://example.com'},
-    }).score;
-
     assert.equal(
-      auditOne({rawHref: '/validPath', href: 'https://example.com/validPath', attributeNames: ['href']}),
+      runAudit({
+        rawHref: '/validPath',
+        href: 'https://example.com/validPath',
+        attributeNames: ['href'],
+        listeners: undefined,
+      }),
       1,
       'valid href with omitted listeners is a pass'
     );
     assert.equal(
-      auditOne({rawHref: 'javascript:void(0)', attributeNames: ['href']}),
+      runAudit({rawHref: 'javascript:void(0)', attributeNames: ['href'], listeners: undefined}),
       0,
       'invalid href with omitted listeners is a fail'
     );
     assert.equal(
-      auditOne({attributeNames: ['target']}),
+      runAudit({attributeNames: ['target'], listeners: undefined}),
       0,
       'href-associated attr without href and omitted listeners is a fail'
     );
     assert.equal(
-      auditOne({role: 'button', attributeNames: ['role']}),
+      runAudit({role: 'button', attributeNames: ['role'], listeners: undefined}),
       1,
       'role anchor with omitted listeners is a pass'
     );
     assert.equal(
-      auditOne({id: 'section-1', attributeNames: ['id']}),
+      runAudit({id: 'section-1', attributeNames: ['id'], listeners: undefined}),
       1,
       'id anchor with omitted listeners is a pass'
     );
     assert.equal(
-      auditOne({}),
+      runAudit({listeners: undefined}),
       1,
       'placeholder anchor with omitted listeners is a pass'
     );

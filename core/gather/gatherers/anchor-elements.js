@@ -134,15 +134,9 @@ function collectAnchorElements() {
  * @return {boolean}
  */
 function needsEventListeners(anchor) {
-  if ((anchor.role || '').trim().length > 0) return false;
-  if ((anchor.name || '').trim().length > 0) return false;
-  if (anchor.id) return false;
-
-  const attributeNames = anchor.attributeNames || [];
-  if (attributeNames.includes('href')) return false;
-  if (HREF_ASSOCIATED_ATTRIBUTES.some(attr => attributeNames.includes(attr))) return false;
-
-  return true;
+  if (anchor.role.trim() || anchor.name?.trim() || anchor.id) return false;
+  return !anchor.attributeNames.includes('href') &&
+    HREF_ASSOCIATED_ATTRIBUTES.every(attr => !anchor.attributeNames.includes(attr));
 }
 
 /**
@@ -195,29 +189,23 @@ class AnchorElements extends BaseGatherer {
       await session.sendCommand('DOM.getDocument', {depth: -1, pierce: true});
 
       let nextIndex = 0;
-      let failed = false;
+      /** @type {unknown} */
+      let firstError;
       const workerCount = Math.min(EVENT_LISTENERS_CONCURRENCY, anchorsNeedingListeners.length);
 
       const worker = async () => {
-        while (!failed && nextIndex < anchorsNeedingListeners.length) {
+        while (!firstError && nextIndex < anchorsNeedingListeners.length) {
           const anchor = anchorsNeedingListeners[nextIndex++];
           try {
             anchor.listeners = await getEventListeners(session, anchor.node.devtoolsNodePath);
           } catch (err) {
-            failed = true;
-            throw err;
+            firstError ??= err;
           }
         }
       };
 
-      const results = await Promise.allSettled(Array.from({length: workerCount}, worker));
-      const firstRejection = results.find(
-        /** @return {r is PromiseRejectedResult} */
-        r => r.status === 'rejected'
-      );
-      if (firstRejection) {
-        throw firstRejection.reason;
-      }
+      await Promise.all(Array.from({length: workerCount}, worker));
+      if (firstError) throw firstError;
     } finally {
       await session.sendCommandAndIgnore('DOM.disable');
     }
