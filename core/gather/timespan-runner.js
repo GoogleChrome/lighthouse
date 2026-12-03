@@ -76,19 +76,23 @@ async function startTimespanGather(page, options = {}) {
         baseArtifacts.URL = {finalDisplayedUrl};
 
         await collectPhaseArtifacts({phase: 'stopSensitiveInstrumentation', ...phaseOptions});
-        await collectPhaseArtifacts({phase: 'stopInstrumentation', ...phaseOptions});
-
-        // bf-cache-failures can emit `Page.frameNavigated` at the end of the run.
-        // This can cause us to issue protocol commands after the target closes.
-        // We should disable our `Page.frameNavigated` handlers before that.
-        await disableAsyncStacks();
 
         driver.defaultSession.off('Page.frameNavigated', onFrameNavigated);
         if (pageNavigationDetected) {
           baseArtifacts.LighthouseRunWarnings.push(str_(UIStrings.warningNavigationDetected));
         }
 
+        // Clear throttling before stopping non-sensitive instrumentation so `Profiler.takePreciseCoverage`
+        // and domain teardown don't execute under CPU throttling, while sensitive instrumentation
+        // (`Trace`, `DevtoolsLog`) has already stopped.
         await emulation.clearThrottling(driver.defaultSession);
+
+        await collectPhaseArtifacts({phase: 'stopInstrumentation', ...phaseOptions});
+
+        // bf-cache-failures can emit `Page.frameNavigated` at the end of the run.
+        // This can cause us to issue protocol commands after the target closes.
+        // We should disable our `Page.frameNavigated` handlers before that.
+        await disableAsyncStacks();
 
         await collectPhaseArtifacts({phase: 'getArtifact', ...phaseOptions});
         await driver.disconnect();
