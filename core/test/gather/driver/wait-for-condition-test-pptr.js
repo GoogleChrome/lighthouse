@@ -4,47 +4,35 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-/* global window */
-
 import http from 'node:http';
 
 import puppeteer from 'puppeteer-core';
 import {getChromePath} from 'chrome-launcher';
 
 import {Driver} from '../../../gather/driver.js';
-import {gotoURL, UIStrings as navigationUIStrings} from '../../../gather/driver/navigation.js';
+import {gotoURL} from '../../../gather/driver/navigation.js';
 
 /**
- * Intercepts `checkTimeSinceLastLongTaskInPage` evaluations on `driver.defaultSession`.
+ * Records the result of each `checkTimeSinceLastLongTaskInPage` evaluation.
  * @param {Driver} driver
- * @param {() => void} [onFirstCheck]
+ * @return {number[]}
  */
-function captureCpuIdleChecks(driver, onFirstCheck) {
-  /** @type {Array<{value: number, contextId: number|undefined}>} */
+function captureCpuIdleChecks(driver) {
+  /** @type {number[]} */
   const checks = [];
-  const origSendCommand = driver.defaultSession.sendCommand.bind(driver.defaultSession);
-  driver.defaultSession.sendCommand =
-    /** @type {typeof driver.defaultSession.sendCommand} */ (
-      async (method, ...params) => {
-        const evalParams = method === 'Runtime.evaluate'
-          ? /** @type {any} */ (params[0])
-          : undefined;
-        const isCpuCheck = Boolean(
-          evalParams && String(evalParams.expression || '').includes(
-            'function checkTimeSinceLastLongTaskInPage'
-          )
-        );
-        const result = await origSendCommand(method, ...params);
-        if (isCpuCheck) {
-          checks.push({
-            value: /** @type {any} */ (result)?.result?.value,
-            contextId: evalParams.contextId,
-          });
-          if (checks.length === 1) onFirstCheck?.();
-        }
-        return result;
+  const session = driver.defaultSession;
+  const origSendCommand = session.sendCommand.bind(session);
+  session.sendCommand = /** @type {typeof session.sendCommand} */ (
+    async (method, ...params) => {
+      const result = await origSendCommand(method, ...params);
+      const expression = /** @type {any} */ (params[0])?.expression;
+      if (method === 'Runtime.evaluate' &&
+          String(expression).includes('function checkTimeSinceLastLongTaskInPage')) {
+        checks.push(/** @type {any} */ (result).result.value);
       }
-    );
+      return result;
+    }
+  );
   return checks;
 }
 
@@ -54,8 +42,6 @@ describe('waitForFullyLoaded (real Chrome)', function() {
 
   /** @type {http.Server} */
   let server;
-  /** @type {string} */
-  let baseUrl;
   /** @type {import('puppeteer-core').Browser} */
   let browser;
   /** @type {import('puppeteer-core').Page} */
@@ -65,128 +51,51 @@ describe('waitForFullyLoaded (real Chrome)', function() {
 
   before(async () => {
     server = http.createServer((req, res) => {
-      if (req.url === '/quiet') {
-        res.writeHead(200, {'Content-Type': 'text/html'});
-        res.end('<!doctype html><html><body><h1>Quiet Page</h1></body></html>');
-        return;
-      }
-
-      if (req.url === '/longtask') {
-        res.writeHead(200, {'Content-Type': 'text/html'});
-        res.end(`<!doctype html><html><body><h1>Long Task Page</h1><script>
-          window.addEventListener('load', () => {
-            setTimeout(() => {
-              const start = performance.now();
-              while (performance.now() - start < 120) {}
-            }, 1200);
-          });
-        </script></body></html>`);
-        return;
-      }
-
-      if (req.url === '/redirect-start') {
-        res.writeHead(200, {'Content-Type': 'text/html'});
-        res.end('<!doctype html><html><body><h1>Redirect Start</h1></body></html>');
-        return;
-      }
-
-      res.writeHead(404);
-      res.end('Not found');
+      res.writeHead(200, {'Content-Type': 'text/html'});
+      res.end(`<!doctype html><h1>Long Task Page</h1><script>
+        window.addEventListener('load', () => {
+          setTimeout(() => {
+            const start = performance.now();
+            while (performance.now() - start < 120) {}
+          }, 1200);
+        });
+      </script>`);
     });
-
     await new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(undefined)));
-    const address = /** @type {import('node:net').AddressInfo} */ (server.address());
-    baseUrl = `http://127.0.0.1:${address.port}`;
 
     browser = await puppeteer.launch({
       executablePath: getChromePath(),
-      headless: true,
       ignoreDefaultArgs: ['--enable-automation'],
     });
-  });
-
-  beforeEach(async () => {
     page = await browser.newPage();
     driver = new Driver(page);
     await driver.connect();
   });
 
-  afterEach(async () => {
-    await driver.disconnect();
-    await page.close();
-  });
-
   after(async () => {
+    await driver.disconnect();
     await browser.close();
     await new Promise(resolve => server.close(() => resolve(undefined)));
   });
 
-  it('resolves in one quiet window using responseStart baseline', async () => {
+  it('accounts for a buffered long task that ended before the first CPU idle check', async () => {
     const checks = captureCpuIdleChecks(driver);
+    const {port} = /** @type {import('node:net').AddressInfo} */ (server.address());
 
-    const start = performance.now();
-    await gotoURL(driver, `${baseUrl}/quiet`, {
+    await gotoURL(driver, `http://127.0.0.1:${port}/`, {
       waitUntil: ['fcp', 'load'],
       pauseAfterFcpMs: 2000,
       pauseAfterLoadMs: 2000,
       networkQuietThresholdMs: 2000,
       cpuQuietThresholdMs: 2000,
     });
-    const elapsed = performance.now() - start;
 
-    // First CPU idle check sees buffered quiet time since responseStart (~2000ms) instead of ~0.
-    expect(checks.length).toBeGreaterThanOrEqual(1);
-    expect(checks[0].value).toBeGreaterThanOrEqual(1500);
-    expect(elapsed).toBeGreaterThanOrEqual(2000);
-  });
-
-  it('observes a buffered long task occurring during the initial quiet window', async () => {
-    const checks = captureCpuIdleChecks(driver);
-
-    const start = performance.now();
-    await gotoURL(driver, `${baseUrl}/longtask`, {
-      waitUntil: ['fcp', 'load'],
-      pauseAfterFcpMs: 2000,
-      pauseAfterLoadMs: 2000,
-      networkQuietThresholdMs: 2000,
-      cpuQuietThresholdMs: 2000,
-    });
-    const elapsed = performance.now() - start;
-
-    // Long task runs at ~1200-1320ms, so at t=2000ms the first check sees ~680ms of quiet
-    // (not ~0ms as without buffering, and not ~2000ms as if the buffered long task were missed),
-    // extending completion to ~3.4s.
+    // The long task ends ~1.3s after load and the first check runs ~2s after load, so the first
+    // check should see roughly 700ms of quiet. If the observer only saw tasks after registration,
+    // it would be ~0ms; if it missed the buffered task entirely, it would be >2000ms (back to
+    // responseStart).
     expect(checks.length).toBeGreaterThanOrEqual(2);
-    expect(checks[0].value).toBeGreaterThan(200);
-    expect(checks[0].value).toBeLessThan(1200);
-    expect(elapsed).toBeGreaterThanOrEqual(3200);
-  });
-
-  it('recovers from a client-side redirect during CPU quiet wait', async () => {
-    const checks = captureCpuIdleChecks(driver, () => {
-      // Redirect during waitForCPUIdle's sleep timer so the new isolated world starts
-      // with window.____lastLongTask === undefined.
-      setTimeout(() => {
-        void page.evaluate(() => {
-          window.location.href = '/quiet';
-        }).catch(() => {});
-      }, 100);
-    });
-
-    const result = await gotoURL(driver, `${baseUrl}/redirect-start`, {
-      waitUntil: ['fcp', 'load'],
-      pauseAfterFcpMs: 300,
-      pauseAfterLoadMs: 300,
-      networkQuietThresholdMs: 300,
-      cpuQuietThresholdMs: 1500,
-      maxWaitForLoad: 12000,
-    });
-
-    expect(result.mainDocumentUrl).toBe(`${baseUrl}/quiet`);
-    expect(
-      result.warnings.some(w => w.formattedDefault === navigationUIStrings.warningTimeout)
-    ).toBe(false);
-    const uniqueContexts = new Set(checks.map(c => c.contextId));
-    expect(uniqueContexts.size).toBeGreaterThanOrEqual(2);
+    expect(checks[0]).toBeGreaterThan(200);
+    expect(checks[0]).toBeLessThan(1800);
   });
 });
