@@ -61,14 +61,20 @@ describe('Main Bundle build', () => {
     expect(code.length).toBeLessThan(3_000_000); // 3 MB
   });
 
-  it('bundles contain only ASCII / 1-byte characters', () => {
+  it('bundles contain only printable ASCII / 1-byte characters (no control bytes)', () => {
     for (const file of [bundlePath, minifiedBundlePath]) {
       const code = fs.readFileSync(file, 'utf-8');
       let nonAscii = 0;
+      let controlChars = 0;
       for (let i = 0; i < code.length; i++) {
-        if (code.charCodeAt(i) > 0x7f) nonAscii++;
+        const ch = code.charCodeAt(i);
+        if (ch > 0x7f) nonAscii++;
+        if ((ch < 0x20 && ch !== 0x09 && ch !== 0x0a && ch !== 0x0d) || ch === 0x7f) {
+          controlChars++;
+        }
       }
       expect(nonAscii).toBe(0);
+      expect(controlChars).toBe(0);
     }
   });
 
