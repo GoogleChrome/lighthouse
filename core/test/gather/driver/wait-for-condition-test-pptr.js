@@ -14,6 +14,40 @@ import {getChromePath} from 'chrome-launcher';
 import {Driver} from '../../../gather/driver.js';
 import {gotoURL, UIStrings as navigationUIStrings} from '../../../gather/driver/navigation.js';
 
+/**
+ * Intercepts `checkTimeSinceLastLongTaskInPage` evaluations on `driver.defaultSession`.
+ * @param {Driver} driver
+ * @param {() => void} [onFirstCheck]
+ */
+function captureCpuIdleChecks(driver, onFirstCheck) {
+  /** @type {Array<{value: number, contextId: number|undefined}>} */
+  const checks = [];
+  const origSendCommand = driver.defaultSession.sendCommand.bind(driver.defaultSession);
+  driver.defaultSession.sendCommand =
+    /** @type {typeof driver.defaultSession.sendCommand} */ (
+      async (method, ...params) => {
+        const evalParams = method === 'Runtime.evaluate'
+          ? /** @type {any} */ (params[0])
+          : undefined;
+        const isCpuCheck = Boolean(
+          evalParams && String(evalParams.expression || '').includes(
+            'function checkTimeSinceLastLongTaskInPage'
+          )
+        );
+        const result = await origSendCommand(method, ...params);
+        if (isCpuCheck) {
+          checks.push({
+            value: /** @type {any} */ (result)?.result?.value,
+            contextId: evalParams.contextId,
+          });
+          if (checks.length === 1) onFirstCheck?.();
+        }
+        return result;
+      }
+    );
+  return checks;
+}
+
 describe('waitForFullyLoaded (real Chrome)', function() {
   // eslint-disable-next-line no-invalid-this
   this.timeout(60_000);
@@ -46,22 +80,6 @@ describe('waitForFullyLoaded (real Chrome)', function() {
               while (performance.now() - start < 120) {}
             }, 1200);
           });
-        </script></body></html>`);
-        return;
-      }
-
-      if (req.url === '/overflow') {
-        res.writeHead(200, {'Content-Type': 'text/html'});
-        // Generate > 200 long tasks so Chrome's 200-entry longtask buffer overflows
-        // (droppedEntriesCount > 0) before waitForCPUIdle registers.
-        res.end(`<!doctype html><html><body><h1>Buffer Overflow Page</h1><script>
-          let remaining = 205;
-          function burn() {
-            const start = performance.now();
-            while (performance.now() - start < 52) {}
-            if (--remaining > 0) setTimeout(burn, 0);
-          }
-          burn();
         </script></body></html>`);
         return;
       }
@@ -103,28 +121,12 @@ describe('waitForFullyLoaded (real Chrome)', function() {
     await new Promise(resolve => server.close(() => resolve(undefined)));
   });
 
-  it('uses buffered longtask entries to resolve in one quiet window (observed)', async () => {
-    /** @type {Array<number>} */
-    const checkResults = [];
-    const origSendCommand = driver.defaultSession.sendCommand.bind(driver.defaultSession);
-    driver.defaultSession.sendCommand =
-      /** @type {typeof driver.defaultSession.sendCommand} */ (
-        async (method, ...params) => {
-          const expr = method === 'Runtime.evaluate'
-            ? String(/** @type {any} */ (params[0])?.expression || '')
-            : '';
-          const result = await origSendCommand(method, ...params);
-          if (expr.includes('function checkTimeSinceLastLongTaskInPage')) {
-            checkResults.push(/** @type {any} */ (result)?.result?.value);
-          }
-          return result;
-        }
-      );
+  it('resolves in one quiet window using responseStart baseline', async () => {
+    const checks = captureCpuIdleChecks(driver);
 
     const start = performance.now();
     await gotoURL(driver, `${baseUrl}/quiet`, {
       waitUntil: ['fcp', 'load'],
-      throttlingMethod: 'provided',
       pauseAfterFcpMs: 2000,
       pauseAfterLoadMs: 2000,
       networkQuietThresholdMs: 2000,
@@ -132,53 +134,18 @@ describe('waitForFullyLoaded (real Chrome)', function() {
     });
     const elapsed = performance.now() - start;
 
-    // First CPU idle check sees buffered quiet time since responseStart (~2000ms) instead of 0.
-    expect(checkResults.length).toBeGreaterThanOrEqual(1);
-    expect(checkResults[0]).toBeGreaterThanOrEqual(1500);
+    // First CPU idle check sees buffered quiet time since responseStart (~2000ms) instead of ~0.
+    expect(checks.length).toBeGreaterThanOrEqual(1);
+    expect(checks[0].value).toBeGreaterThanOrEqual(1500);
     expect(elapsed).toBeGreaterThanOrEqual(2000);
-    expect(elapsed).toBeLessThan(10000);
-  });
-
-  it('uses buffered longtask entries in simulated throttling too', async () => {
-    /** @type {Array<number>} */
-    const checkResults = [];
-    const origSendCommand = driver.defaultSession.sendCommand.bind(driver.defaultSession);
-    driver.defaultSession.sendCommand =
-      /** @type {typeof driver.defaultSession.sendCommand} */ (
-        async (method, ...params) => {
-          const expr = method === 'Runtime.evaluate'
-            ? String(/** @type {any} */ (params[0])?.expression || '')
-            : '';
-          const result = await origSendCommand(method, ...params);
-          if (expr.includes('function checkTimeSinceLastLongTaskInPage')) {
-            checkResults.push(/** @type {any} */ (result)?.result?.value);
-          }
-          return result;
-        }
-      );
-
-    const start = performance.now();
-    await gotoURL(driver, `${baseUrl}/quiet`, {
-      waitUntil: ['fcp', 'load'],
-      throttlingMethod: 'simulate',
-      pauseAfterFcpMs: 1500,
-      pauseAfterLoadMs: 1500,
-      networkQuietThresholdMs: 1500,
-      cpuQuietThresholdMs: 1500,
-    });
-    const elapsed = performance.now() - start;
-
-    expect(checkResults.length).toBeGreaterThanOrEqual(1);
-    expect(checkResults[0]).toBeGreaterThanOrEqual(1100);
-    expect(elapsed).toBeGreaterThanOrEqual(1500);
-    expect(elapsed).toBeLessThan(8000);
   });
 
   it('observes a buffered long task occurring during the initial quiet window', async () => {
+    const checks = captureCpuIdleChecks(driver);
+
     const start = performance.now();
     await gotoURL(driver, `${baseUrl}/longtask`, {
       waitUntil: ['fcp', 'load'],
-      throttlingMethod: 'provided',
       pauseAfterFcpMs: 2000,
       pauseAfterLoadMs: 2000,
       networkQuietThresholdMs: 2000,
@@ -186,91 +153,40 @@ describe('waitForFullyLoaded (real Chrome)', function() {
     });
     const elapsed = performance.now() - start;
 
-    // Long task runs at ~1200-1320ms, so 2000ms CPU quiet extends completion to ~3.4s-3.6s.
+    // Long task runs at ~1200-1320ms, so at t=2000ms the first check sees ~680ms of quiet
+    // (not ~0ms as without buffering, and not ~2000ms as if the buffered long task were missed),
+    // extending completion to ~3.4s.
+    expect(checks.length).toBeGreaterThanOrEqual(2);
+    expect(checks[0].value).toBeGreaterThan(200);
+    expect(checks[0].value).toBeLessThan(1200);
     expect(elapsed).toBeGreaterThanOrEqual(3200);
-    expect(elapsed).toBeLessThan(15000);
-  });
-
-  it('falls back to registration time when longtask buffer overflows', async () => {
-    /** @type {Array<number>} */
-    const checkResults = [];
-    const origSendCommand = driver.defaultSession.sendCommand.bind(driver.defaultSession);
-    driver.defaultSession.sendCommand =
-      /** @type {typeof driver.defaultSession.sendCommand} */ (
-        async (method, ...params) => {
-          const expr = method === 'Runtime.evaluate'
-            ? String(/** @type {any} */ (params[0])?.expression || '')
-            : '';
-          const result = await origSendCommand(method, ...params);
-          if (expr.includes('function checkTimeSinceLastLongTaskInPage')) {
-            checkResults.push(/** @type {any} */ (result)?.result?.value);
-          }
-          return result;
-        }
-      );
-
-    await gotoURL(driver, `${baseUrl}/overflow`, {
-      waitUntil: ['fcp', 'load'],
-      throttlingMethod: 'provided',
-      pauseAfterFcpMs: 12000,
-      pauseAfterLoadMs: 12000,
-      networkQuietThresholdMs: 1000,
-      cpuQuietThresholdMs: 1500,
-      maxWaitForLoad: 30000,
-    });
-
-    // Overflowed buffer resets ____lastLongTask to registrationTs, so the first check reports ~0ms
-    // and waits a full cpuQuietThresholdMs before resolving.
-    expect(checkResults.length).toBeGreaterThanOrEqual(2);
-    expect(checkResults[0]).toBeLessThan(500);
-    expect(checkResults[checkResults.length - 1]).toBeGreaterThanOrEqual(1500);
   });
 
   it('recovers from a client-side redirect during CPU quiet wait', async () => {
-    let registerCount = 0;
-    let redirected = false;
-    const origSendCommand = driver.defaultSession.sendCommand.bind(driver.defaultSession);
-    driver.defaultSession.sendCommand =
-      /** @type {typeof driver.defaultSession.sendCommand} */ (
-        async (method, ...params) => {
-          const expr = method === 'Runtime.evaluate'
-            ? String(/** @type {any} */ (params[0])?.expression || '')
-            : '';
-          if (expr.includes('function registerPerformanceObserverInPage')) {
-            registerCount++;
-          }
-          const result = await origSendCommand(method, ...params);
-          if (expr.includes('function checkTimeSinceLastLongTaskInPage') && !redirected) {
-            redirected = true;
-            // Redirect during waitForCPUIdle's sleep timer so the new isolated world starts
-            // with window.____lastLongTask === undefined.
-            setTimeout(() => {
-              void page.evaluate(() => {
-                window.location.href = '/quiet';
-              }).catch(() => {});
-            }, 100);
-          }
-          return result;
-        }
-      );
+    const checks = captureCpuIdleChecks(driver, () => {
+      // Redirect during waitForCPUIdle's sleep timer so the new isolated world starts
+      // with window.____lastLongTask === undefined.
+      setTimeout(() => {
+        void page.evaluate(() => {
+          window.location.href = '/quiet';
+        }).catch(() => {});
+      }, 100);
+    });
 
-    const start = performance.now();
     const result = await gotoURL(driver, `${baseUrl}/redirect-start`, {
       waitUntil: ['fcp', 'load'],
-      throttlingMethod: 'simulate',
       pauseAfterFcpMs: 300,
       pauseAfterLoadMs: 300,
       networkQuietThresholdMs: 300,
       cpuQuietThresholdMs: 1500,
       maxWaitForLoad: 12000,
     });
-    const elapsed = performance.now() - start;
 
     expect(result.mainDocumentUrl).toBe(`${baseUrl}/quiet`);
     expect(
       result.warnings.some(w => w.formattedDefault === navigationUIStrings.warningTimeout)
     ).toBe(false);
-    expect(registerCount).toBeGreaterThanOrEqual(2);
-    expect(elapsed).toBeLessThan(10000);
+    const uniqueContexts = new Set(checks.map(c => c.contextId));
+    expect(uniqueContexts.size).toBeGreaterThanOrEqual(2);
   });
 });

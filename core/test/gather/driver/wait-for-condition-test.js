@@ -264,6 +264,8 @@ describe('waitForFullyLoaded()', () => {
     expect(await loadPromise).toEqual({timedOut: false});
     expect(options._waitForTestOverrides.waitForFcp.getMockCancelFn()).toHaveBeenCalled();
     expect(options._waitForTestOverrides.waitForLoadEvent.getMockCancelFn()).toHaveBeenCalled();
+    expect(options._waitForTestOverrides.waitForNetworkIdle.getMockCancelFn())
+      .toHaveBeenCalledTimes(2);
   });
 
   it('should remove the abort listener when loading completes', async () => {
@@ -481,5 +483,146 @@ describe('waitForCPUIdle()', () => {
     expect(evalCalls).toHaveLength(2);
     expect(evalCalls[0].contextId).toBe(1);
     expect(evalCalls[1].contextId).toBe(2);
+  });
+});
+
+describe('checkTimeSinceLastLongTaskInPage()', () => {
+  before(() => timers.useFakeTimers());
+  after(() => timers.dispose());
+
+  let origWindow;
+  let origPerformance;
+  let now;
+  let navEntries;
+  let observerCallback;
+  let observerCount;
+  let observedOpts;
+  let bufferedDelivery;
+
+  beforeEach(() => {
+    origWindow = globalThis.window;
+    origPerformance = globalThis.performance;
+    now = 5000;
+    navEntries = [{responseStart: 200}];
+    observerCallback = undefined;
+    observerCount = 0;
+    observedOpts = undefined;
+    bufferedDelivery = undefined;
+
+    class FakePerformanceObserver {
+      constructor(callback) {
+        observerCallback = callback;
+        observerCount++;
+      }
+      observe(opts) {
+        observedOpts = opts;
+        if (bufferedDelivery) {
+          const {entries, droppedEntriesCount} = bufferedDelivery;
+          Promise.resolve().then(() => {
+            observerCallback({getEntries: () => entries}, this, {droppedEntriesCount});
+          });
+        }
+      }
+    }
+
+    class FakeMessageChannel {
+      constructor() {
+        this.port1 = {onmessage: null};
+        this.port2 = {
+          postMessage: () => {
+            Promise.resolve().then(() => this.port1.onmessage?.());
+          },
+        };
+      }
+    }
+
+    globalThis.window = /** @type {*} */ ({
+      PerformanceObserver: FakePerformanceObserver,
+      MessageChannel: FakeMessageChannel,
+    });
+    globalThis.performance = /** @type {*} */ ({
+      now: () => now,
+      getEntriesByType: type => (type === 'navigation' ? navEntries : []),
+    });
+  });
+
+  afterEach(() => {
+    globalThis.window = origWindow;
+    globalThis.performance = origPerformance;
+  });
+
+  it('baselines from navigation.responseStart so slow TTFB does not count as idle', async () => {
+    now = 5500;
+    navEntries = [{responseStart: 4000}];
+
+    const checkPromise = wait.checkTimeSinceLastLongTaskInPage();
+    await flushAllTimersAndMicrotasks();
+
+    expect(await checkPromise).toBe(1500);
+    expect(observedOpts).toEqual({type: 'longtask', buffered: true});
+    expect(observerCount).toBe(1);
+  });
+
+  it('accounts for buffered longtask entries and reuses observer on later checks', async () => {
+    now = 3500;
+    navEntries = [{responseStart: 100}];
+    bufferedDelivery = {
+      entries: [{entryType: 'longtask', startTime: 2000, duration: 200}],
+    };
+
+    const firstCheck = wait.checkTimeSinceLastLongTaskInPage();
+    await flushAllTimersAndMicrotasks();
+    expect(await firstCheck).toBe(1300);
+
+    now = 4500;
+    const secondCheck = wait.checkTimeSinceLastLongTaskInPage();
+    await flushAllTimersAndMicrotasks();
+    expect(await secondCheck).toBe(2300);
+    expect(observerCount).toBe(1);
+  });
+
+  it('falls back to registration time when droppedEntriesCount > 0', async () => {
+    now = 3500;
+    navEntries = [{responseStart: 100}];
+    bufferedDelivery = {
+      entries: [{entryType: 'longtask', startTime: 800, duration: 200}],
+      droppedEntriesCount: 5,
+    };
+
+    const checkPromise = wait.checkTimeSinceLastLongTaskInPage();
+    await flushAllTimersAndMicrotasks();
+
+    expect(await checkPromise).toBe(0);
+  });
+
+  it('returns 0 if a longtask arrives during the 150ms double-check window', async () => {
+    now = 5000;
+    navEntries = [{responseStart: 100}];
+
+    const checkPromise = wait.checkTimeSinceLastLongTaskInPage();
+    // Flush registration + MessageChannel so the 150ms setTimeout is pending.
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    observerCallback({
+      getEntries: () => [{entryType: 'longtask', startTime: 4950, duration: 100}],
+    });
+
+    await flushAllTimersAndMicrotasks();
+    expect(await checkPromise).toBe(0);
+  });
+
+  it('clamps negative time-since-longtask diffs to 0', async () => {
+    now = 2000;
+    navEntries = [{responseStart: 100}];
+    bufferedDelivery = {
+      entries: [{entryType: 'longtask', startTime: 1950, duration: 100}],
+    };
+
+    const checkPromise = wait.checkTimeSinceLastLongTaskInPage();
+    await flushAllTimersAndMicrotasks();
+
+    expect(await checkPromise).toBe(0);
   });
 });
