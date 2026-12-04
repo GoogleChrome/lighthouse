@@ -403,7 +403,6 @@ describe('waitForCPUIdle()', () => {
 
   it('should resolve when the CPU is idle', async () => {
     session.sendCommand
-      .mockResponse('Runtime.evaluate', {result: {value: undefined}})
       .mockResponse('Runtime.evaluate', {result: {value: 2000}});
 
     const waitPromise = makePromiseInspectable(wait.waitForCPUIdle(session, 1000).promise);
@@ -414,7 +413,6 @@ describe('waitForCPUIdle()', () => {
 
   it('should reject if a later idle check fails', async () => {
     session.sendCommand
-      .mockResponse('Runtime.evaluate', {result: {value: undefined}})
       .mockResponse('Runtime.evaluate', {result: {value: 100}})
       .mockResponse('Runtime.evaluate', () => {
         throw new Error('Session closed');
@@ -424,12 +422,11 @@ describe('waitForCPUIdle()', () => {
     await flushAllTimersAndMicrotasks();
     expect(waitPromise).toBeDone('Did not reject when the idle check failed');
     await expect(waitPromise).rejects.toThrow('Session closed');
-    expect(session.sendCommand.findAllInvocations('Runtime.evaluate')).toHaveLength(3);
+    expect(session.sendCommand.findAllInvocations('Runtime.evaluate')).toHaveLength(2);
   });
 
   it('should dispose ExecutionContext listeners on resolve and cancel', async () => {
     session.sendCommand
-      .mockResponse('Runtime.evaluate', {result: {value: undefined}})
       .mockResponse('Runtime.evaluate', {result: {value: 2000}});
 
     await wait.waitForCPUIdle(session, 1000).promise;
@@ -445,7 +442,6 @@ describe('waitForCPUIdle()', () => {
       .mockResponse('Runtime.enable')
       .mockResponse('Page.getFrameTree', {frameTree: {frame: {id: 'frame-1'}}})
       .mockResponse('Page.createIsolatedWorld', {executionContextId: 1})
-      .mockResponse('Runtime.evaluate', {result: {value: undefined}})
       .mockResponse('Runtime.evaluate', {result: {value: 100}});
 
     const {promise, cancel} = wait.waitForCPUIdle(cancelSession, 1000);
@@ -456,17 +452,14 @@ describe('waitForCPUIdle()', () => {
     expect(cancelSession.off).toHaveBeenCalledWith('Page.frameNavigated', expect.any(Function));
   });
 
-  it('should re-register observer after main-frame navigation clears context', async () => {
+  it('should recreate isolated world after main-frame navigation clears context', async () => {
     session.sendCommand
-      .mockResponse('Runtime.evaluate', {result: {value: undefined}})
       .mockResponse('Runtime.evaluate', {result: {value: 100}})
       // New isolated world created after main-frame navigation.
       .mockResponse('Page.enable')
       .mockResponse('Runtime.enable')
       .mockResponse('Page.getFrameTree', {frameTree: {frame: {id: 'frame-1'}}})
       .mockResponse('Page.createIsolatedWorld', {executionContextId: 2})
-      // Re-register observer in new context, then check returns idle.
-      .mockResponse('Runtime.evaluate', {result: {value: undefined}})
       .mockResponse('Runtime.evaluate', {result: {value: 1200}});
 
     const waitPromise = makePromiseInspectable(wait.waitForCPUIdle(session, 1000).promise);
@@ -474,61 +467,19 @@ describe('waitForCPUIdle()', () => {
     expect(waitPromise).not.toBeDone();
 
     const frameNavListener = session.on.findListener('Page.frameNavigated');
-    // Subframe navigation should not clear context or force re-registration.
+    // Subframe navigation should not clear context.
     frameNavListener({frame: {id: 'sub', parentId: 'frame-1'}});
-    // Main-frame navigation clears context and forces re-registration on next check.
+    // Main-frame navigation clears context so next check runs in a fresh isolated world.
     frameNavListener({frame: {id: 'frame-1'}});
 
     timers.advanceTimersByTime(950);
     await flushAllTimersAndMicrotasks();
-    expect(waitPromise).toBeDone('Did not resolve after re-registering on new context');
+    expect(waitPromise).toBeDone('Did not resolve after recreating context');
     await waitPromise;
 
-    const evalExprs = session.sendCommand.findAllInvocations('Runtime.evaluate')
-      .map(args => String(args?.expression || ''));
-    expect(evalExprs.filter(e => e.includes('function registerPerformanceObserverInPage')))
-      .toHaveLength(2);
-    expect(evalExprs.filter(e => e.includes('function checkTimeSinceLastLongTaskInPage')))
-      .toHaveLength(2);
-  });
-
-  it('should immediately re-register on back-to-back context destructions', async () => {
-    let navListener;
-    session.sendCommand
-      // 1st register clears context before returning -> registeredContextId & beforeCheck undefined
-      .mockResponse('Runtime.evaluate', () => {
-        navListener = session.on.findListener('Page.frameNavigated');
-        navListener({frame: {id: 'frame-1'}});
-        return {result: {value: undefined}};
-      })
-      // 1st check creates context 2, then navigates again -> contextId undefined again, returns 0
-      .mockResponse('Page.enable')
-      .mockResponse('Runtime.enable')
-      .mockResponse('Page.getFrameTree', {frameTree: {frame: {id: 'frame-1'}}})
-      .mockResponse('Page.createIsolatedWorld', {executionContextId: 2})
-      .mockResponse('Runtime.evaluate', () => {
-        navListener({frame: {id: 'frame-1'}});
-        return {result: {value: 0}};
-      })
-      // Immediate retry creates context 3, registers, and resolves without sleeping waitForCPUQuiet
-      .mockResponse('Page.enable')
-      .mockResponse('Runtime.enable')
-      .mockResponse('Page.getFrameTree', {frameTree: {frame: {id: 'frame-1'}}})
-      .mockResponse('Page.createIsolatedWorld', {executionContextId: 3})
-      .mockResponse('Runtime.evaluate', {result: {value: undefined}})
-      .mockResponse('Runtime.evaluate', {result: {value: 1200}});
-
-    const waitPromise = makePromiseInspectable(wait.waitForCPUIdle(session, 1000).promise);
-    // Advance only 50ms (far less than waitForCPUQuiet = 1000ms) to verify immediate retry.
-    await flushAllTimersAndMicrotasks(50);
-    expect(waitPromise).toBeDone('Should re-register immediately instead of sleeping 1000ms');
-    await waitPromise;
-
-    const evalExprs = session.sendCommand.findAllInvocations('Runtime.evaluate')
-      .map(args => String(args?.expression || ''));
-    expect(evalExprs.filter(e => e.includes('function registerPerformanceObserverInPage')))
-      .toHaveLength(2);
-    expect(evalExprs.filter(e => e.includes('function checkTimeSinceLastLongTaskInPage')))
-      .toHaveLength(2);
+    const evalCalls = session.sendCommand.findAllInvocations('Runtime.evaluate');
+    expect(evalCalls).toHaveLength(2);
+    expect(evalCalls[0].contextId).toBe(1);
+    expect(evalCalls[1].contextId).toBe(2);
   });
 });

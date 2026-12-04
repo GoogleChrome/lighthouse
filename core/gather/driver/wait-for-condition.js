@@ -226,9 +226,6 @@ function waitForCPUIdle(session, waitForCPUQuiet) {
   /** @type {NodeJS.Timeout|undefined} */
   let lastTimeout;
   let canceled = false;
-  let disposed = false;
-  /** @type {number|undefined} */
-  let registeredContextId;
 
   const executionContext = new ExecutionContext(session);
   const cleanup = () => {
@@ -236,56 +233,30 @@ function waitForCPUIdle(session, waitForCPUQuiet) {
       clearTimeout(lastTimeout);
       lastTimeout = undefined;
     }
-    if (!disposed) {
-      disposed = true;
-      executionContext.dispose();
-    }
+    executionContext.dispose();
   };
+
+  /** @type {(err: Error) => void} */
+  let onError = () => {};
 
   /**
    * @param {() => void} resolve
-   * @param {(err: Error) => void} reject
    * @return {Promise<void>}
    */
-  async function checkForQuiet(resolve, reject) {
+  async function checkForQuiet(resolve) {
     if (canceled) return;
-    const currentContextId = executionContext.getContextId();
-    if (currentContextId === undefined || currentContextId !== registeredContextId) {
-      await executionContext.evaluate(
-        registerPerformanceObserverInPage, {args: [], useIsolation: true});
-      if (canceled) return;
-      registeredContextId = executionContext.getContextId();
-    }
-
-    const contextIdBeforeCheck = executionContext.getContextId();
-    const timeSinceLongTask =
-      await executionContext.evaluate(
-        checkTimeSinceLastLongTaskInPage, {args: [], useIsolation: true});
+    const timeSinceLongTask = await executionContext.evaluate(
+      checkTimeSinceLastLongTaskInPage, {args: [], useIsolation: true});
     if (canceled) return;
-
-    // If the isolated context was missing or recreated during this check (e.g., navigation
-    // between registration and check, or back-to-back navigations), re-register immediately.
-    if (
-      contextIdBeforeCheck === undefined ||
-      executionContext.getContextId() !== contextIdBeforeCheck
-    ) {
-      registeredContextId = undefined;
-      return checkForQuiet(resolve, reject);
-    }
 
     if (Number.isFinite(timeSinceLongTask)) {
+      log.verbose('waitFor', `CPU has been idle for ${timeSinceLongTask} ms`);
       if (timeSinceLongTask >= waitForCPUQuiet) {
-        log.verbose('waitFor', `CPU has been idle for ${timeSinceLongTask} ms`);
         cleanup();
         resolve();
       } else {
-        log.verbose('waitFor', `CPU has been idle for ${timeSinceLongTask} ms`);
         const timeToWait = waitForCPUQuiet - timeSinceLongTask;
-        lastTimeout = setTimeout(
-          () => checkForQuiet(resolve, reject).catch(err => {
-            cleanup();
-            reject(err);
-          }), timeToWait);
+        lastTimeout = setTimeout(() => checkForQuiet(resolve).catch(onError), timeToWait);
       }
     }
   }
@@ -297,10 +268,11 @@ function waitForCPUIdle(session, waitForCPUQuiet) {
 
   /** @type {Promise<void>} */
   const promise = new Promise((resolve, reject) => {
-    checkForQuiet(resolve, reject).catch(err => {
+    onError = err => {
       cleanup();
       reject(err);
-    });
+    };
+    checkForQuiet(resolve).catch(onError);
     cancel = () => {
       if (canceled) return;
       canceled = true;
@@ -316,87 +288,67 @@ function waitForCPUIdle(session, waitForCPUQuiet) {
 }
 
 /**
- * Registers a PerformanceObserver in the page to track the end time of the latest long task
- * on `window.____lastLongTask`. Uses Chrome's buffered `longtask` entries (up to 200) so long
- * tasks from earlier in the load count toward the CPU quiet window instead of forcing a second
- * full quiet wait after registration, falling back to registration time if the buffer overflowed
- * (`droppedEntriesCount > 0`) or `PerformanceObserver` is unavailable.
- * Safe to call multiple times in the same execution context.
- * @return {Promise<void>}
- */
-function registerPerformanceObserverInPage() {
-  // Do not re-register if we've already run this script.
-  if (window.____lastLongTask !== undefined) return Promise.resolve();
-
-  const registrationTs = performance.now();
-  if (typeof window.PerformanceObserver !== 'function') {
-    window.____lastLongTask = registrationTs;
-    return Promise.resolve();
-  }
-
-  // Baseline from responseStart (rather than 0) so slow TTFB before any HTML arrives
-  // does not count toward CPU quiet time.
-  const navEntry = typeof performance.getEntriesByType === 'function'
-    ? /** @type {PerformanceNavigationTiming|undefined} */ (
-      performance.getEntriesByType('navigation')[0]
-    )
-    : undefined;
-  const baselineTs = (navEntry && Number.isFinite(navEntry.responseStart))
-    ? Math.min(registrationTs, Math.max(0, navEntry.responseStart))
-    : 0;
-  window.____lastLongTask = baselineTs;
-
-  const observer = new window.PerformanceObserver(
-    /** @type {PerformanceObserverCallback} */ (
-      /**
-       * @param {PerformanceObserverEntryList} entryList
-       * @param {PerformanceObserver} _observer
-       * @param {{droppedEntriesCount?: number}} [options]
-       */
-      (entryList, _observer, options) => {
-        if (options && (options.droppedEntriesCount || 0) > 0) {
-          // The browser's 200-entry longtask buffer overflowed before registration, so later
-          // long tasks may have been dropped; conservatively require a full quiet window from
-          // registration time.
-          window.____lastLongTask = Math.max(window.____lastLongTask || 0, registrationTs);
-        }
-        const entries = entryList.getEntries();
-        for (const entry of entries) {
-          if (entry.entryType === 'longtask') {
-            const taskEnd = entry.startTime + entry.duration;
-            window.____lastLongTask = Math.max(window.____lastLongTask || 0, taskEnd);
-          }
-        }
-      }
-    )
-  );
-
-  observer.observe({type: 'longtask', buffered: true});
-
-  // Yield once via MessageChannel (immune to nested-timer throttling) as a best-effort flush
-  // so buffered PerformanceObserver entries usually populate `window.____lastLongTask` before
-  // checking idle time. Because Blink schedules kPostedMessage and kPerformanceTimeline on
-  // separate task queues, strict ordering is not guaranteed by spec; if delivery ever arrives
-  // late, checkTimeSinceLastLongTaskInPage's 150ms double-check catches the update and
-  // conservatively retries rather than resolving early.
-  return new Promise(resolve => {
-    if (typeof window.MessageChannel === 'function') {
-      const channel = new window.MessageChannel();
-      channel.port1.onmessage = () => resolve();
-      channel.port2.postMessage(undefined);
-    } else {
-      setTimeout(resolve, 0);
-    }
-  });
-}
-
-/**
  * This function is executed in the page itself.
  *
- * Used by _waitForCPUIdle and executed in the context of the page, returns time since last long task.
+ * Used by `waitForCPUIdle` and executed in an isolated context of the page, registers a
+ * `PerformanceObserver` on first run (using Chrome's buffered `longtask` entries, up to 200)
+ * and returns the time since the last long task. Falls back to registration time if the buffer
+ * overflowed (`droppedEntriesCount > 0`).
  * @return {Promise<number>}
  */
-function checkTimeSinceLastLongTaskInPage() {
+async function checkTimeSinceLastLongTaskInPage() {
+  if (window.____lastLongTask === undefined) {
+    const registrationTs = performance.now();
+
+    // Baseline from responseStart (rather than 0) so slow TTFB before any HTML arrives
+    // does not count toward CPU quiet time.
+    const navEntry = /** @type {PerformanceNavigationTiming|undefined} */ (
+      performance.getEntriesByType('navigation')[0]
+    );
+    const baselineTs = (navEntry && Number.isFinite(navEntry.responseStart))
+      ? Math.min(registrationTs, Math.max(0, navEntry.responseStart))
+      : 0;
+    window.____lastLongTask = baselineTs;
+
+    const observer = new window.PerformanceObserver(
+      /** @type {PerformanceObserverCallback} */ (
+        /**
+         * @param {PerformanceObserverEntryList} entryList
+         * @param {PerformanceObserver} _observer
+         * @param {{droppedEntriesCount?: number}} [options]
+         */
+        (entryList, _observer, options) => {
+          if (options?.droppedEntriesCount) {
+            // The browser's 200-entry longtask buffer overflowed before registration, so later
+            // long tasks may have been dropped; conservatively require a full quiet window from
+            // registration time.
+            window.____lastLongTask = Math.max(window.____lastLongTask || 0, registrationTs);
+          }
+          const entries = entryList.getEntries();
+          for (const entry of entries) {
+            if (entry.entryType === 'longtask') {
+              const taskEnd = entry.startTime + entry.duration;
+              window.____lastLongTask = Math.max(window.____lastLongTask || 0, taskEnd);
+            }
+          }
+        }
+      )
+    );
+
+    observer.observe({type: 'longtask', buffered: true});
+
+    // Yield once via MessageChannel (immune to nested-timer throttling) as a best-effort flush
+    // so buffered PerformanceObserver entries usually populate `window.____lastLongTask` before
+    // checking idle time. Because Blink schedules kPostedMessage and kPerformanceTimeline on
+    // separate task queues, strict ordering is not guaranteed by spec; if delivery ever arrives
+    // late, the 150ms double-check below catches the update and conservatively retries.
+    await new Promise(resolve => {
+      const channel = new window.MessageChannel();
+      channel.port1.onmessage = () => resolve(undefined);
+      channel.port2.postMessage(undefined);
+    });
+  }
+
   // This function attempts to return the time since the last long task occurred.
   // `PerformanceObserver`s don't always immediately fire though, so we check twice with some time in
   // between to make sure nothing has happened very recently.
@@ -406,21 +358,15 @@ function checkTimeSinceLastLongTaskInPage() {
   // a reliable indicator of long task existence, instead we check if any information has changed.
   // See https://developer.chrome.com/blog/timer-throttling-in-chrome-88/
   return new Promise(resolve => {
-    if (window.____lastLongTask === undefined) {
-      resolve(0);
-      return;
-    }
-
     const firstAttemptTs = performance.now();
-    const firstAttemptLastLongTaskTs = window.____lastLongTask;
+    const firstAttemptLastLongTaskTs = window.____lastLongTask || 0;
 
     setTimeout(() => {
       // We can't be sure a long task hasn't occurred since our first attempt, but if the `____lastLongTask`
       // value is the same (i.e. the perf observer didn't have any new information), we can be pretty
       // confident that the long task info was accurate *at the time of our first attempt*.
-      const secondAttemptLastLongTaskTs = window.____lastLongTask;
+      const secondAttemptLastLongTaskTs = window.____lastLongTask || 0;
       const timeSinceLongTask =
-        secondAttemptLastLongTaskTs !== undefined &&
         firstAttemptLastLongTaskTs === secondAttemptLastLongTaskTs
           ? // The time of the last long task hasn't changed, the information from our first attempt is accurate.
             Math.max(0, firstAttemptTs - firstAttemptLastLongTaskTs)
@@ -683,4 +629,5 @@ export {
   waitForCPUIdle,
   waitForFullyLoaded,
   waitForUserToContinue,
+  checkTimeSinceLastLongTaskInPage,
 };
