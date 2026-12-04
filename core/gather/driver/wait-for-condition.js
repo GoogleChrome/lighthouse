@@ -223,62 +223,39 @@ function waitForCPUIdle(session, waitForCPUQuiet) {
     };
   }
 
+  const executionContext = new ExecutionContext(session);
   /** @type {NodeJS.Timeout|undefined} */
   let lastTimeout;
-  let canceled = false;
-
-  const executionContext = new ExecutionContext(session);
-  const cleanup = () => {
-    if (lastTimeout) {
-      clearTimeout(lastTimeout);
-      lastTimeout = undefined;
-    }
-    executionContext.dispose();
-  };
-
-  /** @type {(err: Error) => void} */
-  let onError = () => {};
-
-  /**
-   * @param {() => void} resolve
-   * @return {Promise<void>}
-   */
-  async function checkForQuiet(resolve) {
-    if (canceled) return;
-    const timeSinceLongTask = await executionContext.evaluate(
-      checkTimeSinceLastLongTaskInPage, {args: [], useIsolation: true});
-    if (canceled) return;
-
-    if (Number.isFinite(timeSinceLongTask)) {
-      log.verbose('waitFor', `CPU has been idle for ${timeSinceLongTask} ms`);
-      if (timeSinceLongTask >= waitForCPUQuiet) {
-        cleanup();
-        resolve();
-      } else {
-        const timeToWait = waitForCPUQuiet - timeSinceLongTask;
-        lastTimeout = setTimeout(() => checkForQuiet(resolve).catch(onError), timeToWait);
-      }
-    }
-  }
-
-  /** @type {(() => void)} */
-  let cancel = () => {
-    throw new Error('waitForCPUIdle.cancel() called before it was defined');
-  };
+  let done = false;
+  /** @type {() => void} */
+  let cancel = () => {};
 
   /** @type {Promise<void>} */
   const promise = new Promise((resolve, reject) => {
-    onError = err => {
-      cleanup();
-      reject(err);
+    /** @param {Error} [err] */
+    const finish = err => {
+      if (done) return;
+      done = true;
+      clearTimeout(lastTimeout);
+      executionContext.dispose();
+      if (err) reject(err);
+      else resolve();
     };
-    checkForQuiet(resolve).catch(onError);
-    cancel = () => {
-      if (canceled) return;
-      canceled = true;
-      cleanup();
-      reject(new Error('Wait for CPU idle canceled'));
+
+    const checkForQuiet = async () => {
+      const timeSinceLongTask = await executionContext.evaluate(
+        checkTimeSinceLastLongTaskInPage, {args: [], useIsolation: true});
+      if (done || !Number.isFinite(timeSinceLongTask)) return;
+
+      log.verbose('waitFor', `CPU has been idle for ${timeSinceLongTask} ms`);
+      if (timeSinceLongTask >= waitForCPUQuiet) return finish();
+
+      const timeToWait = waitForCPUQuiet - timeSinceLongTask;
+      lastTimeout = setTimeout(() => checkForQuiet().catch(finish), timeToWait);
     };
+
+    checkForQuiet().catch(finish);
+    cancel = () => finish(new Error('Wait for CPU idle canceled'));
   });
 
   return {
