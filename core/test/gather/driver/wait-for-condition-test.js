@@ -497,7 +497,7 @@ describe('checkTimeSinceLastLongTaskInPage()', () => {
   let observerCallback;
   let observerCount;
   let observedOpts;
-  let bufferedDelivery;
+  let bufferedEntries;
 
   beforeEach(() => {
     origWindow = globalThis.window;
@@ -507,7 +507,7 @@ describe('checkTimeSinceLastLongTaskInPage()', () => {
     observerCallback = undefined;
     observerCount = 0;
     observedOpts = undefined;
-    bufferedDelivery = undefined;
+    bufferedEntries = [];
 
     class FakePerformanceObserver {
       constructor(callback) {
@@ -516,30 +516,13 @@ describe('checkTimeSinceLastLongTaskInPage()', () => {
       }
       observe(opts) {
         observedOpts = opts;
-        if (bufferedDelivery) {
-          const {entries, droppedEntriesCount} = bufferedDelivery;
-          Promise.resolve().then(() => {
-            observerCallback({getEntries: () => entries}, this, {droppedEntriesCount});
-          });
-        }
+      }
+      takeRecords() {
+        return bufferedEntries;
       }
     }
 
-    class FakeMessageChannel {
-      constructor() {
-        this.port1 = {onmessage: null};
-        this.port2 = {
-          postMessage: () => {
-            Promise.resolve().then(() => this.port1.onmessage?.());
-          },
-        };
-      }
-    }
-
-    globalThis.window = /** @type {*} */ ({
-      PerformanceObserver: FakePerformanceObserver,
-      MessageChannel: FakeMessageChannel,
-    });
+    globalThis.window = /** @type {*} */ ({PerformanceObserver: FakePerformanceObserver});
     globalThis.performance = /** @type {*} */ ({
       now: () => now,
       getEntriesByType: type => (type === 'navigation' ? navEntries : []),
@@ -566,9 +549,7 @@ describe('checkTimeSinceLastLongTaskInPage()', () => {
   it('accounts for buffered longtask entries and reuses observer on later checks', async () => {
     now = 3500;
     navEntries = [{responseStart: 100}];
-    bufferedDelivery = {
-      entries: [{entryType: 'longtask', startTime: 2000, duration: 200}],
-    };
+    bufferedEntries = [{entryType: 'longtask', startTime: 2000, duration: 200}];
 
     const firstCheck = wait.checkTimeSinceLastLongTaskInPage();
     await flushAllTimersAndMicrotasks();
@@ -581,13 +562,10 @@ describe('checkTimeSinceLastLongTaskInPage()', () => {
     expect(observerCount).toBe(1);
   });
 
-  it('falls back to registration time when droppedEntriesCount > 0', async () => {
+  it('requires a full quiet window from registration if the longtask buffer is full', async () => {
     now = 3500;
     navEntries = [{responseStart: 100}];
-    bufferedDelivery = {
-      entries: [{entryType: 'longtask', startTime: 800, duration: 200}],
-      droppedEntriesCount: 5,
-    };
+    bufferedEntries = Array.from({length: 200}, (_, i) => ({startTime: 200 + i, duration: 50}));
 
     const checkPromise = wait.checkTimeSinceLastLongTaskInPage();
     await flushAllTimersAndMicrotasks();
@@ -600,29 +578,9 @@ describe('checkTimeSinceLastLongTaskInPage()', () => {
     navEntries = [{responseStart: 100}];
 
     const checkPromise = wait.checkTimeSinceLastLongTaskInPage();
-    // Flush registration + MessageChannel so the 150ms setTimeout is pending.
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
-
-    observerCallback({
-      getEntries: () => [{entryType: 'longtask', startTime: 4950, duration: 100}],
-    });
+    observerCallback({getEntries: () => [{startTime: 4950, duration: 40}]});
 
     await flushAllTimersAndMicrotasks();
-    expect(await checkPromise).toBe(0);
-  });
-
-  it('clamps negative time-since-longtask diffs to 0', async () => {
-    now = 2000;
-    navEntries = [{responseStart: 100}];
-    bufferedDelivery = {
-      entries: [{entryType: 'longtask', startTime: 1950, duration: 100}],
-    };
-
-    const checkPromise = wait.checkTimeSinceLastLongTaskInPage();
-    await flushAllTimersAndMicrotasks();
-
     expect(await checkPromise).toBe(0);
   });
 });

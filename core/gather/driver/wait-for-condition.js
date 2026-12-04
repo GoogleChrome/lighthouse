@@ -291,62 +291,37 @@ function waitForCPUIdle(session, waitForCPUQuiet) {
  * This function is executed in the page itself.
  *
  * Used by `waitForCPUIdle` and executed in an isolated context of the page, registers a
- * `PerformanceObserver` on first run (using Chrome's buffered `longtask` entries, up to 200)
- * and returns the time since the last long task. Falls back to registration time if the buffer
- * overflowed (`droppedEntriesCount > 0`).
+ * `PerformanceObserver` on first run (using Chrome's buffered `longtask` entries) and returns
+ * the time since the last long task.
  * @return {Promise<number>}
  */
-async function checkTimeSinceLastLongTaskInPage() {
+function checkTimeSinceLastLongTaskInPage() {
   if (window.____lastLongTask === undefined) {
-    const registrationTs = performance.now();
-
     // Baseline from responseStart (rather than 0) so slow TTFB before any HTML arrives
     // does not count toward CPU quiet time.
     const navEntry = /** @type {PerformanceNavigationTiming|undefined} */ (
       performance.getEntriesByType('navigation')[0]
     );
-    const baselineTs = (navEntry && Number.isFinite(navEntry.responseStart))
-      ? Math.min(registrationTs, Math.max(0, navEntry.responseStart))
-      : 0;
-    window.____lastLongTask = baselineTs;
+    window.____lastLongTask = navEntry?.responseStart ?? 0;
 
-    const observer = new window.PerformanceObserver(
-      /** @type {PerformanceObserverCallback} */ (
-        /**
-         * @param {PerformanceObserverEntryList} entryList
-         * @param {PerformanceObserver} _observer
-         * @param {{droppedEntriesCount?: number}} [options]
-         */
-        (entryList, _observer, options) => {
-          if (options?.droppedEntriesCount) {
-            // The browser's 200-entry longtask buffer overflowed before registration, so later
-            // long tasks may have been dropped; conservatively require a full quiet window from
-            // registration time.
-            window.____lastLongTask = Math.max(window.____lastLongTask || 0, registrationTs);
-          }
-          const entries = entryList.getEntries();
-          for (const entry of entries) {
-            if (entry.entryType === 'longtask') {
-              const taskEnd = entry.startTime + entry.duration;
-              window.____lastLongTask = Math.max(window.____lastLongTask || 0, taskEnd);
-            }
-          }
-        }
-      )
-    );
-
+    /** @param {PerformanceEntryList} entries */
+    const onEntries = entries => {
+      for (const entry of entries) {
+        window.____lastLongTask =
+          Math.max(window.____lastLongTask || 0, entry.startTime + entry.duration);
+      }
+    };
+    const observer = new window.PerformanceObserver(list => onEntries(list.getEntries()));
     observer.observe({type: 'longtask', buffered: true});
 
-    // Yield once via MessageChannel (immune to nested-timer throttling) as a best-effort flush
-    // so buffered PerformanceObserver entries usually populate `window.____lastLongTask` before
-    // checking idle time. Because Blink schedules kPostedMessage and kPerformanceTimeline on
-    // separate task queues, strict ordering is not guaranteed by spec; if delivery ever arrives
-    // late, the 150ms double-check below catches the update and conservatively retries.
-    await new Promise(resolve => {
-      const channel = new window.MessageChannel();
-      channel.port1.onmessage = () => resolve(undefined);
-      channel.port2.postMessage(undefined);
-    });
+    // `observe()` synchronously copies buffered entries into the observer's buffer, so drain
+    // them now rather than waiting for the async observer callback.
+    const bufferedEntries = observer.takeRecords();
+    onEntries(bufferedEntries);
+
+    // The longtask buffer holds at most 200 entries. If it's full, later long tasks may have
+    // been dropped, so conservatively require a full quiet window from now.
+    if (bufferedEntries.length >= 200) window.____lastLongTask = performance.now();
   }
 
   // This function attempts to return the time since the last long task occurred.
@@ -369,7 +344,7 @@ async function checkTimeSinceLastLongTaskInPage() {
       const timeSinceLongTask =
         firstAttemptLastLongTaskTs === secondAttemptLastLongTaskTs
           ? // The time of the last long task hasn't changed, the information from our first attempt is accurate.
-            Math.max(0, firstAttemptTs - firstAttemptLastLongTaskTs)
+            firstAttemptTs - firstAttemptLastLongTaskTs
           : // The time of the last long task *did* change, we can't really trust the information we have.
             0;
       resolve(timeSinceLongTask);
