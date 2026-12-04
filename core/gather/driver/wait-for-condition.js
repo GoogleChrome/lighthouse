@@ -279,7 +279,8 @@ function checkTimeSinceLastLongTaskInPage() {
     const navEntry = /** @type {PerformanceNavigationTiming|undefined} */ (
       performance.getEntriesByType('navigation')[0]
     );
-    window.____lastLongTask = navEntry?.responseStart ?? 0;
+    // Avoid `??` / `?.` in page-evaluated functions so we don't trip document UseCounters.
+    window.____lastLongTask = (navEntry && navEntry.responseStart) || 0;
 
     /** @param {PerformanceEntryList} entries */
     const onEntries = entries => {
