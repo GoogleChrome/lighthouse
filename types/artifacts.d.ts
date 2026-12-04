@@ -404,6 +404,12 @@ declare namespace Artifacts {
     onclick: string
     id: string
     attributeNames: Array<string>
+    /**
+     * Event listeners attached to the anchor element.
+     * Set to `undefined` if listener collection was skipped (for anchors with a `role`, `name`,
+     * `id`, `href`, or href-associated attribute, which `crawlable-anchors` evaluates without
+     * inspecting listeners).
+     */
     listeners?: Array<{
       type: Crdp.DOMDebugger.EventListener['type']
     }>

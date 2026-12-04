@@ -27,12 +27,24 @@ class ExecutionContext {
     // We use isolated execution contexts for `evaluateAsync` that can be destroyed through navigation
     // and other page actions. Cleanup our relevant bookkeeping as we see those events.
     // Domains are enabled when a dedicated execution context is requested.
-    session.on('Page.frameNavigated', () => this.clearContextId());
-    session.on('Runtime.executionContextDestroyed', event => {
+    this._onFrameNavigated = () => this.clearContextId();
+    /** @param {LH.Crdp.Runtime.ExecutionContextDestroyedEvent} event */
+    this._onExecutionContextDestroyed = event => {
       if (event.executionContextId === this._executionContextId) {
         this.clearContextId();
       }
-    });
+    };
+    session.on('Page.frameNavigated', this._onFrameNavigated);
+    session.on('Runtime.executionContextDestroyed', this._onExecutionContextDestroyed);
+  }
+
+  /**
+   * Detaches protocol event listeners registered by this execution context.
+   */
+  dispose() {
+    this._session.off('Page.frameNavigated', this._onFrameNavigated);
+    this._session.off('Runtime.executionContextDestroyed', this._onExecutionContextDestroyed);
+    this.clearContextId();
   }
 
   /**

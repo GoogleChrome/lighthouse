@@ -14,7 +14,7 @@ import {
   mockDriverModule,
   mockRunnerModule,
 } from './mock-driver.js';
-import {flushAllTimersAndMicrotasks, timers} from '../test-utils.js';
+import {createDecomposedPromise, flushAllTimersAndMicrotasks, timers} from '../test-utils.js';
 
 /** @type {Awaited<ReturnType<typeof mockDriverSubmodules>>} */
 let mockSubmodules;
@@ -207,10 +207,36 @@ describe('Timespan Runner', () => {
       .toBeDisplayString(/A page navigation was detected during the run. Using timespan mode/);
   });
 
-  it('cleans up throttling before getArtifact', async () => {
+  it('cleans up throttling after stopSensitiveInstrumentation', async () => {
+    const clearThrottlingStarted = createDecomposedPromise();
+    const clearThrottlingDeferred = createDecomposedPromise();
+    /** @type {Array<string>} */
+    const callOrder = [];
+
+    mockSubmodules.prepareMock.enableAsyncStacks.mockImplementationOnce(() => {
+      return () => callOrder.push('disableAsyncStacks');
+    });
+    gathererA.stopSensitiveInstrumentation.mockImplementation(async () => {
+      callOrder.push('A:stopSensitiveInstrumentation');
+    });
+    gathererB.stopSensitiveInstrumentation.mockImplementation(async () => {
+      await Promise.resolve();
+      callOrder.push('B:stopSensitiveInstrumentation');
+    });
+    mockSubmodules.emulationMock.clearThrottling.mockImplementation(async () => {
+      callOrder.push('clearThrottling:start');
+      clearThrottlingStarted.resolve();
+      await clearThrottlingDeferred.promise;
+      callOrder.push('clearThrottling:end');
+    });
+    gathererA.stopInstrumentation.mockImplementation(async () => {
+      callOrder.push('A:stopInstrumentation');
+    });
+    gathererB.stopInstrumentation.mockImplementation(async () => {
+      callOrder.push('B:stopInstrumentation');
+    });
     gathererA.getArtifact.mockImplementation(async () => {
-      expect(mockSubmodules.emulationMock.clearThrottling)
-        .toHaveBeenCalledWith(mockDriver.defaultSession);
+      callOrder.push('A:getArtifact');
       return 'Artifact A';
     });
 
@@ -218,8 +244,32 @@ describe('Timespan Runner', () => {
     expect(mockSubmodules.emulationMock.clearThrottling).not.toHaveBeenCalled();
 
     await timespan.endTimespanGather();
-    await mockRunner.gather.mock.calls[0][0]();
+    const artifactsPromise = mockRunner.gather.mock.calls[0][0]();
 
+    await clearThrottlingStarted.promise;
+    await flushAllTimersAndMicrotasks();
+    expect(mockDriver._session.off)
+      .toHaveBeenCalledWith('Page.frameNavigated', expect.any(Function));
     expect(mockSubmodules.emulationMock.clearThrottling).toHaveBeenCalledTimes(1);
+    expect(gathererA.stopInstrumentation).not.toHaveBeenCalled();
+    expect(gathererB.stopInstrumentation).not.toHaveBeenCalled();
+
+    clearThrottlingDeferred.resolve();
+    const artifacts = await artifactsPromise;
+
+    expect(artifacts).toMatchObject({A: 'Artifact A', B: 'Artifact B'});
+    expect(callOrder).toEqual([
+      'A:stopSensitiveInstrumentation',
+      'B:stopSensitiveInstrumentation',
+      'clearThrottling:start',
+      'clearThrottling:end',
+      'A:stopInstrumentation',
+      'B:stopInstrumentation',
+      'disableAsyncStacks',
+      'A:getArtifact',
+    ]);
+    expect(mockSubmodules.emulationMock.clearThrottling).toHaveBeenCalledTimes(1);
+    expect(mockSubmodules.emulationMock.clearThrottling)
+      .toHaveBeenCalledWith(mockDriver.defaultSession);
   });
 });

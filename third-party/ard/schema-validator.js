@@ -128,8 +128,8 @@ const schema33 = {
     },
     "identifier": {
       "type": "string",
-      "pattern": "^urn:air:[a-zA-Z0-9.-]+(:[a-zA-Z0-9._-]+)+$",
-      "description": "Globally unique discovery handle. Domain-anchored URN: urn:air:<publisher>:<namespace>:<agent-name>. The <publisher> segment is the authority anchor used for publisher-authority binding."
+      "pattern": "^urn:air:[a-zA-Z0-9.-]+:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+(:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+)?$",
+      "description": "Globally unique discovery handle. Domain-anchored URN in AI Catalog's grammar: urn:air:<publisher>:<name>[:<kind>] (Appendix C). The <publisher> component, everything before the first colon after urn:air:, is the authority anchor used for publisher-authority binding."
     },
     "displayName": {
       "type": "string",
@@ -298,7 +298,7 @@ const schema34 = {
 };
 const formats0 = fullFormats["uri"];
 const formats4 = fullFormats["date-time"];
-const pattern4 = new RegExp("^urn:air:[a-zA-Z0-9.-]+(:[a-zA-Z0-9._-]+)+$", "u");
+const pattern4 = new RegExp("^urn:air:[a-zA-Z0-9.-]+:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+(:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+)?$", "u");
 
 function validate22(data, {instancePath="", parentData, parentDataProperty, rootData=data, dynamicAnchors={}}={}) {
   let vErrors = null;
@@ -426,7 +426,7 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
       let data2 = data.identifier;
       if (typeof data2 === "string") {
         if (!pattern4.test(data2)) {
-          const err6 = {instancePath:instancePath+"/identifier",schemaPath:"#/properties/identifier/pattern",keyword:"pattern",params:{pattern: "^urn:air:[a-zA-Z0-9.-]+(:[a-zA-Z0-9._-]+)+$"},message:"must match pattern \""+"^urn:air:[a-zA-Z0-9.-]+(:[a-zA-Z0-9._-]+)+$"+"\""};
+          const err6 = {instancePath:instancePath+"/identifier",schemaPath:"#/properties/identifier/pattern",keyword:"pattern",params:{pattern: "^urn:air:[a-zA-Z0-9.-]+:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+(:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+)?$"},message:"must match pattern \""+"^urn:air:[a-zA-Z0-9.-]+:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+(:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+)?$"+"\""};
           if (vErrors === null) {
             vErrors = [err6];
           }
