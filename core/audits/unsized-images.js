@@ -74,7 +74,9 @@ class UnsizedImages extends Audit {
     const cssHeight = image.cssEffectiveRules.height;
     const cssAspectRatio = image.cssEffectiveRules.aspectRatio;
     const cssWidthIsExplicit = UnsizedImages.isCssPropExplicitlySet(cssWidth);
-    const cssHeightIsExplicit = UnsizedImages.isCssPropExplicitlySet(cssHeight);
+    // Percentage heights resolve to auto unless the containing block has a definite height.
+    const cssHeightIsExplicit = UnsizedImages.isCssPropExplicitlySet(cssHeight) &&
+      !cssHeight?.trim().endsWith('%');
     const explicitAspectRatio = UnsizedImages.isCssPropExplicitlySet(cssAspectRatio);
     const explicitWidth = htmlWidthIsExplicit || cssWidthIsExplicit;
     const explicitHeight = htmlHeightIsExplicit || cssHeightIsExplicit;

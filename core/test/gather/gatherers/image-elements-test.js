@@ -378,6 +378,8 @@ describe('ImageElements', () => {
       expect(ImageElements.doesHtmlAttrProvideExplicitSize('2/3')).toEqual(true); // interpretted as 2
       expect(ImageElements.doesHtmlAttrProvideExplicitSize('-2020')).toEqual(false);
       expect(ImageElements.doesHtmlAttrProvideExplicitSize('+2020')).toEqual(false); // see doesHtmlAttrProvideExplicitSize comments about positive-sign
+      expect(ImageElements.doesHtmlAttrProvideExplicitSize('100%')).toEqual(false);
+      expect(ImageElements.doesHtmlAttrProvideExplicitSize('50% ')).toEqual(false);
     });
 
     it('passes on zero input', () => {
