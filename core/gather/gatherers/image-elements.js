@@ -270,23 +270,11 @@ function getEffectiveSizingRule({attributesStyle, inlineStyle, matchedCSSRules},
 }
 
 /**
- * Only `unsized-images` consumes `cssEffectiveRules`. Skip elements that `unsized-images`
- * unconditionally ignores so we don't spend CDP work on `CSS.getMatchedStylesForNode`.
  * @param {LH.Artifacts.ImageElement} element
  * @return {boolean}
  */
 function needsSourceRules(element) {
   if (element.isInShadowDOM || element.isCss) return false;
-  if (
-    element.computedStyles.position === 'fixed' ||
-    element.computedStyles.position === 'absolute'
-  ) {
-    return false;
-  }
-  const boundingRect = element.node.boundingRect;
-  if (boundingRect.width === 0 && boundingRect.height === 0) {
-    return false;
-  }
   if (
     ImageElements.doesHtmlAttrProvideExplicitSize(element.attributeWidth) &&
     ImageElements.doesHtmlAttrProvideExplicitSize(element.attributeHeight)
@@ -294,6 +282,25 @@ function needsSourceRules(element) {
     return false;
   }
   return true;
+}
+
+/**
+ * `unsized-images` ignores `fixed`/`absolute` positioned and `0x0` images. Deprioritize their
+ * CSS rule lookups behind in-flow, non-0x0 images so real audit targets are never starved if
+ * the gathering budget is hit, while still preserving `ImageElements.cssEffectiveRules` when
+ * within budget.
+ * @param {LH.Artifacts.ImageElement} element
+ * @return {boolean}
+ */
+function isDeprioritizedForSourceRules(element) {
+  if (
+    element.computedStyles.position === 'fixed' ||
+    element.computedStyles.position === 'absolute'
+  ) {
+    return true;
+  }
+  const boundingRect = element.node.boundingRect;
+  return boundingRect.width === 0 && boundingRect.height === 0;
 }
 
 /**
@@ -476,6 +483,57 @@ class ImageElements extends BaseGatherer {
   }
 
   /**
+   * Runs `fetchSourceRules` over `sourceRuleElements` with bounded concurrency while respecting
+   * the overall gathering budget.
+   * @param {LH.Gatherer.ProtocolSession} session
+   * @param {LH.Artifacts.ImageElement[]} sourceRuleElements
+   * @param {{isBudgetExceeded: () => boolean, skippedElements: Set<LH.Artifacts.ImageElement>}} options
+   */
+  async _fetchSourceRulesWithConcurrency(session, sourceRuleElements, options) {
+    const {isBudgetExceeded, skippedElements} = options;
+    if (sourceRuleElements.length === 0) return;
+
+    if (isBudgetExceeded()) {
+      for (const element of sourceRuleElements) {
+        skippedElements.add(element);
+      }
+      return;
+    }
+
+    let nextIndex = 0;
+    let failed = false;
+    const workerCount = Math.min(SOURCE_RULES_CONCURRENCY, sourceRuleElements.length);
+
+    const worker = async () => {
+      while (!failed && nextIndex < sourceRuleElements.length) {
+        if (isBudgetExceeded()) return;
+        const element = sourceRuleElements[nextIndex++];
+        try {
+          await this.fetchSourceRules(session, element.node.devtoolsNodePath, element);
+        } catch (err) {
+          failed = true;
+          throw err;
+        }
+      }
+    };
+
+    const results = await Promise.allSettled(Array.from({length: workerCount}, worker));
+    const firstRejection = results.find(
+      /** @return {r is PromiseRejectedResult} */
+      r => r.status === 'rejected'
+    );
+    if (firstRejection) {
+      throw firstRejection.reason;
+    }
+
+    if (isBudgetExceeded()) {
+      for (let i = nextIndex; i < sourceRuleElements.length; i++) {
+        skippedElements.add(sourceRuleElements[i]);
+      }
+    }
+  }
+
+  /**
    * @param {LH.Gatherer.Driver} driver
    * @param {LH.Artifacts.ImageElement[]} elements
    */
@@ -488,25 +546,31 @@ class ImageElements extends BaseGatherer {
     /** @type {Set<string>} */
     const attemptedUrls = new Set();
 
-    const actionableElements = elements.filter(
-      element => needsSourceRules(element) || needsNaturalSize(element)
+    const needsPrimarySourceRules = (/** @type {LH.Artifacts.ImageElement} */ el) =>
+      needsSourceRules(el) && !isDeprioritizedForSourceRules(el);
+
+    const primaryElements = elements.filter(
+      element => needsNaturalSize(element) || needsPrimarySourceRules(element)
+    );
+    const deprioritizedSourceRuleElements = elements.filter(
+      element => needsSourceRules(element) && isDeprioritizedForSourceRules(element)
     );
 
-    // Process in priority-ordered chunks so the largest images get both natural dimensions
-    // and CSS source rules before lower-priority images are inspected.
+    // Process in priority-ordered chunks so the largest in-flow images get both natural
+    // dimensions and CSS source rules before lower-priority images are inspected.
     for (
       let chunkStart = 0;
-      chunkStart < actionableElements.length;
+      chunkStart < primaryElements.length;
       chunkStart += EXTRA_DETAILS_CHUNK_SIZE
     ) {
       if (isBudgetExceeded()) {
-        for (let i = chunkStart; i < actionableElements.length; i++) {
-          skippedElements.add(actionableElements[i]);
+        for (let i = chunkStart; i < primaryElements.length; i++) {
+          skippedElements.add(primaryElements[i]);
         }
         break;
       }
 
-      const chunk = actionableElements.slice(chunkStart, chunkStart + EXTRA_DETAILS_CHUNK_SIZE);
+      const chunk = primaryElements.slice(chunkStart, chunkStart + EXTRA_DETAILS_CHUNK_SIZE);
 
       const naturalSizeElements = chunk.filter(needsNaturalSize);
       if (naturalSizeElements.length > 0) {
@@ -521,45 +585,20 @@ class ImageElements extends BaseGatherer {
       }
 
       // Need source rules to determine if sized via CSS (for unsized-images).
-      const sourceRuleElements = chunk.filter(needsSourceRules);
-      if (sourceRuleElements.length > 0) {
-        let nextIndex = 0;
-        let failed = false;
-        const workerCount = Math.min(SOURCE_RULES_CONCURRENCY, sourceRuleElements.length);
-
-        const worker = async () => {
-          while (!failed && nextIndex < sourceRuleElements.length) {
-            if (isBudgetExceeded()) return;
-            const element = sourceRuleElements[nextIndex++];
-            try {
-              await this.fetchSourceRules(
-                driver.defaultSession,
-                element.node.devtoolsNodePath,
-                element
-              );
-            } catch (err) {
-              failed = true;
-              throw err;
-            }
-          }
-        };
-
-        const results = await Promise.allSettled(Array.from({length: workerCount}, worker));
-        const firstRejection = results.find(
-          /** @return {r is PromiseRejectedResult} */
-          r => r.status === 'rejected'
-        );
-        if (firstRejection) {
-          throw firstRejection.reason;
-        }
-
-        if (isBudgetExceeded()) {
-          for (let i = nextIndex; i < sourceRuleElements.length; i++) {
-            skippedElements.add(sourceRuleElements[i]);
-          }
-        }
-      }
+      const sourceRuleElements = chunk.filter(needsPrimarySourceRules);
+      await this._fetchSourceRulesWithConcurrency(
+        driver.defaultSession,
+        sourceRuleElements,
+        {isBudgetExceeded, skippedElements}
+      );
     }
+
+    // Collect CSS source rules for fixed, absolute, and 0x0 images last with remaining budget.
+    await this._fetchSourceRulesWithConcurrency(
+      driver.defaultSession,
+      deprioritizedSourceRuleElements,
+      {isBudgetExceeded, skippedElements}
+    );
 
     if (skippedElements.size > 0) {
       log.warn('ImageElements', `Reached gathering budget of 5s. Skipped extra details for ${skippedElements.size}/${elements.length}`); // eslint-disable-line max-len

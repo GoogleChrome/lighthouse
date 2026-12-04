@@ -715,25 +715,97 @@ describe('ImageElements', () => {
       expect(gatherer.fetchSourceRules).toHaveBeenCalledTimes(1);
     });
 
-    it('skips source rules for fixed, absolute, and 0x0 images', async () => {
+    it('deprioritizes source rules for fixed, absolute, and 0x0 images behind in-flow images',
+      async () => {
+        const baseNode = mockElement().node;
+        const fixedEl = mockElement({
+          srcset: 'hero.png 2x',
+          computedStyles: {position: 'fixed', objectFit: '', imageRendering: ''},
+          node: {...baseNode, devtoolsNodePath: 'fixed'},
+        });
+        const absoluteEl = mockElement({
+          computedStyles: {position: 'absolute', objectFit: '', imageRendering: ''},
+          node: {...baseNode, devtoolsNodePath: 'absolute'},
+        });
+        const zeroEl = mockElement({
+          node: {
+            ...baseNode,
+            devtoolsNodePath: 'zero',
+            boundingRect: {...baseNode.boundingRect, width: 0, height: 0},
+          },
+        });
+        const staticEl = mockElement({
+          computedStyles: {position: 'static', objectFit: '', imageRendering: ''},
+          node: {...baseNode, devtoolsNodePath: 'static'},
+        });
+        const relativeEl = mockElement({
+          computedStyles: {position: 'relative', objectFit: '', imageRendering: ''},
+          node: {...baseNode, devtoolsNodePath: 'relative'},
+        });
+        // Non-zero in one dimension stays primary (matches unsized-images.js).
+        const oneDimZeroEl = mockElement({
+          node: {
+            ...baseNode,
+            devtoolsNodePath: '100x0',
+            boundingRect: {...baseNode.boundingRect, width: 100, height: 0},
+          },
+        });
+
+        /** @type {string[]} */
+        const sourceRuleOrder = [];
+        gatherer.fetchSourceRules = fnAny().mockImplementation(async (_session, path) => {
+          sourceRuleOrder.push(path);
+        });
+
+        await gatherer.collectExtraDetails(driver, [
+          fixedEl,
+          absoluteEl,
+          zeroEl,
+          staticEl,
+          relativeEl,
+          oneDimZeroEl,
+        ]);
+
+        // All 6 still get CSS rules when within budget, with in-flow / non-0x0 images first.
+        expect(sourceRuleOrder).toEqual([
+          'static',
+          'relative',
+          '100x0',
+          'fixed',
+          'absolute',
+          'zero',
+        ]);
+        // fixedEl still receives natural size lookup in primary priority order.
+        expect(gatherer.fetchElementsWithSizeInformation).toHaveBeenCalledTimes(1);
+        expect(gatherer.fetchElementsWithSizeInformation).toHaveBeenCalledWith(
+          driver,
+          [fixedEl],
+          expect.any(Object)
+        );
+      }
+    );
+
+    it('drops deprioritized source rules first when the 5s budget is hit', async () => {
       const baseNode = mockElement().node;
-      const elements = [
-        mockElement({computedStyles: {position: 'static', objectFit: '', imageRendering: ''}}),
-        mockElement({computedStyles: {position: 'relative', objectFit: '', imageRendering: ''}}),
-        mockElement({computedStyles: {position: 'fixed', objectFit: '', imageRendering: ''}}),
-        mockElement({computedStyles: {position: 'absolute', objectFit: '', imageRendering: ''}}),
-        mockElement({
-          node: {...baseNode, boundingRect: {...baseNode.boundingRect, width: 0, height: 0}},
-        }),
-        // Non-zero in one dimension should still fetch source rules (matches unsized-images.js).
-        mockElement({
-          node: {...baseNode, boundingRect: {...baseNode.boundingRect, width: 100, height: 0}},
-        }),
-      ];
+      const fixedEl = mockElement({
+        computedStyles: {position: 'fixed', objectFit: '', imageRendering: ''},
+        node: {...baseNode, devtoolsNodePath: 'fixed'},
+      });
+      const inFlowEl = mockElement({
+        computedStyles: {position: 'static', objectFit: '', imageRendering: ''},
+        node: {...baseNode, devtoolsNodePath: 'in-flow'},
+      });
 
-      await gatherer.collectExtraDetails(driver, elements);
+      /** @type {string[]} */
+      const fetched = [];
+      gatherer.fetchSourceRules = fnAny().mockImplementation(async (_session, path) => {
+        fetched.push(path);
+        timers.advanceTimersByTime(6000);
+      });
 
-      expect(gatherer.fetchSourceRules).toHaveBeenCalledTimes(3);
+      await gatherer.collectExtraDetails(driver, [fixedEl, inFlowEl]);
+
+      expect(fetched).toEqual(['in-flow']);
     });
 
     it('fetch multiple source rules for non-shadow DOM/non-CSS images', async () => {
@@ -870,16 +942,10 @@ describe('ImageElements', () => {
   it('skips DOM and CSS domain enable when no images need source rules', async () => {
     const gatherer = new ImageElements();
     const mockContext = createMockContext();
-    const baseNode = mockElement().node;
     const elements = [
       mockElement({attributeWidth: '200', attributeHeight: '200'}),
       mockElement({isCss: true, src: ''}),
       mockElement({isInShadowDOM: true}),
-      mockElement({computedStyles: {position: 'fixed', objectFit: '', imageRendering: ''}}),
-      mockElement({computedStyles: {position: 'absolute', objectFit: '', imageRendering: ''}}),
-      mockElement({
-        node: {...baseNode, boundingRect: {...baseNode.boundingRect, width: 0, height: 0}},
-      }),
     ];
     mockContext.driver._executionContext.evaluate.mockReturnValue(elements);
 
