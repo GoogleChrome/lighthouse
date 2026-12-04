@@ -91,16 +91,25 @@ describe('a11y audits + aXe', () => {
     await page.evaluate(AccessibilityGather.pageFns.runA11yChecks.toString());
     await page.evaluate(AccessibilityGather.pageFns.createAxeRuleResultArtifact.toString());
 
-    const a11yArtifact = await page.evaluate('runA11yChecks()');
-    const output = FrameTitleUnique.audit({Accessibility: a11yArtifact});
+    const a11yArtifact = /** @type {LH.Artifacts['Accessibility']} */ (
+      await page.evaluate('runA11yChecks()')
+    );
+    const output = FrameTitleUnique.audit(
+      /** @type {LH.Artifacts} */ ({Accessibility: a11yArtifact})
+    );
 
     expect(FrameTitleUnique.meta.scoreDisplayMode).toBe('informative');
-    expect(output.details.items).toHaveLength(1);
-    expect(output.details.items[0].node.selector).toBe('body > iframe#first');
+    const details = /** @type {LH.Audit.Details.Table} */ (output.details);
+    expect(details.items).toHaveLength(1);
+    expect(details.items[0].node).toMatchObject({selector: 'body > iframe#first'});
 
     await page.$eval('#second', frame => frame.setAttribute('title', 'Other preview'));
-    const uniqueTitlesArtifact = await page.evaluate('runA11yChecks()');
-    const uniqueTitlesOutput = FrameTitleUnique.audit({Accessibility: uniqueTitlesArtifact});
+    const uniqueTitlesArtifact = /** @type {LH.Artifacts['Accessibility']} */ (
+      await page.evaluate('runA11yChecks()')
+    );
+    const uniqueTitlesOutput = FrameTitleUnique.audit(
+      /** @type {LH.Artifacts} */ ({Accessibility: uniqueTitlesArtifact})
+    );
     expect(uniqueTitlesOutput.notApplicable).toBe(true);
     await page.close();
   });
