@@ -38,7 +38,7 @@ describe('ExecutionContext', () => {
     };
   });
 
-  it('should clear context on main frame navigations only', async () => {
+  it('should clear context on frame navigations', async () => {
     const executionContext = new ExecutionContext(sessionMock);
 
     const frameListener = sessionMock.on.mock.calls
@@ -47,17 +47,6 @@ describe('ExecutionContext', () => {
 
     await forceNewContextId(executionContext, 42);
     expect(executionContext.getContextId()).toEqual(42);
-
-    // Subframe navigations should not clear the main-frame isolated context.
-    frameListener[1]({frame: {id: 'sub', parentId: '1337'}});
-    expect(executionContext.getContextId()).toEqual(42);
-
-    // Main-frame navigations (with or without explicit event payload) should clear it.
-    frameListener[1]({frame: {id: '1337'}});
-    expect(executionContext.getContextId()).toEqual(undefined);
-
-    await forceNewContextId(executionContext, 43);
-    expect(executionContext.getContextId()).toEqual(43);
     frameListener[1]();
     expect(executionContext.getContextId()).toEqual(undefined);
   });

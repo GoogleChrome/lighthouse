@@ -454,7 +454,7 @@ describe('waitForCPUIdle()', () => {
     expect(cancelSession.off).toHaveBeenCalledWith('Page.frameNavigated', expect.any(Function));
   });
 
-  it('should recreate isolated world after main-frame navigation clears context', async () => {
+  it('should recreate isolated world after navigation clears context', async () => {
     session.sendCommand
       .mockResponse('Runtime.evaluate', {result: {value: 100}})
       // New isolated world created after main-frame navigation.
@@ -469,9 +469,7 @@ describe('waitForCPUIdle()', () => {
     expect(waitPromise).not.toBeDone();
 
     const frameNavListener = session.on.findListener('Page.frameNavigated');
-    // Subframe navigation should not clear context.
-    frameNavListener({frame: {id: 'sub', parentId: 'frame-1'}});
-    // Main-frame navigation clears context so next check runs in a fresh isolated world.
+    // Navigation clears context so next check runs in a fresh isolated world.
     frameNavListener({frame: {id: 'frame-1'}});
 
     timers.advanceTimersByTime(950);

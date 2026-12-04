@@ -94,7 +94,6 @@ class Driver {
   /** @return {Promise<void>} */
   async disconnect() {
     if (this.defaultSession === throwingSession) return;
-    this._executionContext?.dispose();
     await this._targetManager?.disable();
     await this._networkMonitor?.disable();
     await this.defaultSession.dispose();
