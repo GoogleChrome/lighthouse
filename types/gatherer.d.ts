@@ -67,6 +67,12 @@ declare namespace Gatherer {
     dependencies: Pick<GathererArtifacts, Exclude<TDependencies, DefaultDependenciesKey>>;
     /** The settings used for gathering. */
     settings: Config.Settings;
+    /**
+     * The ids of the audits in this run that require the current artifact.
+     * Undefined if the audits are unknown, the artifacts are being saved with `-G` or another
+     * artifact depends on the current one.
+     */
+    auditIds?: string[];
   }
 
   interface GatherResult {

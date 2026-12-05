@@ -51,6 +51,7 @@ async function startTimespanGather(page, options = {}) {
     computedCache,
     gatherMode: 'timespan',
     settings: resolvedConfig.settings,
+    audits: resolvedConfig.audits,
   };
 
   await prepareTargetForTimespanMode(driver, resolvedConfig.settings);
