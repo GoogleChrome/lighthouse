@@ -11,9 +11,10 @@ import {axeSource} from '../../lib/axe.js';
 import {pageFunctions} from '../../lib/page-functions.js';
 
 /**
+ * @param {string[]=} auditIds
  * @return {Promise<LH.Artifacts.Accessibility>}
  */
-async function runA11yChecks() {
+async function runA11yChecks(auditIds) {
   /** @type {typeof import('axe-core/axe')} */
   // @ts-expect-error - axe defined by axeLibSource
   const axe = window.axe;
@@ -24,15 +25,28 @@ async function runA11yChecks() {
     },
     noHtml: true,
   });
+
+  // When every audit that needs this artifact is named after an axe rule, run only those rules.
+  // Any other audit could read any rule's result, so the full set runs.
+  /** @type {import('axe-core/axe').RunOnly} */
+  let runOnly = {
+    type: 'tag',
+    values: [
+      'wcag2a',
+      'wcag2aa',
+    ],
+  };
+  const axeRuleIds = new Set(axe.getRules().map(rule => rule.ruleId));
+  if (auditIds?.length && auditIds.every(auditId => axeRuleIds.has(auditId))) {
+    runOnly = {
+      type: 'rule',
+      values: auditIds,
+    };
+  }
+
   const axeResults = await axe.run(document, {
     elementRef: true,
-    runOnly: {
-      type: 'tag',
-      values: [
-        'wcag2a',
-        'wcag2aa',
-      ],
-    },
+    runOnly,
     // resultTypes doesn't limit the output of the axeResults object. Instead, if it's defined,
     // some expensive element identification is done only for the respective types. https://github.com/dequelabs/axe-core/blob/f62f0cf18f7b69b247b0b6362cf1ae71ffbf3a1b/lib/core/reporters/helpers/process-aggregate.js#L61-L97
     resultTypes: ['violations', 'inapplicable'],
@@ -100,14 +114,17 @@ async function runA11yChecks() {
   };
 }
 
-async function runA11yChecksAndResetScroll() {
+/**
+ * @param {string[]=} auditIds
+ */
+async function runA11yChecksAndResetScroll(auditIds) {
   const originalScrollPosition = {
     x: window.scrollX,
     y: window.scrollY,
   };
 
   try {
-    return await runA11yChecks();
+    return await runA11yChecks(auditIds);
   } finally {
     window.scrollTo(originalScrollPosition.x, originalScrollPosition.y);
   }
@@ -202,7 +219,7 @@ class Accessibility extends BaseGatherer {
     const driver = passContext.driver;
 
     return driver.executionContext.evaluate(runA11yChecksAndResetScroll, {
-      args: [],
+      args: [passContext.auditIds],
       useIsolation: true,
       deps: [
         axeSource,
