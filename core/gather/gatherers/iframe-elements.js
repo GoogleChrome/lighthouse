@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-/* global getNodeDetails */
+/* global getNodeDetails, __lighthouseNatives */
 
 import BaseGatherer from '../base-gatherer.js';
 import {pageFunctions} from '../../lib/page-functions.js';
@@ -15,7 +15,9 @@ import {pageFunctions} from '../../lib/page-functions.js';
  * @return {LH.Artifacts['IFrameElements']}
  */
 function collectIFrameElements() {
-  const realBoundingClientRect = window.__HTMLElementBoundingClientRect ||
+  const realBoundingClientRect =
+    (typeof __lighthouseNatives !== 'undefined' &&
+      __lighthouseNatives.HTMLElementBoundingClientRect) ||
     window.HTMLElement.prototype.getBoundingClientRect;
 
   // @ts-expect-error - put into scope via stringification

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-/* globals getBoundingClientRect */
+/* globals getBoundingClientRect, __lighthouseState */
 
 import BaseGatherer from '../base-gatherer.js';
 import * as emulation from '../../lib/emulation.js';
@@ -145,9 +145,10 @@ class FullPageScreenshot extends BaseGatherer {
     function resolveNodes() {
       /** @type {LH.Result.FullPageScreenshot['nodes']} */
       const nodes = {};
-      if (!window.__lighthouseNodesDontTouchOrAllVarianceGoesAway) return nodes;
+      // Put into scope by the evaluation preamble (see `getNodeDetails`).
+      const lhIdToElements = __lighthouseState.nodes;
+      if (!lhIdToElements) return nodes;
 
-      const lhIdToElements = window.__lighthouseNodesDontTouchOrAllVarianceGoesAway;
       for (const [node, id] of lhIdToElements.entries()) {
         // @ts-expect-error - getBoundingClientRect put into scope via stringification
         const rect = getBoundingClientRect(node);

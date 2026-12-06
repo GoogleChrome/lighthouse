@@ -4,10 +4,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-/* global window */
+/* global window, __lighthouseState */
 
 import * as LH from '../../../types/lh.js';
 import {pageFunctions} from '../../lib/page-functions.js';
+
+/**
+ * Name of the page global that holds everything Lighthouse keeps in the page: the cached natives,
+ * the FullPageScreenshot node ids and the execution context id. It is random (once per process, so
+ * the steps of a user flow share it) and not enumerable, so pages can't detect Lighthouse by
+ * looking for a well-known global.
+ */
+const pageStateKey = `__${Math.random().toString(36).slice(2)}`;
 
 class ExecutionContext {
   /** @param {LH.Gatherer.ProtocolSession} session */
@@ -19,7 +27,7 @@ class ExecutionContext {
     /**
      * Marks how many execution context ids have been created, for purposes of having a unique
      * value (that doesn't expose the actual execution context id) to
-     * use for __lighthouseExecutionContextUniqueIdentifier.
+     * use for `__lighthouseState.executionContextId`.
      * @type {number}
      */
     this._executionContextIdentifiersCreated = 0;
@@ -96,7 +104,7 @@ class ExecutionContext {
    * @return {Promise<*>}
    */
   async _evaluateInContext(expression, contextId, timeout) {
-    // `__lighthouseExecutionContextUniqueIdentifier` is only used by the FullPageScreenshot gatherer.
+    // `__lighthouseState.executionContextId` is only used by the FullPageScreenshot gatherer.
     // See `getNodeDetails` in page-functions.
     const uniqueExecutionContextIdentifier = contextId === undefined ?
       undefined :
@@ -109,12 +117,11 @@ class ExecutionContext {
       // 3. Ensure that errors captured in the Promise are converted into plain-old JS Objects
       //    so that they can be serialized properly b/c JSON.stringify(new Error('foo')) === '{}'
       //
-      // `__lighthouseExecutionContextUniqueIdentifier` is only used by the FullPageScreenshot gatherer.
+      // `__lighthouseState.executionContextId` is only used by the FullPageScreenshot gatherer.
       // See `getNodeDetails` in page-functions.
       expression: `(function wrapInNativePromise() {
         ${ExecutionContext._cachedNativesPreamble};
-        globalThis.__lighthouseExecutionContextUniqueIdentifier =
-          ${uniqueExecutionContextIdentifier};
+        __lighthouseState.executionContextId = ${uniqueExecutionContextIdentifier};
         ${pageFunctions.esbuildFunctionWrapperString}
         return new Promise(function (resolve) {
           return Promise.resolve()
@@ -326,33 +333,45 @@ class ExecutionContext {
   }
 
   /**
-   * Cache native functions/objects inside window so we are sure polyfills do not overwrite the
-   * native implementations when the page loads.
+   * Cache native functions/objects in the page so we are sure polyfills do not overwrite the
+   * native implementations when the page loads. They go into `__lighthouseState`, not onto
+   * well-known globals, so pages can't use them to detect Lighthouse.
    * @return {Promise<void>}
    */
   async cacheNativesOnNewDocument() {
     await this.evaluateOnNewDocument(() => {
-      window.__nativePromise = window.Promise;
-      window.__nativeURL = window.URL;
-      window.__nativePerformance = window.performance;
-      window.__nativeFetch = window.fetch;
-      window.__nativeMap = window.Map;
-      window.__ElementMatches = window.Element.prototype.matches;
-      window.__HTMLElementBoundingClientRect = window.HTMLElement.prototype.getBoundingClientRect;
+      __lighthouseState.natives = {
+        Promise: window.Promise,
+        URL: window.URL,
+        performance: window.performance,
+        fetch: window.fetch,
+        Map: window.Map,
+        ElementMatches: window.Element.prototype.matches,
+        HTMLElementBoundingClientRect: window.HTMLElement.prototype.getBoundingClientRect,
+      };
     }, {args: []});
   }
 
+  /** Name of the page global behind `__lighthouseState` (see `pageStateKey`). */
+  static _pageStateKey = pageStateKey;
+
   /**
-   * Prefix every script evaluation with a shadowing of common globals that tend to be ponyfilled
-   * incorrectly by many sites. This allows functions to still refer to `Promise` instead of
-   * Lighthouse-specific backups like `__nativePromise` (injected by `cacheNativesOnNewDocument` above).
+   * Prefix every script evaluation with:
+   * - `__lighthouseState`, the object holding everything Lighthouse keeps in the page, created on
+   *   first use in each document.
+   * - `__lighthouseNatives`, the natives cached by `cacheNativesOnNewDocument` above.
+   * - a shadowing of common globals that tend to be ponyfilled incorrectly by many sites, so
+   *   functions can still refer to `Promise` instead of the cached natives.
    */
   static _cachedNativesPreamble = [
-    'const Promise = globalThis.__nativePromise || globalThis.Promise',
-    'const URL = globalThis.__nativeURL || globalThis.URL',
-    'const performance = globalThis.__nativePerformance || globalThis.performance',
-    'const fetch = globalThis.__nativeFetch || globalThis.fetch',
-    'const Map = globalThis.__nativeMap || globalThis.Map',
+    `const __lighthouseState = globalThis.${pageStateKey} ||\n` +
+      `  Object.defineProperty(globalThis, '${pageStateKey}', {value: {}}).${pageStateKey}`,
+    'const __lighthouseNatives = __lighthouseState.natives || {}',
+    'const Promise = __lighthouseNatives.Promise || globalThis.Promise',
+    'const URL = __lighthouseNatives.URL || globalThis.URL',
+    'const performance = __lighthouseNatives.performance || globalThis.performance',
+    'const fetch = __lighthouseNatives.fetch || globalThis.fetch',
+    'const Map = __lighthouseNatives.Map || globalThis.Map',
   ].join(';\n');
 
   /**

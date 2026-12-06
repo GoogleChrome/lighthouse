@@ -265,6 +265,25 @@ describe('Page Functions', () => {
       assert.ok(details);
       assert.equal(details.nodeLabel, 'div#parent');
     });
+
+    it('keeps node ids in Lighthouse state, not in page globals', () => {
+      // The evaluation preamble puts `__lighthouseState` into scope in the page.
+      /** @type {typeof __lighthouseState} */
+      const state = {};
+      global.__lighthouseState = state;
+      try {
+        const el = document.createElement('div');
+        const other = document.createElement('p');
+        assert.equal(pageFunctions.getNodeDetails(el)?.lhId, 'page-0-DIV');
+        assert.equal(pageFunctions.getNodeDetails(el)?.lhId, 'page-0-DIV');
+        assert.equal(pageFunctions.getNodeDetails(other)?.lhId, 'page-1-P');
+        assert.deepEqual([...(state.nodes?.values() || [])], ['page-0-DIV', 'page-1-P']);
+        assert.deepEqual(Object.keys(global.window), ['HTMLElement']);
+      } finally {
+        // @ts-expect-error - cleaning up mocked preamble global
+        global.__lighthouseState = undefined;
+      }
+    });
   });
 
   describe('timing with a frozen Date.now', () => {

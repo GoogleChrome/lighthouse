@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+/* global __lighthouseNatives, __lighthouseState */
+
 import {createRequire} from 'module';
 
 import {Util} from '../../shared/util.js';
@@ -54,7 +56,9 @@ function wrapRuntimeEvalErrorInBrowser(err) {
  * @return {Array<ParseSelector<T>>}
  */
 function getElementsInDocument(selector) {
-  const realMatchesFn = window.__ElementMatches || window.Element.prototype.matches;
+  const realMatchesFn =
+    (typeof __lighthouseNatives !== 'undefined' && __lighthouseNatives.ElementMatches) ||
+    window.Element.prototype.matches;
   /** @type {Array<ParseSelector<T>>} */
   const results = [];
 
@@ -396,7 +400,9 @@ function getNodeLabel(element) {
  * @return {LH.Artifacts.Rect}
  */
 function getBoundingClientRect(element) {
-  const realBoundingClientRect = window.__HTMLElementBoundingClientRect ||
+  const realBoundingClientRect =
+    (typeof __lighthouseNatives !== 'undefined' &&
+      __lighthouseNatives.HTMLElementBoundingClientRect) ||
     window.HTMLElement.prototype.getBoundingClientRect;
   // The protocol does not serialize getters, so extract the values explicitly.
   const rect = realBoundingClientRect.call(element);
@@ -451,11 +457,12 @@ function wrapRequestIdleCallback(cpuSlowdownMultiplier) {
  * @return {LH.Artifacts.NodeDetails | null}
  */
 function getNodeDetails(node) {
-  // This bookkeeping is for the FullPageScreenshot gatherer.
-  // Pages may have overwritten this global or `Map` itself (see `_cachedNativesPreamble`).
-  if (!(window.__lighthouseNodesDontTouchOrAllVarianceGoesAway instanceof Map)) {
-    window.__lighthouseNodesDontTouchOrAllVarianceGoesAway = new Map();
-  }
+  // This bookkeeping is for the FullPageScreenshot gatherer. It lives in `__lighthouseState`
+  // (see `_cachedNativesPreamble`), where the page can neither see nor overwrite it.
+  const state = typeof __lighthouseState === 'undefined' ?
+    /** @type {typeof __lighthouseState} */ ({}) :
+    __lighthouseState;
+  if (!state.nodes) state.nodes = new Map();
 
   let elem = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
   if (!elem && node instanceof ShadowRoot) {
@@ -475,7 +482,7 @@ function getNodeDetails(node) {
   //   - node tagName
   //
   // Every page load only has up to two associated contexts - the page context
-  // (denoted as `__lighthouseExecutionContextUniqueIdentifier` being undefined)
+  // (denoted as `__lighthouseState.executionContextId` being undefined)
   // and the isolated context. The id must be unique to distinguish gatherers running
   // on different page loads that identify the same logical element, for purposes
   // of the full page screenshot node lookup; hence the prefix.
@@ -486,16 +493,14 @@ function getNodeDetails(node) {
   // We also dedupe this id so that details collected for an element within the same
   // pass and execution context will share the same id. Not technically important, but
   // cuts down on some duplication.
-  let lhId = window.__lighthouseNodesDontTouchOrAllVarianceGoesAway.get(element);
+  let lhId = state.nodes.get(element);
   if (!lhId) {
     lhId = [
-      window.__lighthouseExecutionContextUniqueIdentifier === undefined ?
-        'page' :
-        window.__lighthouseExecutionContextUniqueIdentifier,
-      window.__lighthouseNodesDontTouchOrAllVarianceGoesAway.size,
+      state.executionContextId === undefined ? 'page' : state.executionContextId,
+      state.nodes.size,
       element.tagName,
     ].join('-');
-    window.__lighthouseNodesDontTouchOrAllVarianceGoesAway.set(element, lhId);
+    state.nodes.set(element, lhId);
   }
 
   const details = {

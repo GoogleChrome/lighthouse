@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import vm from 'vm';
+
 import {ExecutionContext} from '../../../gather/driver/execution-context.js';
 import {
   makePromiseInspectable,
@@ -265,15 +267,18 @@ describe('.evaluate', () => {
     expect(value).toEqual(1);
 
     const {expression} = mockFn.findInvocation('Runtime.evaluate');
+    const key = ExecutionContext._pageStateKey;
     const expected = `
 (function wrapInNativePromise() {
-        const Promise = globalThis.__nativePromise || globalThis.Promise;
-const URL = globalThis.__nativeURL || globalThis.URL;
-const performance = globalThis.__nativePerformance || globalThis.performance;
-const fetch = globalThis.__nativeFetch || globalThis.fetch;
-const Map = globalThis.__nativeMap || globalThis.Map;
-        globalThis.__lighthouseExecutionContextUniqueIdentifier =
-          undefined;
+        const __lighthouseState = globalThis.${key} ||
+  Object.defineProperty(globalThis, '${key}', {value: {}}).${key};
+const __lighthouseNatives = __lighthouseState.natives || {};
+const Promise = __lighthouseNatives.Promise || globalThis.Promise;
+const URL = __lighthouseNatives.URL || globalThis.URL;
+const performance = __lighthouseNatives.performance || globalThis.performance;
+const fetch = __lighthouseNatives.fetch || globalThis.fetch;
+const Map = __lighthouseNatives.Map || globalThis.Map;
+        __lighthouseState.executionContextId = undefined;
 
         return new Promise(function (resolve) {
           return Promise.resolve()
@@ -394,6 +399,113 @@ function square(val) {
     })({"a":-5,"b":10},"hello");
     })()`);
     expect(eval(code)).toEqual({a: 5, b: 100, passThru: 'hello'});
+  });
+});
+
+describe('page state', () => {
+  /** A fresh realm standing in for the page's main world. */
+  function createPage() {
+    const page = vm.createContext({
+      URL,
+      fetch: () => {},
+      performance: {},
+      Element: {prototype: {matches: () => {}}},
+      HTMLElement: {prototype: {getBoundingClientRect: () => {}}},
+    });
+    vm.runInContext('globalThis.window = globalThis', page);
+    return page;
+  }
+
+  /**
+   * Runs `mainFn` in `page` the way `executionContext.evaluate` would run it in the main world.
+   * @template R
+   * @param {ExecutionContext} executionContext
+   * @param {ReturnType<typeof createMockSession>} sessionMock
+   * @param {vm.Context} page
+   * @param {() => R} mainFn
+   * @return {Promise<R>}
+   */
+  async function evaluateInPage(executionContext, sessionMock, page, mainFn) {
+    sessionMock.sendCommand.mockResponse('Runtime.evaluate', {result: {value: 'unused'}});
+    await executionContext.evaluate(mainFn, {args: []});
+    const invocations = sessionMock.sendCommand.findAllInvocations('Runtime.evaluate');
+    return vm.runInContext(invocations[invocations.length - 1].expression, page);
+  }
+
+  /** @param {ReturnType<typeof createMockSession>} sessionMock */
+  async function getInjectedPage(sessionMock) {
+    const executionContext = new ExecutionContext(sessionMock.asSession());
+    sessionMock.sendCommand
+      .mockResponse('Page.addScriptToEvaluateOnNewDocument', {identifier: '1'});
+    await executionContext.cacheNativesOnNewDocument();
+
+    const page = createPage();
+    const {source} =
+      sessionMock.sendCommand.findInvocation('Page.addScriptToEvaluateOnNewDocument');
+    vm.runInContext(source, page);
+    return {executionContext, page};
+  }
+
+  it('leaves no well-known globals in the page', async () => {
+    const sessionMock = createMockSession();
+    const {executionContext, page} = await getInjectedPage(sessionMock);
+    // Gatherers evaluate in the main world during a run, which used to leave globals too.
+    await evaluateInPage(executionContext, sessionMock, page, () => 1);
+
+    // Pages have used this exact check to detect Lighthouse and skip loading content.
+    const detectionCheck = '!!(window.__nativePerformance && window.__nativePromise)';
+    expect(vm.runInContext(detectionCheck, page)).toBe(false);
+    /** @type {string[]} */
+    const pageGlobals = vm.runInContext('Object.getOwnPropertyNames(window)', page);
+    expect(pageGlobals.filter(name => name.startsWith('__'))).toEqual([
+      ExecutionContext._pageStateKey,
+    ]);
+    // Not enumerable either.
+    expect(vm.runInContext('Object.keys(window)', page))
+      .not.toContain(ExecutionContext._pageStateKey);
+  });
+
+  it('uses a random global name', () => {
+    expect(ExecutionContext._pageStateKey).toMatch(/^__[a-z0-9]{6,}$/);
+  });
+
+  it('still provides the cached natives to evaluated code', async () => {
+    const sessionMock = createMockSession();
+    const {executionContext, page} = await getInjectedPage(sessionMock);
+
+    // The page breaks a global after the natives were cached.
+    vm.runInContext('window.Promise = function BrokenPromise() {}', page);
+
+    /** @param {ExecutionContext} context */
+    const evaluateNatives = context => evaluateInPage(context, sessionMock, page, () => {
+      // `__lighthouseNatives` is put into scope by the preamble.
+      return [Promise.name, typeof __lighthouseNatives.ElementMatches]; // eslint-disable-line no-undef
+    });
+    expect(await evaluateNatives(executionContext)).toEqual(['Promise', 'function']);
+    // A later user flow step on the same page uses a new execution context.
+    const laterStep = new ExecutionContext(sessionMock.asSession());
+    expect(await evaluateNatives(laterStep)).toEqual(['Promise', 'function']);
+  });
+
+  it('keeps state between evaluations when no natives were cached', async () => {
+    // Timespan and snapshot modes don't cache natives on a new document.
+    const sessionMock = createMockSession();
+    const executionContext = new ExecutionContext(sessionMock.asSession());
+    const page = createPage();
+
+    const count = () => {
+      const state = /** @type {Record<string, number>} */ (
+        /** @type {unknown} */ (__lighthouseState)); // eslint-disable-line no-undef
+      state.count = (state.count || 0) + 1;
+      return state.count;
+    };
+    expect(await evaluateInPage(executionContext, sessionMock, page, count)).toEqual(1);
+    expect(await evaluateInPage(executionContext, sessionMock, page, count)).toEqual(2);
+    /** @type {string[]} */
+    const pageGlobals = vm.runInContext('Object.getOwnPropertyNames(window)', page);
+    expect(pageGlobals.filter(name => name.startsWith('__'))).toEqual([
+      ExecutionContext._pageStateKey,
+    ]);
   });
 });
 
