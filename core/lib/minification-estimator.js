@@ -54,9 +54,6 @@ function computeTokenLength(content, features) {
   for (let i = 0; i < content.length; i++) {
     const char = content[i];
 
-    const isWhitespace = char === ' ' || char === '\n' || char === '\r' || char === '\t';
-    const isAStringOpenChar = char === `'` || char === '"' || char === '`';
-
     if (isInSinglelineComment) {
       if (char === '\n' || char === '\r') {
         // End the comment when you hit a newline
@@ -154,7 +151,7 @@ function computeTokenLength(content, features) {
         templateLiteralDepth.pop();
         totalTokenLength++;
         lastTokenEnd = i + 1;
-      } else if (isAStringOpenChar) {
+      } else if (char === `'` || char === '"' || char === '`') {
         // Start the string
         isInString = true;
         // Save the open character for later so we know when to close it
@@ -162,7 +159,10 @@ function computeTokenLength(content, features) {
         // String characters count
         totalTokenLength++;
         lastTokenEnd = i + 1;
-      } else if (!isWhitespace) {
+      } else if (
+        char > ' ' ||
+        (char !== ' ' && char !== '\n' && char !== '\r' && char !== '\t')
+      ) {
         // All non-whitespace characters count
         totalTokenLength++;
         lastTokenEnd = i + 1;
