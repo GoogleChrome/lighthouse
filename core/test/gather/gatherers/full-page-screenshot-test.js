@@ -703,7 +703,9 @@ describe('FullPageScreenshot gatherer', () => {
         ]);
       } finally {
         waitSpy.mockRestore();
-        await new Promise(resolve => localServer.close(() => resolve(undefined)));
+        const closePromise = new Promise(resolve => localServer.close(() => resolve(undefined)));
+        localServer.closeAllConnections();
+        await closePromise;
       }
     });
 
@@ -780,7 +782,9 @@ describe('FullPageScreenshot gatherer', () => {
         expect(g).toBeGreaterThan(b + 30);
       } finally {
         waitSpy.mockRestore();
-        await new Promise(resolve => localServer.close(() => resolve(undefined)));
+        const closePromise = new Promise(resolve => localServer.close(() => resolve(undefined)));
+        localServer.closeAllConnections();
+        await closePromise;
       }
     });
   });
