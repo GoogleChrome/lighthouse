@@ -13,7 +13,11 @@ import {
 
 // Some imports needs to be done dynamically, so that their dependencies will be mocked.
 // https://github.com/GoogleChrome/lighthouse/blob/main/docs/hacking-tips.md#mocking-modules-with-testdouble
-const {gotoURL, getNavigationWarnings} = await import('../../../gather/driver/navigation.js');
+const {
+  gotoURL,
+  getNavigationWarnings,
+  resolveWaitForFullyLoadedOptions,
+} = await import('../../../gather/driver/navigation.js');
 
 describe('.gotoURL', () => {
   before(() => timers.useFakeTimers());
@@ -345,5 +349,55 @@ describe('.getNavigationWarnings()', () => {
     const mainDocumentUrl = 'chrome-error://chromewebdata/';
     const warnings = getNavigationWarnings({...normalNavigation, mainDocumentUrl});
     expect(warnings).toHaveLength(1);
+  });
+});
+
+describe('.resolveWaitForFullyLoadedOptions()', () => {
+  it('bounds criticalNetworkQuietThresholdMs only for default observed throttling', () => {
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+    }).criticalNetworkQuietThresholdMs).toBeUndefined();
+
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'simulate',
+      networkQuietThresholdMs: 5250,
+    }).criticalNetworkQuietThresholdMs).toBeUndefined();
+
+    // Default observed throttling (5250ms from nonSimulatedSettingsOverrides) caps critical to 1s.
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'devtools',
+      networkQuietThresholdMs: 5250,
+    }).criticalNetworkQuietThresholdMs).toBe(1000);
+
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'provided',
+      networkQuietThresholdMs: 5250,
+    }).criticalNetworkQuietThresholdMs).toBe(1000);
+
+    // Explicit custom networkQuietThresholdMs values are honored without clamping.
+    const highThreshold = resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'provided',
+      networkQuietThresholdMs: 10000,
+    });
+    expect(highThreshold.networkQuietThresholdMs).toBe(10000);
+    expect(highThreshold.criticalNetworkQuietThresholdMs).toBeUndefined();
+
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'provided',
+      networkQuietThresholdMs: 2000,
+    }).criticalNetworkQuietThresholdMs).toBeUndefined();
+
+    // Explicit criticalNetworkQuietThresholdMs option is passed through directly.
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'provided',
+      networkQuietThresholdMs: 10000,
+      criticalNetworkQuietThresholdMs: 1500,
+    }).criticalNetworkQuietThresholdMs).toBe(1500);
   });
 });

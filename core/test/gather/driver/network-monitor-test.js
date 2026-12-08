@@ -375,6 +375,133 @@ describe('NetworkMonitor', () => {
       expect(monitor.isIdle()).toBe(false);
       expect(monitor.is2Idle()).toBe(true);
     });
+
+    it('should emit critical status changes on resourceChangedPriority', () => {
+      // Seed a finished root Document with an explicit frameId so rootFrameId is non-undefined.
+      const docMessages = networkRecordsToDevtoolsLog([
+        {
+          url: 'http://example.com/',
+          priority: 'VeryHigh',
+          requestId: '314.0',
+          resourceType: 'Document',
+          frameId: 'main-frame',
+        },
+      ]);
+      for (const message of docMessages) rootDispatch(message);
+
+      const finishedImgMessages = networkRecordsToDevtoolsLog([
+        {
+          url: 'http://example.com/done.jpg',
+          priority: 'Low',
+          requestId: '314.1',
+          resourceType: 'Image',
+          frameId: 'main-frame',
+        },
+      ]);
+      for (const message of finishedImgMessages) rootDispatch(message);
+
+      const inflightStarts = networkRecordsToDevtoolsLog([
+        {
+          url: 'http://example.com/hero.jpg',
+          priority: 'Low',
+          requestId: '314.2',
+          resourceType: 'Image',
+          frameId: 'main-frame',
+        },
+        {
+          url: 'http://example.com/hero2.jpg',
+          priority: 'Low',
+          requestId: '314.3',
+          resourceType: 'Image',
+          frameId: 'main-frame',
+        },
+        {
+          url: 'http://sub.example.com/img.jpg',
+          priority: 'Low',
+          requestId: '314.4',
+          resourceType: 'Image',
+          frameId: 'subframe',
+        },
+        {
+          url: 'http://example.com/redirect-src.jpg',
+          priority: 'Low',
+          requestId: '314.5',
+          resourceType: 'Image',
+          frameId: 'main-frame',
+          networkRequestTime: 100,
+        },
+        {
+          url: 'http://example.com/redirect-dst.jpg',
+          priority: 'Low',
+          requestId: '314.5:redirect',
+          resourceType: 'Image',
+          frameId: 'main-frame',
+          networkRequestTime: 200,
+        },
+      ], {skipVerification: true}).filter(event => event.method === 'Network.requestWillBeSent');
+
+      for (const message of inflightStarts) rootDispatch(message);
+
+      expect(monitor.isCriticalIdle()).toBe(true);
+      statusLog = [];
+
+      // Subframe and already-finished requests do not flip main-frame critical idle.
+      rootDispatch({
+        method: 'Network.resourceChangedPriority',
+        params: {requestId: '314.4', newPriority: 'High', timestamp: 2},
+      });
+      rootDispatch({
+        method: 'Network.resourceChangedPriority',
+        params: {requestId: '314.1', newPriority: 'High', timestamp: 2.05},
+      });
+      expect(monitor.isCriticalIdle()).toBe(true);
+      expect(statusLog).toEqual([]);
+
+      // Promoting an inflight main-frame image Low -> High emits network-critical-busy once.
+      rootDispatch({
+        method: 'Network.resourceChangedPriority',
+        params: {requestId: '314.2', newPriority: 'High', timestamp: 2.1},
+      });
+      rootDispatch({
+        method: 'Network.resourceChangedPriority',
+        params: {requestId: '314.3', newPriority: 'High', timestamp: 2.2},
+      });
+      expect(monitor.isCriticalIdle()).toBe(false);
+      expect(statusLog).toEqual(['network-critical-busy']);
+
+      // Demoting 1 of 2 High requests stays busy; demoting the second emits network-critical-idle.
+      rootDispatch({
+        method: 'Network.resourceChangedPriority',
+        params: {requestId: '314.2', newPriority: 'Low', timestamp: 2.25},
+      });
+      expect(monitor.isCriticalIdle()).toBe(false);
+      expect(statusLog).toEqual(['network-critical-busy']);
+
+      rootDispatch({
+        method: 'Network.resourceChangedPriority',
+        params: {requestId: '314.3', newPriority: 'Low', timestamp: 2.3},
+      });
+      expect(monitor.isCriticalIdle()).toBe(true);
+      expect(statusLog).toEqual(['network-critical-busy', 'network-critical-idle']);
+
+      // Redirected request receiving resourceChangedPriority on original requestId transitions.
+      rootDispatch({
+        method: 'Network.resourceChangedPriority',
+        params: {requestId: '314.5', newPriority: 'High', timestamp: 2.4},
+      });
+      expect(monitor.isCriticalIdle()).toBe(false);
+      rootDispatch({
+        method: 'Network.resourceChangedPriority',
+        params: {requestId: '314.5', newPriority: 'Low', timestamp: 2.5},
+      });
+      expect(monitor.isCriticalIdle()).toBe(true);
+      expect(statusLog).toEqual([
+        'network-critical-busy',
+        'network-critical-idle',
+        'network-critical-busy',
+        'network-critical-idle',
+      ]);
+    });
   });
 
   describe('#findNetworkQuietPeriods', () => {
