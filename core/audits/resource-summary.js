@@ -20,7 +20,9 @@ class ResourceSummary extends Audit {
     return {
       id: 'resource-summary',
       title: 'Resources Summary',
-      description: 'Aggregates all network requests and groups them by type',
+      description: 'Aggregates all network requests and groups them by type. ' +
+        'The "Third-party" row overlaps with the others: its requests are also counted in their ' +
+        'resource type rows and in "Total".',
       scoreDisplayMode: Audit.SCORING_MODES.INFORMATIVE,
       requiredArtifacts: ['DevtoolsLog', 'URL'],
     };
