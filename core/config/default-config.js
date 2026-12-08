@@ -128,13 +128,15 @@ const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
 const defaultConfig = {
   settings: constants.defaultSettings,
   artifacts: [
-    {id: 'WebMCP', gatherer: 'webmcp'},
-    {id: 'WebMcpSchemaIssues', gatherer: 'webmcp-schema'},
-    {id: 'LlmsTxt', gatherer: 'agentic/llms-txt'},
     // Artifacts which can be depended on come first.
     {id: 'DevtoolsLog', gatherer: 'devtools-log'},
     {id: 'Trace', gatherer: 'trace'},
+    {id: 'RobotsTxt', gatherer: 'seo/robots-txt'},
 
+    {id: 'WebMCP', gatherer: 'webmcp'},
+    {id: 'WebMcpSchemaIssues', gatherer: 'webmcp-schema'},
+    {id: 'LlmsTxt', gatherer: 'agentic/llms-txt'},
+    {id: 'AgentResourceDiscovery', gatherer: 'agentic/ard'},
     {id: 'Accessibility', gatherer: 'accessibility'},
     {id: 'AnchorElements', gatherer: 'anchor-elements'},
     {id: 'ConsoleMessages', gatherer: 'console-messages'},
@@ -149,8 +151,6 @@ const defaultConfig = {
     {id: 'MainDocumentContent', gatherer: 'main-document-content'},
     {id: 'MetaElements', gatherer: 'meta-elements'},
     {id: 'NetworkUserAgent', gatherer: 'network-user-agent'},
-    {id: 'RobotsTxt', gatherer: 'seo/robots-txt'},
-    {id: 'AgentResourceDiscovery', gatherer: 'agentic/ard'},
     {id: 'Scripts', gatherer: 'scripts'},
     {id: 'SourceMaps', gatherer: 'source-maps'},
     {id: 'Stacks', gatherer: 'stacks'},
@@ -238,6 +238,7 @@ const defaultConfig = {
     'accessibility/empty-heading',
     'accessibility/form-field-multiple-labels',
     'accessibility/frame-title',
+    'accessibility/frame-title-unique',
     'accessibility/heading-order',
     'accessibility/html-has-lang',
     'accessibility/html-lang-valid',
@@ -537,6 +538,7 @@ const defaultConfig = {
         {id: 'duplicate-id-aria', weight: 10, group: 'a11y-aria'}, // Critical, wcag2a
         {id: 'form-field-multiple-labels', weight: 3, group: 'a11y-names-labels'}, // Moderate, wcag2a
         {id: 'frame-title', weight: 7, group: 'a11y-names-labels'}, // Serious, wcag2a
+        {id: 'frame-title-unique', weight: 0, group: 'a11y-names-labels'}, // Serious, manual review
         {id: 'heading-order', weight: 3, group: 'a11y-navigation'}, // Moderate, best-practice
         {id: 'html-has-lang', weight: 7, group: 'a11y-language'}, // Serious, wcag2a
         {id: 'html-lang-valid', weight: 7, group: 'a11y-language'}, // Serious, wcag2a

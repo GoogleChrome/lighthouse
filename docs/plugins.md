@@ -61,10 +61,10 @@ A Lighthouse plugin is just a node module with a name that starts with `lighthou
   "type": "module",
   "main": "plugin.js",
   "peerDependencies": {
-    "lighthouse": "^13.5.0"
+    "lighthouse": "^13.7.0"
   },
   "devDependencies": {
-    "lighthouse": "^13.5.0"
+    "lighthouse": "^13.7.0"
   }
 }
 ```
@@ -165,7 +165,7 @@ Defines the display strings of the plugin's category and configures audit scorin
 - `description: string` _OPTIONAL_ - A more detailed description of the category's purpose.
 - `manualDescription: string` _OPTIONAL_ - A more detailed description of all of the manual audits in a plugin. Only use this if you've added manual audits.
 - `auditRefs: Array<{id: string, weight: number, group?: string}>` **REQUIRED** - The list of audits to include in the plugin category along with their overall weight in the score of the plugin category. Each audit ref may optionally reference a group ID from `groups`.
-- `supportedModes: string[]` _OPTIONAL_ - Which Lighthouse [modes](https://github.com/GoogleChrome/lighthouse/blob/master/docs/user-flows.md) this plugin supports. Category will support all modes if this is not provided.
+- `supportedModes: string[]` _OPTIONAL_ - Which Lighthouse [modes](./user-flows.md) this plugin supports. Category will support all modes if this is not provided.
 
 #### `groups`
 
@@ -183,6 +183,69 @@ It is an object whose keys are the group IDs and whose values are objects with t
 **Example of Category _without_ Groups**
 
 <img alt="audit group without groups" src="https://user-images.githubusercontent.com/2301202/56936043-c0a4d500-6aba-11e9-9e37-0bc131010a37.png" width=550>
+
+#### `locales`
+
+Defines localized message dictionaries for the plugin's category, groups, and audits. Strings created with `i18n.createIcuMessageFn(id, UIStrings)` are keyed by `<id> | <key>`:
+
+**`plugin.js`**
+```js
+import {i18n} from 'lighthouse';
+
+const UIStrings = {
+  categoryTitle: 'Cats',
+};
+const str_ = i18n.createIcuMessageFn('lighthouse-plugin-example/plugin.js', UIStrings);
+
+export default {
+  audits: [{path: 'lighthouse-plugin-example/audits/has-cat-images.js'}],
+  category: {
+    title: str_(UIStrings.categoryTitle),
+    auditRefs: [{id: 'has-cat-images-id', weight: 1}],
+  },
+  locales: {
+    es: {
+      'lighthouse-plugin-example/plugin.js | categoryTitle': {
+        message: 'Gatos',
+      },
+      'lighthouse-plugin-example/audits/has-cat-images.js | title': {
+        message: 'La página tiene al menos una imagen de un gato',
+      },
+      'lighthouse-plugin-example/audits/has-cat-images.js | failureTitle': {
+        message: 'La página no tiene al menos una imagen de un gato',
+      },
+    },
+  },
+};
+```
+
+**`audits/has-cat-images.js`**
+```js
+import {Audit, i18n} from 'lighthouse';
+
+const UIStrings = {
+  title: 'Page has at least one cat image',
+  failureTitle: 'Page does not have at least one cat image',
+  description: 'Pages should have lots of cat images to keep users happy.',
+};
+const str_ = i18n.createIcuMessageFn(
+  'lighthouse-plugin-example/audits/has-cat-images.js',
+  UIStrings
+);
+
+class CatAudit extends Audit {
+  static get meta() {
+    return {
+      id: 'has-cat-images-id',
+      title: str_(UIStrings.title),
+      failureTitle: str_(UIStrings.failureTitle),
+      description: str_(UIStrings.description),
+      requiredArtifacts: ['ImageElements'],
+    };
+  }
+  // ...
+}
+```
 
 ### Plugin Audits
 
@@ -203,7 +266,7 @@ See [Best Practices > Naming](#naming) for best practices on the display strings
 
 #### `audit(artifacts, context)`
 
-The `audit()` property is a function the computes the audit results for the report. It accepts two arguments: `artifacts` and `context`. `artifacts` is an object whose keys will be the values you passed to `requiredArtifacts` in the `meta` object. `context` is an internal object whose primary use in plugins is to derive network request information (see [Using Network Requests](#using-network-requests)).
+The `audit()` property is a function that computes the audit results for the report. It accepts two arguments: `artifacts` and `context`. `artifacts` is an object whose keys will be the values you passed to `requiredArtifacts` in the `meta` object. `context.options` contains the audit's [configured options](./configuration.md#audit-options), overriding its `defaultOptions`. `context` also provides information used to derive network requests (see [Using Network Requests](#using-network-requests)).
 
 The primary objective of the audit function is to return a `score` from `0` to `1` based on the data observed in `artifacts`. There are several other properties that can be returned by an audit to control additional display features. For the complete list, see the [audit results documentation](./understanding-results.md#audit-properties) and [type information](https://github.com/GoogleChrome/lighthouse/blob/623b789497f6c87f85d366b4038deae5dc701c90/types/audit.d.ts#L69-L87).
 

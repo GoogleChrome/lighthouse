@@ -5,8 +5,8 @@
  */
 
 import puppeteer from 'puppeteer-core';
-import log from 'lighthouse-logger';
 
+import log from '../lib/lighthouse-logger.js';
 import {Driver} from './driver.js';
 import {Runner} from '../runner.js';
 import {getEmptyArtifactState, collectPhaseArtifacts, awaitArtifacts} from './runner-helpers.js';
@@ -219,14 +219,18 @@ async function _navigation(navigationContext) {
   phaseState.url = navigateResult.mainDocumentUrl;
 
   await collectPhaseArtifacts({phase: 'stopSensitiveInstrumentation', ...phaseState});
+
+  // Clear throttling before stopping non-sensitive instrumentation so `Profiler.takePreciseCoverage`
+  // and domain teardown don't execute under CPU throttling, while sensitive instrumentation
+  // (`Trace`, `DevtoolsLog`) has already stopped.
+  await _cleanupNavigation(navigationContext);
+
   await collectPhaseArtifacts({phase: 'stopInstrumentation', ...phaseState});
 
   // bf-cache-failures can emit `Page.frameNavigated` at the end of the run.
   // This can cause us to issue protocol commands after the target closes.
   // We should disable our `Page.frameNavigated` handlers before that.
   await disableAsyncStacks();
-
-  await _cleanupNavigation(navigationContext);
 
   return _computeNavigationResult(navigationContext, phaseState, navigateResult);
 }

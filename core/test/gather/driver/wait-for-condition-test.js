@@ -4,8 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import log from 'lighthouse-logger';
-
+import log from '../../../lib/lighthouse-logger.js';
 import * as wait from '../../../gather/driver/wait-for-condition.js';
 import {
   makePromiseInspectable,
@@ -265,6 +264,8 @@ describe('waitForFullyLoaded()', () => {
     expect(await loadPromise).toEqual({timedOut: false});
     expect(options._waitForTestOverrides.waitForFcp.getMockCancelFn()).toHaveBeenCalled();
     expect(options._waitForTestOverrides.waitForLoadEvent.getMockCancelFn()).toHaveBeenCalled();
+    expect(options._waitForTestOverrides.waitForNetworkIdle.getMockCancelFn())
+      .toHaveBeenCalledTimes(2);
   });
 
   it('should remove the abort listener when loading completes', async () => {
@@ -290,6 +291,27 @@ describe('waitForFullyLoaded()', () => {
 
     const onAbort = signal.addEventListener.mock.calls[0][1];
     expect(signal.removeEventListener).toHaveBeenCalledWith('abort', onAbort);
+  });
+
+  it('should not start waitForCPUIdle if aborted in the same turn as Promise.all', async () => {
+    const controller = new AbortController();
+    const loadPromise = makePromiseInspectable(wait.waitForFullyLoaded(
+      session,
+      networkMonitor,
+      options,
+      controller.signal
+    ));
+
+    // Abort right before initial waits resolve so abortPromise wins Promise.race while
+    // Promise.all's .then() is queued in the microtask queue.
+    controller.abort();
+    options._waitForTestOverrides.waitForLoadEvent.mockResolve();
+    options._waitForTestOverrides.waitForNetworkIdle.mockResolve();
+    await flushAllTimersAndMicrotasks();
+
+    expect(loadPromise).toBeDone();
+    expect(await loadPromise).toMatchObject({timedOut: false});
+    expect(options._waitForTestOverrides.waitForCPUIdle).not.toHaveBeenCalled();
   });
 });
 
@@ -363,5 +385,200 @@ describe('waitForFcp()', () => {
     expect(waitPromise).toBeDone('Did not cancel promise');
     expect(session.off).toHaveBeenCalled();
     await expect(waitPromise).rejects.toMatchObject({message: 'Wait for FCP canceled'});
+  });
+});
+
+describe('waitForCPUIdle()', () => {
+  before(() => timers.useFakeTimers());
+  after(() => timers.dispose());
+
+  let session;
+
+  beforeEach(() => {
+    session = createMockSession();
+    session.sendCommand
+      .mockResponse('Page.enable')
+      .mockResponse('Runtime.enable')
+      .mockResponse('Page.getFrameTree', {frameTree: {frame: {id: 'frame-1'}}})
+      .mockResponse('Page.createIsolatedWorld', {executionContextId: 1});
+  });
+
+  it('should resolve when the CPU is idle', async () => {
+    session.sendCommand
+      .mockResponse('Runtime.evaluate', {result: {value: 2000}});
+
+    const waitPromise = makePromiseInspectable(wait.waitForCPUIdle(session, 1000).promise);
+    await flushAllTimersAndMicrotasks();
+    expect(waitPromise).toBeDone('Did not resolve on CPU idle');
+    await waitPromise;
+  });
+
+  it('should reject if a later idle check fails', async () => {
+    session.sendCommand
+      .mockResponse('Runtime.evaluate', {result: {value: 100}})
+      .mockResponse('Runtime.evaluate', () => {
+        throw new Error('Session closed');
+      });
+
+    const waitPromise = makePromiseInspectable(wait.waitForCPUIdle(session, 1000).promise);
+    await flushAllTimersAndMicrotasks();
+    expect(waitPromise).toBeDone('Did not reject when the idle check failed');
+    await expect(waitPromise).rejects.toThrow('Session closed');
+    expect(session.sendCommand.findAllInvocations('Runtime.evaluate')).toHaveLength(2);
+  });
+
+  it('should dispose ExecutionContext listeners on resolve and cancel', async () => {
+    session.sendCommand
+      .mockResponse('Runtime.evaluate', {result: {value: 2000}});
+
+    await wait.waitForCPUIdle(session, 1000).promise;
+    expect(session.off).toHaveBeenCalledWith('Page.frameNavigated', expect.any(Function));
+    expect(session.off).toHaveBeenCalledWith(
+      'Runtime.executionContextDestroyed',
+      expect.any(Function)
+    );
+
+    const cancelSession = createMockSession();
+    cancelSession.sendCommand
+      .mockResponse('Page.enable')
+      .mockResponse('Runtime.enable')
+      .mockResponse('Page.getFrameTree', {frameTree: {frame: {id: 'frame-1'}}})
+      .mockResponse('Page.createIsolatedWorld', {executionContextId: 1})
+      .mockResponse('Runtime.evaluate', {result: {value: 100}});
+
+    const {promise, cancel} = wait.waitForCPUIdle(cancelSession, 1000);
+    const waitPromise = makePromiseInspectable(promise);
+    await flushAllTimersAndMicrotasks(50);
+    cancel();
+    await expect(waitPromise).rejects.toThrow('Wait for CPU idle canceled');
+    expect(cancelSession.off).toHaveBeenCalledWith('Page.frameNavigated', expect.any(Function));
+  });
+
+  it('should recreate isolated world after navigation clears context', async () => {
+    session.sendCommand
+      .mockResponse('Runtime.evaluate', {result: {value: 100}})
+      // New isolated world created after main-frame navigation.
+      .mockResponse('Page.enable')
+      .mockResponse('Runtime.enable')
+      .mockResponse('Page.getFrameTree', {frameTree: {frame: {id: 'frame-1'}}})
+      .mockResponse('Page.createIsolatedWorld', {executionContextId: 2})
+      .mockResponse('Runtime.evaluate', {result: {value: 1200}});
+
+    const waitPromise = makePromiseInspectable(wait.waitForCPUIdle(session, 1000).promise);
+    await flushAllTimersAndMicrotasks(50);
+    expect(waitPromise).not.toBeDone();
+
+    const frameNavListener = session.on.findListener('Page.frameNavigated');
+    // Navigation clears context so next check runs in a fresh isolated world.
+    frameNavListener({frame: {id: 'frame-1'}});
+
+    timers.advanceTimersByTime(950);
+    await flushAllTimersAndMicrotasks();
+    expect(waitPromise).toBeDone('Did not resolve after recreating context');
+    await waitPromise;
+
+    const evalCalls = session.sendCommand.findAllInvocations('Runtime.evaluate');
+    expect(evalCalls).toHaveLength(2);
+    expect(evalCalls[0].contextId).toBe(1);
+    expect(evalCalls[1].contextId).toBe(2);
+  });
+});
+
+describe('checkTimeSinceLastLongTaskInPage()', () => {
+  before(() => timers.useFakeTimers());
+  after(() => timers.dispose());
+
+  let origWindow;
+  let origPerformance;
+  let now;
+  let navEntries;
+  let observerCallback;
+  let observerCount;
+  let observedOpts;
+  let bufferedEntries;
+
+  beforeEach(() => {
+    origWindow = globalThis.window;
+    origPerformance = globalThis.performance;
+    now = 5000;
+    navEntries = [{responseStart: 200}];
+    observerCallback = undefined;
+    observerCount = 0;
+    observedOpts = undefined;
+    bufferedEntries = [];
+
+    class FakePerformanceObserver {
+      constructor(callback) {
+        observerCallback = callback;
+        observerCount++;
+      }
+      observe(opts) {
+        observedOpts = opts;
+      }
+      takeRecords() {
+        return bufferedEntries;
+      }
+    }
+
+    globalThis.window = /** @type {*} */ ({PerformanceObserver: FakePerformanceObserver});
+    globalThis.performance = /** @type {*} */ ({
+      now: () => now,
+      getEntriesByType: type => (type === 'navigation' ? navEntries : []),
+    });
+  });
+
+  afterEach(() => {
+    globalThis.window = origWindow;
+    globalThis.performance = origPerformance;
+  });
+
+  it('baselines from navigation.responseStart so slow TTFB does not count as idle', async () => {
+    now = 5500;
+    navEntries = [{responseStart: 4000}];
+
+    const checkPromise = wait.checkTimeSinceLastLongTaskInPage();
+    await flushAllTimersAndMicrotasks();
+
+    expect(await checkPromise).toBe(1500);
+    expect(observedOpts).toEqual({type: 'longtask', buffered: true});
+    expect(observerCount).toBe(1);
+  });
+
+  it('accounts for buffered longtask entries and reuses observer on later checks', async () => {
+    now = 3500;
+    navEntries = [{responseStart: 100}];
+    bufferedEntries = [{entryType: 'longtask', startTime: 2000, duration: 200}];
+
+    const firstCheck = wait.checkTimeSinceLastLongTaskInPage();
+    await flushAllTimersAndMicrotasks();
+    expect(await firstCheck).toBe(1300);
+
+    now = 4500;
+    const secondCheck = wait.checkTimeSinceLastLongTaskInPage();
+    await flushAllTimersAndMicrotasks();
+    expect(await secondCheck).toBe(2300);
+    expect(observerCount).toBe(1);
+  });
+
+  it('requires a full quiet window from registration if the longtask buffer is full', async () => {
+    now = 3500;
+    navEntries = [{responseStart: 100}];
+    bufferedEntries = Array.from({length: 200}, (_, i) => ({startTime: 200 + i, duration: 50}));
+
+    const checkPromise = wait.checkTimeSinceLastLongTaskInPage();
+    await flushAllTimersAndMicrotasks();
+
+    expect(await checkPromise).toBe(0);
+  });
+
+  it('returns 0 if a longtask arrives during the 150ms double-check window', async () => {
+    now = 5000;
+    navEntries = [{responseStart: 100}];
+
+    const checkPromise = wait.checkTimeSinceLastLongTaskInPage();
+    observerCallback({getEntries: () => [{startTime: 4950, duration: 40}]});
+
+    await flushAllTimersAndMicrotasks();
+    expect(await checkPromise).toBe(0);
   });
 });

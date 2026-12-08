@@ -155,6 +155,7 @@ describe('minification estimator', () => {
     });
 
     it('should handle strings', () => {
+      /** @type {Array<[string, number]>} */
       const pairs = [
         [`'//123' // ignored`, 7], // single quotes
         [`"//123" // ignored`, 7], // double quotes
@@ -266,6 +267,42 @@ describe('minification estimator', () => {
       const script = '} else/^hello!/.test(n)?(d=element.parseFromString("Hi/Hello there!")';
       const minified = '}else/^hello!/.test(n)?(d=element.parseFromString("Hi/Hello there!")';
       expect(computeJSTokenLength(script)).toEqual(minified.length);
+    });
+
+    it('should handle regex literals after comments', () => {
+      const afterSinglelineComment = [
+        `'|' +`,
+        `// binary integer`,
+        `/0[bB][01]+(?:_[01]+)*n?/.source +`,
+        `'hello' // trailing comment`,
+      ].join('\n');
+      const expectedSingleline = `'|'+/0[bB][01]+(?:_[01]+)*n?/.source+'hello'`;
+      assert.equal(computeJSTokenLength(afterSinglelineComment), expectedSingleline.length);
+
+      const afterMultilineComment = [
+        `return /* comment */ /regex '/ // trailing comment`,
+      ].join('\n');
+      assert.equal(computeJSTokenLength(afterMultilineComment), `return/regex '/`.length);
+
+      const afterLicenseComment = `return /*! license */ /regex '/ // trailing comment`;
+      assert.equal(
+        computeJSTokenLength(afterLicenseComment),
+        `return/*! license *//regex '/`.length
+      );
+
+      const atStartAfterComment = `// leading comment\n/regex '/ // trailing comment`;
+      assert.equal(computeJSTokenLength(atStartAfterComment), `/regex '/`.length);
+
+      const divisionAfterComment = `return 1 /* comment */ / 2 // trailing comment`;
+      assert.equal(computeJSTokenLength(divisionAfterComment), `return1/2`.length);
+    });
+
+    it('should treat carriage returns as whitespace', () => {
+      const js = 'const foo = 1;\r\n// comment\r\nconst bar = 2;\r\n';
+      assert.equal(computeJSTokenLength(js), 'constfoo=1;constbar=2;'.length);
+
+      const css = '.a {\r\n  width: 1px;\r\n}\r\n';
+      assert.equal(computeCSSTokenLength(css), '.a{width:1px;}'.length);
     });
   });
 });

@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import {setTimeout} from 'timers/promises';
+
 import WebMCP from '../../../gather/gatherers/webmcp.js';
 import {createMockContext} from '../mock-driver.js';
 
@@ -32,7 +34,7 @@ describe('WebMCP Gatherer', () => {
       .mockResponse('WebMCP.disable');
 
     await gatherer.startInstrumentation(mockContext.asContext());
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await setTimeout(0);
     await gatherer.stopInstrumentation(mockContext.asContext());
 
     const artifact = await gatherer.getArtifact(mockContext.asContext());
@@ -79,7 +81,7 @@ describe('WebMCP Gatherer', () => {
       .mockResponse('WebMCP.disable');
 
     await gatherer.startInstrumentation(mockContext.asContext());
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await setTimeout(0);
     await gatherer.stopInstrumentation(mockContext.asContext());
 
     const artifact = await gatherer.getArtifact(mockContext.asContext());
@@ -126,7 +128,7 @@ describe('WebMCP Gatherer', () => {
       .mockResponse('WebMCP.disable');
 
     await gatherer.startInstrumentation(mockContext.asContext());
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await setTimeout(0);
     await gatherer.stopInstrumentation(mockContext.asContext());
 
     const artifact = await gatherer.getArtifact(mockContext.asContext());
@@ -208,7 +210,7 @@ describe('WebMCP Gatherer', () => {
       .mockResolvedValue({snippet: '<form></form>', selector: 'form'});
 
     await gatherer.startInstrumentation(mockContext.asContext());
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await setTimeout(0);
     await gatherer.stopInstrumentation(mockContext.asContext());
 
     const artifact = await gatherer.getArtifact(mockContext.asContext());
@@ -216,5 +218,34 @@ describe('WebMCP Gatherer', () => {
     expect(artifact.tools.length).toEqual(1);
     expect(artifact.tools[0].name).toEqual('declarative_tool');
     expect(artifact.tools[0].nodeDetails).toEqual({snippet: '<form></form>', selector: 'form'});
+  });
+
+  it('collects tools in snapshot mode without instrumentation', async () => {
+    const gatherer = new WebMCP();
+    const mockContext = createMockContext();
+    mockContext.gatherMode = 'snapshot';
+    mockContext.driver._executionContext.evaluate.mockResolvedValue(true);
+
+    mockContext.driver.defaultSession.on.mockEvent('WebMCP.toolsAdded', {
+      tools: [
+        {
+          name: 'existing_tool',
+          description: 'A tool registered before the snapshot',
+          inputSchema: {type: 'object'},
+          frameId: 'F1',
+        },
+      ],
+    });
+
+    mockContext.driver.defaultSession.sendCommand
+      // Yield so the mocked event fires while WebMCP is enabled.
+      .mockResponse('WebMCP.enable', () => setTimeout(0))
+      .mockResponse('WebMCP.disable');
+
+    const artifact = await gatherer.getArtifact(mockContext.asContext());
+
+    expect(artifact.isSupported).toEqual(true);
+    expect(artifact.tools.map(tool => tool.name)).toEqual(['existing_tool']);
+    expect(mockContext.driver.defaultSession.sendCommand).toHaveBeenCalledWith('WebMCP.disable');
   });
 });

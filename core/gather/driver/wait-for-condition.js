@@ -6,8 +6,7 @@
 
 /* global window */
 
-import log from 'lighthouse-logger';
-
+import log from '../../lib/lighthouse-logger.js';
 import {LighthouseError} from '../../lib/lh-error.js';
 import {ExecutionContext} from './execution-context.js';
 
@@ -224,51 +223,39 @@ function waitForCPUIdle(session, waitForCPUQuiet) {
     };
   }
 
+  const executionContext = new ExecutionContext(session);
   /** @type {NodeJS.Timeout|undefined} */
   let lastTimeout;
-  let canceled = false;
+  let done = false;
+  /** @type {() => void} */
+  let cancel = () => {};
 
-  /**
-   * @param {ExecutionContext} executionContext
-   * @param {() => void} resolve
-   * @return {Promise<void>}
-   */
-  async function checkForQuiet(executionContext, resolve) {
-    if (canceled) return;
-    const timeSinceLongTask =
-      await executionContext.evaluate(
-        checkTimeSinceLastLongTaskInPage, {args: [], useIsolation: true});
-    if (canceled) return;
-
-    if (typeof timeSinceLongTask === 'number') {
-      if (timeSinceLongTask >= waitForCPUQuiet) {
-        log.verbose('waitFor', `CPU has been idle for ${timeSinceLongTask} ms`);
-        resolve();
-      } else {
-        log.verbose('waitFor', `CPU has been idle for ${timeSinceLongTask} ms`);
-        const timeToWait = waitForCPUQuiet - timeSinceLongTask;
-        lastTimeout = setTimeout(() => checkForQuiet(executionContext, resolve), timeToWait);
-      }
-    }
-  }
-
-  /** @type {(() => void)} */
-  let cancel = () => {
-    throw new Error('waitForCPUIdle.cancel() called before it was defined');
-  };
-
-  const executionContext = new ExecutionContext(session);
   /** @type {Promise<void>} */
   const promise = new Promise((resolve, reject) => {
-    executionContext.evaluate(registerPerformanceObserverInPage, {args: [], useIsolation: true})
-      .then(() => checkForQuiet(executionContext, resolve))
-      .catch(reject);
-    cancel = () => {
-      if (canceled) return;
-      canceled = true;
-      if (lastTimeout) clearTimeout(lastTimeout);
-      reject(new Error('Wait for CPU idle canceled'));
+    /** @param {Error} [err] */
+    const finish = err => {
+      if (done) return;
+      done = true;
+      clearTimeout(lastTimeout);
+      executionContext.dispose();
+      if (err) reject(err);
+      else resolve();
     };
+
+    const checkForQuiet = async () => {
+      const timeSinceLongTask = await executionContext.evaluate(
+        checkTimeSinceLastLongTaskInPage, {args: [], useIsolation: true});
+      if (done || !Number.isFinite(timeSinceLongTask)) return;
+
+      log.verbose('waitFor', `CPU has been idle for ${timeSinceLongTask} ms`);
+      if (timeSinceLongTask >= waitForCPUQuiet) return finish();
+
+      const timeToWait = waitForCPUQuiet - timeSinceLongTask;
+      lastTimeout = setTimeout(() => checkForQuiet().catch(finish), timeToWait);
+    };
+
+    checkForQuiet().catch(finish);
+    cancel = () => finish(new Error('Wait for CPU idle canceled'));
   });
 
   return {
@@ -278,36 +265,43 @@ function waitForCPUIdle(session, waitForCPUQuiet) {
 }
 
 /**
- * This function is executed in the page itself when the document is first loaded.
- *
- * Used by _waitForCPUIdle and executed in the context of the page, updates the ____lastLongTask
- * property on window to the end time of the last long task.
- */
-function registerPerformanceObserverInPage() {
-  // Do not re-register if we've already run this script.
-  if (window.____lastLongTask !== undefined) return;
-
-  window.____lastLongTask = performance.now();
-  const observer = new window.PerformanceObserver(entryList => {
-    const entries = entryList.getEntries();
-    for (const entry of entries) {
-      if (entry.entryType === 'longtask') {
-        const taskEnd = entry.startTime + entry.duration;
-        window.____lastLongTask = Math.max(window.____lastLongTask || 0, taskEnd);
-      }
-    }
-  });
-
-  observer.observe({type: 'longtask', buffered: true});
-}
-
-/**
  * This function is executed in the page itself.
  *
- * Used by _waitForCPUIdle and executed in the context of the page, returns time since last long task.
+ * Used by `waitForCPUIdle` and executed in an isolated context of the page, registers a
+ * `PerformanceObserver` on first run (using Chrome's buffered `longtask` entries) and returns
+ * the time since the last long task.
  * @return {Promise<number>}
  */
 function checkTimeSinceLastLongTaskInPage() {
+  if (window.____lastLongTask === undefined) {
+    // Baseline from responseStart (rather than 0) so slow TTFB before any HTML arrives
+    // does not count toward CPU quiet time.
+    const navEntry = /** @type {PerformanceNavigationTiming|undefined} */ (
+      performance.getEntriesByType('navigation')[0]
+    );
+    // Avoid `??` / `?.` in page-evaluated functions so we don't trip document UseCounters.
+    window.____lastLongTask = (navEntry && navEntry.responseStart) || 0;
+
+    /** @param {PerformanceEntryList} entries */
+    const onEntries = entries => {
+      for (const entry of entries) {
+        window.____lastLongTask =
+          Math.max(window.____lastLongTask || 0, entry.startTime + entry.duration);
+      }
+    };
+    const observer = new window.PerformanceObserver(list => onEntries(list.getEntries()));
+    observer.observe({type: 'longtask', buffered: true});
+
+    // `observe()` synchronously copies buffered entries into the observer's buffer, so drain
+    // them now rather than waiting for the async observer callback.
+    const bufferedEntries = observer.takeRecords();
+    onEntries(bufferedEntries);
+
+    // The longtask buffer holds at most 200 entries. If it's full, later long tasks may have
+    // been dropped, so conservatively require a full quiet window from now.
+    if (bufferedEntries.length >= 200) window.____lastLongTask = performance.now();
+  }
+
   // This function attempts to return the time since the last long task occurred.
   // `PerformanceObserver`s don't always immediately fire though, so we check twice with some time in
   // between to make sure nothing has happened very recently.
@@ -451,6 +445,7 @@ async function waitForFullyLoaded(session, networkMonitor, options, signal) {
   });
   // CPU listener. Resolves when the CPU has been idle for cpuQuietThresholdMs after network idle.
   let resolveOnCPUIdle = waitForNothing();
+  let done = false;
 
   if (log.isVerbose()) {
     resolveOnFcp.promise.then(() => {
@@ -476,6 +471,7 @@ async function waitForFullyLoaded(session, networkMonitor, options, signal) {
     resolveOnNetworkIdle.promise,
     resolveOnCriticalNetworkIdle.promise,
   ]).then(() => {
+    if (done) return;
     resolveOnCPUIdle = waitForCPUIdle(session, cpuQuietThresholdMs);
     return resolveOnCPUIdle.promise;
   }).then(() => {
@@ -540,12 +536,14 @@ async function waitForFullyLoaded(session, networkMonitor, options, signal) {
     maxTimeoutPromise,
     abortPromise,
   ]);
+  done = true;
 
   signal?.removeEventListener('abort', onAbort);
   maxTimeoutHandle && clearTimeout(maxTimeoutHandle);
   resolveOnFcp.cancel();
   resolveOnLoadEvent.cancel();
   resolveOnNetworkIdle.cancel();
+  resolveOnCriticalNetworkIdle.cancel();
   resolveOnCPUIdle.cancel();
 
   return cleanupFn();
@@ -584,4 +582,5 @@ export {
   waitForCPUIdle,
   waitForFullyLoaded,
   waitForUserToContinue,
+  checkTimeSinceLastLongTaskInPage,
 };

@@ -9,12 +9,23 @@
  * and attribute information. Executes script in the context of the page.
  */
 
-import log from 'lighthouse-logger';
-
+import log from '../../lib/lighthouse-logger.js';
 import BaseGatherer from '../base-gatherer.js';
 import {pageFunctions} from '../../lib/page-functions.js';
 
 /* global getElementsInDocument, getNodeDetails */
+
+// Don't do more than 5s of this expensive devtools protocol work. See #11289
+const GATHERING_BUDGET_MS = 5000;
+const EXTRA_DETAILS_CHUNK_SIZE = 16;
+const SOURCE_RULES_CONCURRENCY = 4;
+// 250ms should be enough for images that are already cached.
+const NATURAL_SIZE_TIMEOUT_MS = 250;
+const NATURAL_SIZE_BATCH_SIZE = EXTRA_DETAILS_CHUNK_SIZE;
+// Keep at least 1000ms headroom above NATURAL_SIZE_TIMEOUT_MS so Node's PROTOCOL_TIMEOUT
+// doesn't beat the in-page timer under Chrome's 1000ms background-tab timer clamp.
+const MIN_NATURAL_SIZE_PROTOCOL_TIMEOUT_MS = 1250;
+const NATURAL_SIZE_PROTOCOL_TIMEOUT_MS = 2500;
 
 /** @param {Element} element */
 function getClientRect(element) {
@@ -141,22 +152,42 @@ function collectImageElementInfo() {
 }
 
 /**
- * @param {string} url
- * @return {Promise<{naturalWidth: number, naturalHeight: number}>}
+ * Determines the natural dimensions of multiple image URLs in parallel.
+ * Resolves each entry to `{naturalWidth, naturalHeight}`, or `null` on load error or timeout.
+ * @param {string[]} urls
+ * @param {number} timeoutMs
+ * @return {Promise<Array<{naturalWidth: number, naturalHeight: number} | null>>}
  */
-function determineNaturalSize(url) {
-  return new Promise((resolve, reject) => {
+function determineNaturalSizes(urls, timeoutMs) {
+  return Promise.all(urls.map(url => new Promise(resolve => {
     const img = new Image();
-    img.addEventListener('error', _ => reject(new Error('determineNaturalSize failed img load')));
-    img.addEventListener('load', () => {
-      resolve({
-        naturalWidth: img.naturalWidth,
-        naturalHeight: img.naturalHeight,
-      });
+    let settled = false;
+    /** @param {{naturalWidth: number, naturalHeight: number} | null} result */
+    const finish = result => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timerId);
+      img.removeEventListener('load', onLoad);
+      img.removeEventListener('error', onError);
+      resolve(result);
+    };
+    const onLoad = () => finish({
+      naturalWidth: img.naturalWidth,
+      naturalHeight: img.naturalHeight,
     });
+    const onError = () => finish(null);
+    const timerId = setTimeout(() => {
+      // Remove listeners before clearing src so aborting doesn't fire an error event.
+      img.removeEventListener('load', onLoad);
+      img.removeEventListener('error', onError);
+      img.removeAttribute('src');
+      finish(null);
+    }, timeoutMs);
 
+    img.addEventListener('load', onLoad);
+    img.addEventListener('error', onError);
     img.src = url;
-  });
+  })));
 }
 
 /**
@@ -254,6 +285,35 @@ function needsSourceRules(element) {
 }
 
 /**
+ * `unsized-images` ignores `fixed`/`absolute` positioned and `0x0` images. Deprioritize their
+ * CSS rule lookups behind in-flow, non-0x0 images so real audit targets are never starved if
+ * the gathering budget is hit, while still preserving `ImageElements.cssEffectiveRules` when
+ * within budget.
+ * @param {LH.Artifacts.ImageElement} element
+ * @return {boolean}
+ */
+function isDeprioritizedForSourceRules(element) {
+  if (
+    element.computedStyles.position === 'fixed' ||
+    element.computedStyles.position === 'absolute'
+  ) {
+    return true;
+  }
+  const boundingRect = element.node.boundingRect;
+  return boundingRect.width === 0 && boundingRect.height === 0;
+}
+
+/**
+ * Images within `picture` or with `srcset` can report inaccurate natural sizes, and CSS
+ * background images have none at all.
+ * @param {LH.Artifacts.ImageElement} element
+ * @return {boolean}
+ */
+function needsNaturalSize(element) {
+  return Boolean((element.isPicture || element.isCss || element.srcset) && element.src);
+}
+
+/**
  * @param {LH.Artifacts.ImageElement} element
  * @return {number}
  */
@@ -299,28 +359,99 @@ class ImageElements extends BaseGatherer {
   }
 
   /**
+   * Resolves natural dimensions for `elements` in parallel batches, deduplicating URLs and
+   * reusing `_naturalSizeCache`. Returns any elements skipped because the budget was exceeded.
    * @param {LH.Gatherer.Driver} driver
-   * @param {LH.Artifacts.ImageElement} element
+   * @param {LH.Artifacts.ImageElement[]} elements
+   * @param {{isBudgetExceeded?: () => boolean, deadline?: number, attemptedUrls?: Set<string>}=} options
+   * @return {Promise<LH.Artifacts.ImageElement[]>}
    */
-  async fetchElementWithSizeInformation(driver, element) {
-    const url = element.src;
-    let size = this._naturalSizeCache.get(url);
-    if (!size) {
+  async fetchElementsWithSizeInformation(driver, elements, options = {}) {
+    const {isBudgetExceeded, deadline, attemptedUrls} = options;
+    /** @type {Map<string, LH.Artifacts.ImageElement[]>} */
+    const elementsByUrl = new Map();
+    for (const element of elements) {
+      const url = element.src;
+      if (!url) continue;
+
+      const cachedSize = this._naturalSizeCache.get(url);
+      if (cachedSize) {
+        element.naturalDimensions = {
+          width: cachedSize.naturalWidth,
+          height: cachedSize.naturalHeight,
+        };
+        continue;
+      }
+
+      if (attemptedUrls?.has(url)) continue;
+
+      let group = elementsByUrl.get(url);
+      if (!group) {
+        group = [];
+        elementsByUrl.set(url, group);
+      }
+      group.push(element);
+    }
+
+    const urls = Array.from(elementsByUrl.keys());
+    /** @type {LH.Artifacts.ImageElement[]} */
+    const skippedElements = [];
+
+    for (let i = 0; i < urls.length; i += NATURAL_SIZE_BATCH_SIZE) {
+      if (
+        isBudgetExceeded?.() ||
+        (deadline !== undefined && deadline - Date.now() < NATURAL_SIZE_TIMEOUT_MS)
+      ) {
+        for (let j = i; j < urls.length; j++) {
+          for (const element of elementsByUrl.get(urls[j]) || []) {
+            skippedElements.push(element);
+          }
+        }
+        break;
+      }
+
+      const batchUrls = urls.slice(i, i + NATURAL_SIZE_BATCH_SIZE);
+
+      const protocolTimeout = deadline !== undefined ?
+        Math.min(
+          NATURAL_SIZE_PROTOCOL_TIMEOUT_MS,
+          Math.max(MIN_NATURAL_SIZE_PROTOCOL_TIMEOUT_MS, deadline - Date.now())
+        ) :
+        NATURAL_SIZE_PROTOCOL_TIMEOUT_MS;
+
       try {
-        // We don't want this to take forever, 250ms should be enough for images that are cached
-        driver.defaultSession.setNextProtocolTimeout(250);
-        size = await driver.executionContext.evaluate(determineNaturalSize, {
-          args: [url],
+        driver.defaultSession.setNextProtocolTimeout(protocolTimeout);
+        const sizes = await driver.executionContext.evaluate(determineNaturalSizes, {
+          args: [batchUrls, NATURAL_SIZE_TIMEOUT_MS],
           useIsolation: true,
         });
-        this._naturalSizeCache.set(url, size);
-      } catch (_) {
-        // determineNaturalSize fails on invalid images, which we treat as non-visible
+        for (let j = 0; j < batchUrls.length; j++) {
+          const url = batchUrls[j];
+          attemptedUrls?.add(url);
+          const size = sizes?.[j];
+          if (!size) continue;
+          this._naturalSizeCache.set(url, size);
+          for (const element of elementsByUrl.get(url) || []) {
+            element.naturalDimensions = {
+              width: size.naturalWidth,
+              height: size.naturalHeight,
+            };
+          }
+        }
+      } catch (err) {
+        if (err?.code === 'TARGET_CRASHED') {
+          throw err;
+        }
+        if (err?.code !== 'PROTOCOL_TIMEOUT') {
+          for (const url of batchUrls) {
+            attemptedUrls?.add(url);
+          }
+        }
+        // determineNaturalSizes fails on protocol/eval errors, which we treat as non-visible
       }
     }
 
-    if (!size) return;
-    element.naturalDimensions = {width: size.naturalWidth, height: size.naturalHeight};
+    return skippedElements;
   }
 
   /**
@@ -352,43 +483,125 @@ class ImageElements extends BaseGatherer {
   }
 
   /**
-   *
+   * Runs `fetchSourceRules` over `sourceRuleElements` with bounded concurrency while respecting
+   * the overall gathering budget.
+   * @param {LH.Gatherer.ProtocolSession} session
+   * @param {LH.Artifacts.ImageElement[]} sourceRuleElements
+   * @param {{isBudgetExceeded: () => boolean, skippedElements: Set<LH.Artifacts.ImageElement>}} options
+   */
+  async _fetchSourceRulesWithConcurrency(session, sourceRuleElements, options) {
+    const {isBudgetExceeded, skippedElements} = options;
+    if (sourceRuleElements.length === 0) return;
+
+    if (isBudgetExceeded()) {
+      for (const element of sourceRuleElements) {
+        skippedElements.add(element);
+      }
+      return;
+    }
+
+    let nextIndex = 0;
+    let failed = false;
+    const workerCount = Math.min(SOURCE_RULES_CONCURRENCY, sourceRuleElements.length);
+
+    const worker = async () => {
+      while (!failed && nextIndex < sourceRuleElements.length) {
+        if (isBudgetExceeded()) return;
+        const element = sourceRuleElements[nextIndex++];
+        try {
+          await this.fetchSourceRules(session, element.node.devtoolsNodePath, element);
+        } catch (err) {
+          failed = true;
+          throw err;
+        }
+      }
+    };
+
+    const results = await Promise.allSettled(Array.from({length: workerCount}, worker));
+    const firstRejection = results.find(
+      /** @return {r is PromiseRejectedResult} */
+      r => r.status === 'rejected'
+    );
+    if (firstRejection) {
+      throw firstRejection.reason;
+    }
+
+    if (isBudgetExceeded()) {
+      for (let i = nextIndex; i < sourceRuleElements.length; i++) {
+        skippedElements.add(sourceRuleElements[i]);
+      }
+    }
+  }
+
+  /**
    * @param {LH.Gatherer.Driver} driver
    * @param {LH.Artifacts.ImageElement[]} elements
    */
   async collectExtraDetails(driver, elements) {
     // Don't do more than 5s of this expensive devtools protocol work. See #11289
-    let reachedGatheringBudget = false;
-    const timeoutId = setTimeout(_ => (reachedGatheringBudget = true), 5000);
-    let skippedCount = 0;
+    const deadline = Date.now() + GATHERING_BUDGET_MS;
+    const isBudgetExceeded = () => Date.now() >= deadline;
+    /** @type {Set<LH.Artifacts.ImageElement>} */
+    const skippedElements = new Set();
+    /** @type {Set<string>} */
+    const attemptedUrls = new Set();
 
-    try {
-      for (const element of elements) {
-        if (reachedGatheringBudget) {
-          skippedCount++;
-          continue;
-        }
+    const needsPrimarySourceRules = (/** @type {LH.Artifacts.ImageElement} */ el) =>
+      needsSourceRules(el) && !isDeprioritizedForSourceRules(el);
 
-        // Need source rules to determine if sized via CSS (for unsized-images).
-        if (needsSourceRules(element)) {
-          await this.fetchSourceRules(
-            driver.defaultSession,
-            element.node.devtoolsNodePath,
-            element
-          );
+    const primaryElements = elements.filter(
+      element => needsNaturalSize(element) || needsPrimarySourceRules(element)
+    );
+    const deprioritizedSourceRuleElements = elements.filter(
+      element => needsSourceRules(element) && isDeprioritizedForSourceRules(element)
+    );
+
+    // Process in priority-ordered chunks so the largest in-flow images get both natural
+    // dimensions and CSS source rules before lower-priority images are inspected.
+    for (
+      let chunkStart = 0;
+      chunkStart < primaryElements.length;
+      chunkStart += EXTRA_DETAILS_CHUNK_SIZE
+    ) {
+      if (isBudgetExceeded()) {
+        for (let i = chunkStart; i < primaryElements.length; i++) {
+          skippedElements.add(primaryElements[i]);
         }
-        // Images within `picture` behave strangely and natural size information isn't accurate,
-        // CSS images have no natural size information at all. Try to get the actual size if we can.
-        if (element.isPicture || element.isCss || element.srcset) {
-          await this.fetchElementWithSizeInformation(driver, element);
+        break;
+      }
+
+      const chunk = primaryElements.slice(chunkStart, chunkStart + EXTRA_DETAILS_CHUNK_SIZE);
+
+      const naturalSizeElements = chunk.filter(needsNaturalSize);
+      if (naturalSizeElements.length > 0) {
+        const skippedSizeElements = await this.fetchElementsWithSizeInformation(
+          driver,
+          naturalSizeElements,
+          {isBudgetExceeded, deadline, attemptedUrls}
+        );
+        for (const element of skippedSizeElements || []) {
+          skippedElements.add(element);
         }
       }
-    } finally {
-      clearTimeout(timeoutId);
+
+      // Need source rules to determine if sized via CSS (for unsized-images).
+      const sourceRuleElements = chunk.filter(needsPrimarySourceRules);
+      await this._fetchSourceRulesWithConcurrency(
+        driver.defaultSession,
+        sourceRuleElements,
+        {isBudgetExceeded, skippedElements}
+      );
     }
 
-    if (reachedGatheringBudget) {
-      log.warn('ImageElements', `Reached gathering budget of 5s. Skipped extra details for ${skippedCount}/${elements.length}`); // eslint-disable-line max-len
+    // Collect CSS source rules for fixed, absolute, and 0x0 images last with remaining budget.
+    await this._fetchSourceRulesWithConcurrency(
+      driver.defaultSession,
+      deprioritizedSourceRuleElements,
+      {isBudgetExceeded, skippedElements}
+    );
+
+    if (skippedElements.size > 0) {
+      log.warn('ImageElements', `Reached gathering budget of 5s. Skipped extra details for ${skippedElements.size}/${elements.length}`); // eslint-disable-line max-len
     }
   }
 
@@ -415,28 +628,31 @@ class ImageElements extends BaseGatherer {
     });
 
     const shouldFetchSourceRules = elements.some(needsSourceRules);
-    if (shouldFetchSourceRules) {
-      await Promise.all([
-        session.sendCommand('DOM.enable'),
-        session.sendCommand('CSS.enable'),
-        session.sendCommand('DOM.getDocument', {depth: -1, pierce: true}),
-      ]);
-    }
 
     // Spend our extra details budget on highest impact images.
     // Our best approximation of impact without network records is to use pixel area.
     elements.sort((a, b) => getPixelArea(b) - getPixelArea(a));
 
-    await this.collectExtraDetails(context.driver, elements);
+    try {
+      if (shouldFetchSourceRules) {
+        await Promise.all([
+          session.sendCommand('DOM.enable'),
+          session.sendCommand('CSS.enable'),
+          session.sendCommand('DOM.getDocument', {depth: -1, pierce: true}),
+        ]);
+      }
 
-    if (shouldFetchSourceRules) {
-      await Promise.all([
-        session.sendCommand('DOM.disable'),
-        session.sendCommand('CSS.disable'),
-      ]);
+      await this.collectExtraDetails(context.driver, elements);
+    } finally {
+      if (shouldFetchSourceRules) {
+        await Promise.all([
+          session.sendCommandAndIgnore('CSS.disable'),
+          session.sendCommandAndIgnore('DOM.disable'),
+        ]);
+      }
+      this._naturalSizeCache.clear();
     }
 
-    this._naturalSizeCache.clear();
     return elements;
   }
 }

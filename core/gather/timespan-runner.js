@@ -4,12 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import log from 'lighthouse-logger';
-
+import log from '../lib/lighthouse-logger.js';
 import {Driver} from './driver.js';
 import {Runner} from '../runner.js';
 import {getEmptyArtifactState, collectPhaseArtifacts, awaitArtifacts} from './runner-helpers.js';
 import {enableAsyncStacks, prepareTargetForTimespanMode} from './driver/prepare.js';
+import * as emulation from '../lib/emulation.js';
 import {initializeConfig} from '../config/config.js';
 import {getBaseArtifacts, finalizeArtifacts} from './base-artifacts.js';
 import * as i18n from '../lib/i18n/i18n.js';
@@ -76,17 +76,23 @@ async function startTimespanGather(page, options = {}) {
         baseArtifacts.URL = {finalDisplayedUrl};
 
         await collectPhaseArtifacts({phase: 'stopSensitiveInstrumentation', ...phaseOptions});
+
+        driver.defaultSession.off('Page.frameNavigated', onFrameNavigated);
+        if (pageNavigationDetected) {
+          baseArtifacts.LighthouseRunWarnings.push(str_(UIStrings.warningNavigationDetected));
+        }
+
+        // Clear throttling before stopping non-sensitive instrumentation so `Profiler.takePreciseCoverage`
+        // and domain teardown don't execute under CPU throttling, while sensitive instrumentation
+        // (`Trace`, `DevtoolsLog`) has already stopped.
+        await emulation.clearThrottling(driver.defaultSession);
+
         await collectPhaseArtifacts({phase: 'stopInstrumentation', ...phaseOptions});
 
         // bf-cache-failures can emit `Page.frameNavigated` at the end of the run.
         // This can cause us to issue protocol commands after the target closes.
         // We should disable our `Page.frameNavigated` handlers before that.
         await disableAsyncStacks();
-
-        driver.defaultSession.off('Page.frameNavigated', onFrameNavigated);
-        if (pageNavigationDetected) {
-          baseArtifacts.LighthouseRunWarnings.push(str_(UIStrings.warningNavigationDetected));
-        }
 
         await collectPhaseArtifacts({phase: 'getArtifact', ...phaseOptions});
         await driver.disconnect();

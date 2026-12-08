@@ -10,11 +10,17 @@
  * and the Lighthouse-specific adaptations.
  */
 
-import log from 'lighthouse-logger';
+import log from '../../core/lib/lighthouse-logger.js';
 import {ArdManifest as validateArdManifest, ArdEntry as validateArdEntry} from './schema-validator.js';
 
-// Strict URN Regex matching urn:air:<publisher>:<namespace>:<agent-name>
-const URN_REGEX = /^urn:air:([a-zA-Z0-9.-]+)(?::([a-zA-Z0-9._:-]+))?:([a-zA-Z0-9._-]+)$/;
+const ARD_VERSION = '0.91 (03063a3)';
+
+// urn:air:<publisher>:<name>[:<kind>], AI Catalog's grammar (ADR-0011). Colons separate only the three components;
+// the name and kind are RFC 8141 NSS characters other than ":", so a name may carry "/" or "." for its own structure.
+const URN_COMPONENT = "(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+";
+const URN_REGEX = new RegExp(
+    "^urn:air:(?<publisher>[a-zA-Z0-9.-]+):(?<name>" + URN_COMPONENT + ")(?::(?<kind>" + URN_COMPONENT + "))?$"
+);
 
 // RFC 6838 restricted-name for type/subtype plus RFC 9110 parameters.
 const RESTRICTED_NAME = '[0-9A-Za-z][0-9A-Za-z!#$&^_.+\\-]{0,126}';
@@ -73,9 +79,13 @@ const STANDARD_MEDIA_TYPES = [
     "application/agent-card+json",
     "application/a2a-agent-card+json",
     "application/mcp-server-card+json",
+    "application/agent-skills+json",
+    "application/agent-skills+md",
     "application/agent-skills+zip",
     "application/agent-skills+gzip",
     'text/markdown; profile="urn:air:agent-skills"',
+    "application/agent-plugins+zip",
+    "application/agent-plugins+gzip",
     "application/ai-registry",
     "application/ai-registry+json",
 ];
@@ -355,11 +365,11 @@ class ConformanceTester {
                 // URN pattern checks
                 const match = URN_REGEX.exec(ident);
                 if (!match) {
-                    this.add_error(`Identifier '${ident}' does not match RFC 8141 URN pattern 'urn:air:<publisher>:<namespace>:<agent-name>'.`, label);
+                    this.add_error(`Identifier '${ident}' does not match the URN pattern 'urn:air:<publisher>:<name>[:<kind>]'.`, label);
                 } else {
-                    const publisher = match[1];
-                    const name = match[3];
-                    log.verbose('ARD', `[${label}] Valid URN format. Publisher: '${publisher}', Name: '${name}'.`);
+                    const groups = /** @type {Record<string, string|undefined>} */ (match.groups);
+                    const kind = groups.kind ? `, Kind: '${groups.kind}'` : "";
+                    log.verbose('ARD', `[${label}] Valid URN format. Publisher: '${groups.publisher}', Name: '${groups.name}'${kind}.`);
                 }
             }
 
@@ -425,11 +435,11 @@ class ConformanceTester {
 
         // Top-level deprecated property check
         if ("collections" in root) {
-            this.add_warning("Found 'collections' at root. Top-level collections were removed in ADR-0003; ARD ignores unrecognized top-level members, so this does not invalidate the manifest, but hierarchies should be modeled inside 'entries'.", 'Root');
+            this.add_warning("Found 'collections' at root. Top-level collections were removed; ARD ignores unrecognized top-level members, so this does not invalidate the manifest, but hierarchies should be modeled inside 'entries'.", 'Root');
         }
 
         return this.errors.length === 0;
     }
 }
 
-export { ConformanceTester, classify_media_type };
+export { ARD_VERSION, ConformanceTester, classify_media_type };

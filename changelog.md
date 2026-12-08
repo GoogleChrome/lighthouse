@@ -1,3 +1,340 @@
+<a name="13.7.0"></a>
+# 13.7.0 (2026-12-02)
+[Full Changelog](https://github.com/GoogleChrome/lighthouse/compare/v13.6.0...v13.7.0)
+
+We expect this release to ship in the DevTools of [Chrome 161](https://chromiumdash.appspot.com/schedule), and to PageSpeed Insights within 2 weeks.
+
+## New contributors
+
+Thanks to our new contributors 👽🐷🐰🐯🐻!
+
+- rootkiller6788 @rootkiller6788
+- Aditya Reddy @adityareddy-dev
+- Chirag Panchal @jaduichirag
+- aseeb shibin @asxxb
+- Rintaro Itokawa @re-taro
+- 0z5a @0z5a
+- Faris Basha TM @farisbasha
+- Abdul karim mia @abdul-karim-mia
+- Star @Star69995
+
+## Notable Changes
+
+* **Treemap UI redesign & dark mode**: Added dark mode support ([#17482](https://github.com/GoogleChrome/lighthouse/pull/17482)), redesigned the unused bytes view ([#17473](https://github.com/GoogleChrome/lighthouse/pull/17473)), outlined and highlighted duplicate modules ([#17472](https://github.com/GoogleChrome/lighthouse/pull/17472)), added a back button when zoomed in ([#17471](https://github.com/GoogleChrome/lighthouse/pull/17471)), improved node color readability ([#17474](https://github.com/GoogleChrome/lighthouse/pull/17474)), and polished header, caption, and table styles ([#17470](https://github.com/GoogleChrome/lighthouse/pull/17470)).
+* **Config & plugin extensibility**: Added declarative `locales` support in `Config` and `ConfigPlugin` ([#17468](https://github.com/GoogleChrome/lighthouse/pull/17468)), merged registered locale data and exported i18n utilities ([#17467](https://github.com/GoogleChrome/lighthouse/pull/17467)), and added an `alwaysGather` option to artifact definitions ([#17466](https://github.com/GoogleChrome/lighthouse/pull/17466)).
+* **Lantern & LCP simulation improvements**: Upgraded `trace_engine` through `0.0.70` ([#17487](https://github.com/GoogleChrome/lighthouse/pull/17487), [#17551](https://github.com/GoogleChrome/lighthouse/pull/17551), [#17596](https://github.com/GoogleChrome/lighthouse/pull/17596)), built a critical-path optimistic graph for image LCP ([#17489](https://github.com/GoogleChrome/lighthouse/pull/17489)), used Lantern `nodeTimings` for simulated LCP breakdown ([#17558](https://github.com/GoogleChrome/lighthouse/pull/17558)), excluded `data:` URLs from CDP `PageDependencyGraph` and `LCPNetworkRecord` ([#17559](https://github.com/GoogleChrome/lighthouse/pull/17559)), and fixed an ms-vs-µs timestamp comparison in `LCPNetworkRecord` ([#17577](https://github.com/GoogleChrome/lighthouse/pull/17577)).
+* **Slimmer runtime dependencies & supply-chain hardening**: Replaced `@sentry/node` with a minimal `fetch`-based reporter ([#17536](https://github.com/GoogleChrome/lighthouse/pull/17536)), replaced `pako` with native `CompressionStream`/`DecompressionStream` ([#17537](https://github.com/GoogleChrome/lighthouse/pull/17537)), replaced `open` with a built-in helper ([#17528](https://github.com/GoogleChrome/lighthouse/pull/17528)), inlined `lighthouse-logger` ([#17538](https://github.com/GoogleChrome/lighthouse/pull/17538)), moved `ajv-formats` to `devDependencies` ([#17529](https://github.com/GoogleChrome/lighthouse/pull/17529)), and pinned non-OIDC runtime dependencies ([#17555](https://github.com/GoogleChrome/lighthouse/pull/17555)).
+* **Gathering reliability & audit improvements**: Hardened gathering against page globals, missing `document.body`, and closed sessions ([#17526](https://github.com/GoogleChrome/lighthouse/pull/17526)), cleared throttling before `getArtifact` in timespan mode ([#17563](https://github.com/GoogleChrome/lighthouse/pull/17563)), warned in the CLI when `/dev/shm` is small without `--disable-dev-shm-usage` ([#17488](https://github.com/GoogleChrome/lighthouse/pull/17488)), prevented polynomial regex backtracking in `llms-txt` ([#17593](https://github.com/GoogleChrome/lighthouse/pull/17593)), synced ARD with upstream and reused main document headers ([#17510](https://github.com/GoogleChrome/lighthouse/pull/17510), [#17595](https://github.com/GoogleChrome/lighthouse/pull/17595)), allowed `agentmap` in `robots-txt` ([#17484](https://github.com/GoogleChrome/lighthouse/pull/17484)), and enabled `modern-http-insight` in Lightrider ([#17491](https://github.com/GoogleChrome/lighthouse/pull/17491)).
+
+## Core
+
+* harden gathering against page globals, missing body, and closed sessions ([#17526](https://github.com/GoogleChrome/lighthouse/pull/17526))
+* ard: sync port with upstream 03063a3 ([#17595](https://github.com/GoogleChrome/lighthouse/pull/17595))
+* ard: reuse main document response headers instead of re-fetching ([#17510](https://github.com/GoogleChrome/lighthouse/pull/17510))
+* ard: link audit description to developer.chrome.com docs ([#17479](https://github.com/GoogleChrome/lighthouse/pull/17479))
+* config: run RobotsTxt and AgentResourceDiscovery gatherers earlier ([#17509](https://github.com/GoogleChrome/lighthouse/pull/17509))
+* config: support declarative locales in Config and ConfigPlugin ([#17468](https://github.com/GoogleChrome/lighthouse/pull/17468))
+* config: add alwaysGather option to artifact definitions ([#17466](https://github.com/GoogleChrome/lighthouse/pull/17466))
+* console-messages: use threshold -2 so violations survive RenderDocument swap ([#17486](https://github.com/GoogleChrome/lighthouse/pull/17486))
+* gather: clear throttling before getArtifact in timespan mode ([#17563](https://github.com/GoogleChrome/lighthouse/pull/17563))
+* hreflang: clarify relative URL failure message ([#17338](https://github.com/GoogleChrome/lighthouse/pull/17338))
+* i18n: merge registered locale data and export i18n utilities ([#17467](https://github.com/GoogleChrome/lighthouse/pull/17467))
+* lantern: exclude data URLs from CDP PageDependencyGraph, LCPNetworkRecord ([#17559](https://github.com/GoogleChrome/lighthouse/pull/17559))
+* lantern: build critical-path optimistic graph for image LCP ([#17489](https://github.com/GoogleChrome/lighthouse/pull/17489))
+* lantern-trace-saver: handle connectionless requests ([#17522](https://github.com/GoogleChrome/lighthouse/pull/17522))
+* lcp-breakdown: use Lantern nodeTimings for simulated throttling ([#17558](https://github.com/GoogleChrome/lighthouse/pull/17558))
+* lcp-network-record: fix ms vs us timestamp comparison ([#17577](https://github.com/GoogleChrome/lighthouse/pull/17577))
+* llms-txt: prevent polynomial regex backtracking ([#17593](https://github.com/GoogleChrome/lighthouse/pull/17593))
+* origin-isolation: ignore structured-field parameters in COOP header ([#17541](https://github.com/GoogleChrome/lighthouse/pull/17541))
+* page-dependency-graph: remove #hash stripping workaround ([#17508](https://github.com/GoogleChrome/lighthouse/pull/17508))
+* page-functions: use performance.now for benchmark and rIC shim timing ([#17564](https://github.com/GoogleChrome/lighthouse/pull/17564))
+* robots-txt: allow agentmap directive ([#17484](https://github.com/GoogleChrome/lighthouse/pull/17484))
+* sentry: replace @sentry/node with a minimal fetch-based reporter ([#17536](https://github.com/GoogleChrome/lighthouse/pull/17536))
+* sentry: apply protocol error fingerprint, stop reporting removed stylesheets ([#17525](https://github.com/GoogleChrome/lighthouse/pull/17525))
+* tracehouse: extend ancestors when swapping overlapping tasks ([#17527](https://github.com/GoogleChrome/lighthouse/pull/17527))
+
+## CLI
+
+* warn when /dev/shm is small and --disable-dev-shm-usage is omitted ([#17488](https://github.com/GoogleChrome/lighthouse/pull/17488))
+* replace open package with built-in helper ([#17528](https://github.com/GoogleChrome/lighthouse/pull/17528))
+
+## Report
+
+* fix eliding long URLs with dots in path ([#17331](https://github.com/GoogleChrome/lighthouse/pull/17331))
+
+## Deps
+
+* upgrade deps ([#17597](https://github.com/GoogleChrome/lighthouse/pull/17597))
+* upgrade trace_engine to 0.0.70 ([#17596](https://github.com/GoogleChrome/lighthouse/pull/17596))
+* bump terser from 5.51.2 to 5.51.3 ([#17591](https://github.com/GoogleChrome/lighthouse/pull/17591))
+* restrict npm dependabot PRs to security updates only ([#17589](https://github.com/GoogleChrome/lighthouse/pull/17589))
+* bump intl-messageformat from 12.1.5 to 12.2.0 ([#17583](https://github.com/GoogleChrome/lighthouse/pull/17583))
+* bump js-yaml from 3.13.1 to 3.15.2 ([#17584](https://github.com/GoogleChrome/lighthouse/pull/17584))
+* bump cross-spawn from 7.0.6 to 7.1.2 ([#17586](https://github.com/GoogleChrome/lighthouse/pull/17586))
+* bump cached-path-relative from 1.0.2 to 1.1.0 (legacy-javascript) ([#17587](https://github.com/GoogleChrome/lighthouse/pull/17587))
+* pin non-oidc runtime dependencies ([#17555](https://github.com/GoogleChrome/lighthouse/pull/17555))
+* upgrade deps ([#17553](https://github.com/GoogleChrome/lighthouse/pull/17553))
+* upgrade trace_engine to 0.0.69 ([#17551](https://github.com/GoogleChrome/lighthouse/pull/17551))
+* upgrade debug to 4.4.3 ([#17549](https://github.com/GoogleChrome/lighthouse/pull/17549))
+* inline lighthouse-logger into core/lib ([#17538](https://github.com/GoogleChrome/lighthouse/pull/17538))
+* drop pako, use native CompressionStream and DecompressionStream ([#17537](https://github.com/GoogleChrome/lighthouse/pull/17537))
+* switch eslint-plugin-import to eslint-plugin-import-x ([#17535](https://github.com/GoogleChrome/lighthouse/pull/17535))
+* replace archiver with fflate ([#17532](https://github.com/GoogleChrome/lighthouse/pull/17532))
+* drop firebase, use @firebase/app and @firebase/auth ([#17533](https://github.com/GoogleChrome/lighthouse/pull/17533))
+* move ajv-formats to devDependencies ([#17529](https://github.com/GoogleChrome/lighthouse/pull/17529))
+* upgrade intl-messageformat to 12.x ([#17523](https://github.com/GoogleChrome/lighthouse/pull/17523))
+* remove wait-for-expect ([#17519](https://github.com/GoogleChrome/lighthouse/pull/17519))
+* upgrade chrome-launcher to 1.2.3 ([#17501](https://github.com/GoogleChrome/lighthouse/pull/17501))
+* upgrade trace_engine to 0.0.68 ([#17487](https://github.com/GoogleChrome/lighthouse/pull/17487))
+* bump actions/setup-python from 1.2.4 to 7.0.0 ([#17481](https://github.com/GoogleChrome/lighthouse/pull/17481))
+
+## Clients
+
+* lr: enable modern-http-insight ([#17491](https://github.com/GoogleChrome/lighthouse/pull/17491))
+
+## I18n
+
+* import ([#17594](https://github.com/GoogleChrome/lighthouse/pull/17594))
+
+## Docs
+
+* fix broken devtools link, outdated build tracker entry, typo ([#17573](https://github.com/GoogleChrome/lighthouse/pull/17573))
+* update some more redirecting links to new URLs ([#17511](https://github.com/GoogleChrome/lighthouse/pull/17511))
+* update some redirecting links to new URLs ([#17512](https://github.com/GoogleChrome/lighthouse/pull/17512))
+* build: fix report-generator permalink path ([#17552](https://github.com/GoogleChrome/lighthouse/pull/17552))
+* config: show how to configure audit options ([#17492](https://github.com/GoogleChrome/lighthouse/pull/17492))
+* throttling: clarify DevTools throttling presets, CPU slowdown, and modes ([#17562](https://github.com/GoogleChrome/lighthouse/pull/17562))
+
+## Tests
+
+* fix console arg evaluation in pptr tests ([#17462](https://github.com/GoogleChrome/lighthouse/pull/17462))
+* skip ensureNoErrors in afterEach when test fails ([#17461](https://github.com/GoogleChrome/lighthouse/pull/17461))
+* flush pending page errors in claimErrors ([#17460](https://github.com/GoogleChrome/lighthouse/pull/17460))
+* a11y: give target-size fixture elements explicit dimensions ([#17465](https://github.com/GoogleChrome/lighthouse/pull/17465))
+* devtools: sync e2e tests ([#17585](https://github.com/GoogleChrome/lighthouse/pull/17585))
+* devtools: sync e2e tests ([#17556](https://github.com/GoogleChrome/lighthouse/pull/17556))
+* devtools: replace DEVTOOLS_BUNDLED_CHROMIUM_DEPS with BUILD_WITH_CHROMIUM ([#17502](https://github.com/GoogleChrome/lighthouse/pull/17502))
+* devtools: sync e2e tests ([#17483](https://github.com/GoogleChrome/lighthouse/pull/17483))
+* devtools: shim vpython3 to python3 in run-e2e-tests.sh ([#17476](https://github.com/GoogleChrome/lighthouse/pull/17476))
+* devtools: revert stringify workaround for V8 returnByValue limit ([#17457](https://github.com/GoogleChrome/lighthouse/pull/17457))
+* scenarios: verify CSS stylesheet tracking with custom configs ([#17518](https://github.com/GoogleChrome/lighthouse/pull/17518))
+* sentry: use noop transport so tests can never send real events ([#17524](https://github.com/GoogleChrome/lighthouse/pull/17524))
+* smoke: re-enable webmcp ([#17516](https://github.com/GoogleChrome/lighthouse/pull/17516))
+
+## Misc
+
+* build: skip fetching deprecation.json5 when already up to date ([#17557](https://github.com/GoogleChrome/lighthouse/pull/17557))
+* build: fetch deprecation.json5 directly from Chromium ([#17554](https://github.com/GoogleChrome/lighthouse/pull/17554))
+* build: simplify inlined ajv-formats validators for ARD schema ([#17531](https://github.com/GoogleChrome/lighthouse/pull/17531))
+* build: unify third-party license extraction across bundles ([#17515](https://github.com/GoogleChrome/lighthouse/pull/17515))
+* build: extract accurate third-party licenses for MCP bundle ([#17513](https://github.com/GoogleChrome/lighthouse/pull/17513))
+* build: keep main bundles in 1-byte string buffers ([#17507](https://github.com/GoogleChrome/lighthouse/pull/17507))
+* build: use project-relative paths in esbuild plugin namespaces ([#17458](https://github.com/GoogleChrome/lighthouse/pull/17458))
+* ci: check root Markdown links in the weekly job ([#17497](https://github.com/GoogleChrome/lighthouse/pull/17497))
+* ci: bump actions/cache from 4.3.0 to 6.1.0 ([#17590](https://github.com/GoogleChrome/lighthouse/pull/17590))
+* ci: bump actions/setup-python from 7.0.0 to 7.1.0 ([#17582](https://github.com/GoogleChrome/lighthouse/pull/17582))
+* ci: remove redundant dependabot scope for npm ([#17588](https://github.com/GoogleChrome/lighthouse/pull/17588))
+* ci: bump actions/cache/restore from 4.3.0 to 6.1.0 ([#17580](https://github.com/GoogleChrome/lighthouse/pull/17580))
+* ci: set dependabot commit prefix for github-actions ([#17581](https://github.com/GoogleChrome/lighthouse/pull/17581))
+* ci: bump actions/checkout from 4.4.0 to 7.0.1 ([#17543](https://github.com/GoogleChrome/lighthouse/pull/17543))
+* ci: remove redundant test-retry.sh ([#17463](https://github.com/GoogleChrome/lighthouse/pull/17463))
+* logger: remove marky ([#17520](https://github.com/GoogleChrome/lighthouse/pull/17520))
+* release: update release process to reflect reality ([#17456](https://github.com/GoogleChrome/lighthouse/pull/17456))
+* report: drop btoa/atob fallbacks in text-encoding ([#17542](https://github.com/GoogleChrome/lighthouse/pull/17542))
+* treemap: support dark mode ([#17482](https://github.com/GoogleChrome/lighthouse/pull/17482))
+* treemap: improve readability of node colors ([#17474](https://github.com/GoogleChrome/lighthouse/pull/17474))
+* treemap: update unused bytes view to new design ([#17473](https://github.com/GoogleChrome/lighthouse/pull/17473))
+* treemap: outline and highlight duplicate modules ([#17472](https://github.com/GoogleChrome/lighthouse/pull/17472))
+* treemap: add back button when zoomed in ([#17471](https://github.com/GoogleChrome/lighthouse/pull/17471))
+* treemap: polish header, captions, and table styles ([#17470](https://github.com/GoogleChrome/lighthouse/pull/17470))
+* types: typecheck core/test/computed ([#17548](https://github.com/GoogleChrome/lighthouse/pull/17548))
+* types: typecheck clients/test/extension and 15 core test files ([#17546](https://github.com/GoogleChrome/lighthouse/pull/17546))
+* types: remove stale tsconfig exclusions and typecheck 11 tests ([#17545](https://github.com/GoogleChrome/lighthouse/pull/17545))
+
+<a name="13.6.0"></a>
+# 13.6.0 (2026-10-27)
+[Full Changelog](https://github.com/GoogleChrome/lighthouse/compare/v13.5.0...v13.6.0)
+
+We expect this release to ship in the DevTools of [Chrome 159](https://chromiumdash.appspot.com/schedule), and to PageSpeed Insights within a week.
+
+## New contributors
+
+Thanks to our new contributors 👽🐷🐰🐯🐻!
+
+- Nikolay Vitkov @Lightning00Blade
+- MohammadHossein Jahanbakhsh @MHJahanbakhsh
+- Rafe Blandford @rafeblandford
+- Roman @gameroman
+- Ivan Akulov @iamakulov
+- Francesco Marinoni Moretto @frmoretto
+
+## Notable Changes
+
+* **CLI bulk URL auditing**: The CLI now supports auditing multiple URLs sequentially in a single command—either by passing multiple URL arguments or via `--url-file` (with `--fail-fast` to abort on the first failure) ([#17404](https://github.com/GoogleChrome/lighthouse/pull/17404)). Default report filenames now include the URL pathname (`<hostname>-<pathname>_<date>`) to avoid collisions across pages on the same host ([#17405](https://github.com/GoogleChrome/lighthouse/pull/17405), [#17423](https://github.com/GoogleChrome/lighthouse/pull/17423)).
+* **Lantern simulation improvements**: Upgraded `trace_engine` (`0.0.66` and `0.0.67`) and updated request/graph modeling to improve simulation accuracy ([#17307](https://github.com/GoogleChrome/lighthouse/pull/17307), [#17379](https://github.com/GoogleChrome/lighthouse/pull/17379)):
+  * **Network & protocol modeling**: Treated HTTP/3 connections as multiplexed, credited consumed H2 overflow bytes across simulation steps, excluded connectionless requests from active connection counts, and improved origin RTT/throughput estimation and redirect handling ([#17415](https://github.com/GoogleChrome/lighthouse/pull/17415)).
+  * **Dependency graph & metrics**: Added `v8.compileModule` and `v8.evaluateModule` trace event attribution, used protocol `renderBlocking` status for render-blocking priority ([#16869](https://github.com/GoogleChrome/lighthouse/pull/16869)), used FCP graphs when text LCP occurs in the same frame as FCP, and fixed simulated LCP breakdown calculations ([#17269](https://github.com/GoogleChrome/lighthouse/pull/17269)) and trace-mode navigation/URL handling ([#17431](https://github.com/GoogleChrome/lighthouse/pull/17431), [#17433](https://github.com/GoogleChrome/lighthouse/pull/17433)).
+* **Agentic Resource Discovery (ARD) v0.91**: Updated the `ard-schema` audit and gatherer to the ARD v0.91 specification (`ard.json` replacing `ai-catalog.json`), supporting discovery via `Link` HTTP headers, `<link rel="ard">`, and `/.well-known/ard.json`, warning on legacy `ai-catalog` locations, and displaying the ARD spec version in the report footer ([#17258](https://github.com/GoogleChrome/lighthouse/pull/17258), [#17259](https://github.com/GoogleChrome/lighthouse/pull/17259), [#17260](https://github.com/GoogleChrome/lighthouse/pull/17260), [#17448](https://github.com/GoogleChrome/lighthouse/pull/17448), [#17452](https://github.com/GoogleChrome/lighthouse/pull/17452)).
+* **Performance insight `numericValue`**: Performance insight audits now populate `numericValue` and `numericUnit` from estimated time or byte savings ([#17346](https://github.com/GoogleChrome/lighthouse/pull/17346)), and select the correct navigation when traces contain multiple navigations ([#17174](https://github.com/GoogleChrome/lighthouse/pull/17174)).
+* **Memory and gathering optimizations**: Reduced peak memory usage during runs by streaming traces (`ReturnAsStream`), reusing script sources from trace events, evicting decoded frame buffers in `speedline`, and releasing intermediate gatherer and trace engine state ([#17286](https://github.com/GoogleChrome/lighthouse/pull/17286), [#17289](https://github.com/GoogleChrome/lighthouse/pull/17289), [#17290](https://github.com/GoogleChrome/lighthouse/pull/17290), [#17407](https://github.com/GoogleChrome/lighthouse/pull/17407)).
+
+## Core
+
+* fix cycle tracking and built-in type checks in deep-equals ([#17422](https://github.com/GoogleChrome/lighthouse/pull/17422))
+* release retained gatherer and trace engine intermediate state ([#17290](https://github.com/GoogleChrome/lighthouse/pull/17290))
+* populate numericValue on performance insight audits ([#17346](https://github.com/GoogleChrome/lighthouse/pull/17346))
+* do not throw when robots.txt or llms.txt content is null ([#17294](https://github.com/GoogleChrome/lighthouse/pull/17294))
+* fail robots-txt and llms-txt on HTTP 429 ([#17295](https://github.com/GoogleChrome/lighthouse/pull/17295))
+* fix insight audits picking the wrong navigation's data ([#17174](https://github.com/GoogleChrome/lighthouse/pull/17174))
+* ard: include ARD spec version in LHR credits and report footer ([#17452](https://github.com/GoogleChrome/lighthouse/pull/17452))
+* ard: sync port with upstream f073b1e ([#17448](https://github.com/GoogleChrome/lighthouse/pull/17448))
+* ard: make upstream sync check content-based ([#17261](https://github.com/GoogleChrome/lighthouse/pull/17261))
+* ard: report legacy and unreachable discovery sources ([#17260](https://github.com/GoogleChrome/lighthouse/pull/17260))
+* ard: discover manifests per spec §5.1 ([#17259](https://github.com/GoogleChrome/lighthouse/pull/17259))
+* ard: port conformance test to ARD v0.91 ([#17258](https://github.com/GoogleChrome/lighthouse/pull/17258))
+* baseline: link to developer.chrome.com docs ([#17177](https://github.com/GoogleChrome/lighthouse/pull/17177))
+* baseline: show baseline_low_date for Widely Available features ([#17337](https://github.com/GoogleChrome/lighthouse/pull/17337))
+* baseline: fix getLowDate for high features, move web-features to devDeps ([#17283](https://github.com/GoogleChrome/lighthouse/pull/17283))
+* cdt: convert core/lib/cdt to ESM ([#17340](https://github.com/GoogleChrome/lighthouse/pull/17340))
+* config: throw when module is missing from bundledModules in bundled env ([#17398](https://github.com/GoogleChrome/lighthouse/pull/17398))
+* driver: skip clearDataForOrigin when origin is null ([#17347](https://github.com/GoogleChrome/lighthouse/pull/17347))
+* full-page-screenshot: preserve emulated width during resize ([#17330](https://github.com/GoogleChrome/lighthouse/pull/17330))
+* image-elements: skip source rules when HTML dimensions are explicit ([#17287](https://github.com/GoogleChrome/lighthouse/pull/17287))
+* lantern-metric: use last main-frame navigation in trace mode ([#17433](https://github.com/GoogleChrome/lighthouse/pull/17433))
+* lcp-network-record: rename artifact, include Media requests ([#17324](https://github.com/GoogleChrome/lighthouse/pull/17324))
+* legacy-javascript: fix es-shims regex matching ([#17421](https://github.com/GoogleChrome/lighthouse/pull/17421))
+* legacy-javascript: update core-js data, detect newly baseline polyfills ([#17304](https://github.com/GoogleChrome/lighthouse/pull/17304))
+* legacy-javascript: optimize pattern matching and source map lookup ([#17301](https://github.com/GoogleChrome/lighthouse/pull/17301))
+* legacy-javascript: fix CRLF and multi-line line/column tracking ([#17300](https://github.com/GoogleChrome/lighthouse/pull/17300))
+* legacy-javascript: skip newly baseline features ([#17299](https://github.com/GoogleChrome/lighthouse/pull/17299))
+* minification-estimator: avoid per-character substring allocations ([#17288](https://github.com/GoogleChrome/lighthouse/pull/17288))
+* network-request: update Lightrider protocol, size, and timings on redirects ([#17415](https://github.com/GoogleChrome/lighthouse/pull/17415))
+* network-request: set renderBlocking from protocol ([#16869](https://github.com/GoogleChrome/lighthouse/pull/16869))
+* page-dependency-graph: strip #hash fragments from trace request URLs ([#17431](https://github.com/GoogleChrome/lighthouse/pull/17431))
+* page-functions: clone element into template document ([#17273](https://github.com/GoogleChrome/lighthouse/pull/17273))
+* predictive-perf: fix simulated LCP breakdown ([#17269](https://github.com/GoogleChrome/lighthouse/pull/17269))
+* robots-txt: add `License` directive ([#17160](https://github.com/GoogleChrome/lighthouse/pull/17160))
+* script-treemap-data: pass deduplicated scripts to module duplication ([#17427](https://github.com/GoogleChrome/lighthouse/pull/17427))
+* script-treemap-data: deduplicate scripts sharing a network record ([#17382](https://github.com/GoogleChrome/lighthouse/pull/17382))
+* scripts: remove leftover _scriptContents reset ([#17377](https://github.com/GoogleChrome/lighthouse/pull/17377))
+* scripts: reuse script sources from trace rundown events ([#17289](https://github.com/GoogleChrome/lighthouse/pull/17289))
+* speedline: evict decoded RGBA buffers from frame closures ([#17286](https://github.com/GoogleChrome/lighthouse/pull/17286))
+* trace: use ReturnAsStream transferMode for Tracing.start ([#17407](https://github.com/GoogleChrome/lighthouse/pull/17407))
+* unused-css: merge overlapping and duplicate rule usage ranges ([#17412](https://github.com/GoogleChrome/lighthouse/pull/17412))
+
+## CLI
+
+* follow symlinks when checking directory paths ([#17416](https://github.com/GoogleChrome/lighthouse/pull/17416))
+* support auditing multiple URLs in bulk ([#17404](https://github.com/GoogleChrome/lighthouse/pull/17404))
+
+## Report
+
+* validate image and screenshot URLs before rendering ([#17446](https://github.com/GoogleChrome/lighthouse/pull/17446))
+* add rel=noopener to target=_blank links ([#17449](https://github.com/GoogleChrome/lighthouse/pull/17449))
+* render performance diagnostics when insights group is missing ([#17406](https://github.com/GoogleChrome/lighthouse/pull/17406))
+* file-namer: truncate name in generated filename prefix ([#17423](https://github.com/GoogleChrome/lighthouse/pull/17423))
+* file-namer: include pathname in generated filename prefix ([#17405](https://github.com/GoogleChrome/lighthouse/pull/17405))
+
+## Deps
+
+* upgrade deps ([#17445](https://github.com/GoogleChrome/lighthouse/pull/17445))
+* remove csv-validator ([#17399](https://github.com/GoogleChrome/lighthouse/pull/17399))
+* replace conventional-changelog-cli with conventional-changelog ([#17394](https://github.com/GoogleChrome/lighthouse/pull/17394))
+* bump idb-keyval to v6 ([#17393](https://github.com/GoogleChrome/lighthouse/pull/17393))
+* bump web-features to v3.43.0 ([#17391](https://github.com/GoogleChrome/lighthouse/pull/17391))
+* bump acorn to v8.19.0 ([#17390](https://github.com/GoogleChrome/lighthouse/pull/17390))
+* bump @testing-library/preact and remove @testing-library/preact-hooks ([#17389](https://github.com/GoogleChrome/lighthouse/pull/17389))
+* bump pako to v3 ([#17387](https://github.com/GoogleChrome/lighthouse/pull/17387))
+* bump devDependencies and move ajv to devDependencies ([#17386](https://github.com/GoogleChrome/lighthouse/pull/17386))
+* bump runtime dependencies ([#17385](https://github.com/GoogleChrome/lighthouse/pull/17385))
+* replace rollup-plugin-polyfill-node with native Web API shims ([#17375](https://github.com/GoogleChrome/lighthouse/pull/17375))
+* remove angular devDependency ([#17373](https://github.com/GoogleChrome/lighthouse/pull/17373))
+* replace @typescript-eslint packages with typescript-eslint ([#17372](https://github.com/GoogleChrome/lighthouse/pull/17372))
+* bump jest and expect packages to v30 ([#17371](https://github.com/GoogleChrome/lighthouse/pull/17371))
+* remove eslint-formatter-codeframe ([#17370](https://github.com/GoogleChrome/lighthouse/pull/17370))
+* remove lookup-closest-locale ([#17369](https://github.com/GoogleChrome/lighthouse/pull/17369))
+* upgrade trace_engine to 0.0.67 ([#17379](https://github.com/GoogleChrome/lighthouse/pull/17379))
+* replace @esbuild-kit/esm-loader with tsx ([#17367](https://github.com/GoogleChrome/lighthouse/pull/17367))
+* upgrade mocha to 12.0.3 ([#17360](https://github.com/GoogleChrome/lighthouse/pull/17360))
+* inline eslint-config-google and remove eslint compat packages ([#17359](https://github.com/GoogleChrome/lighthouse/pull/17359))
+* migrate Node.js helper packages to native APIs ([#17358](https://github.com/GoogleChrome/lighthouse/pull/17358))
+* bump jsdom to v29 ([#17357](https://github.com/GoogleChrome/lighthouse/pull/17357))
+* bump eslint-plugin-import to v2.32 and remove @eslint/compat ([#17356](https://github.com/GoogleChrome/lighthouse/pull/17356))
+* replace chalk and colors with util.styleText ([#17354](https://github.com/GoogleChrome/lighthouse/pull/17354))
+* remove unused and redundant devDependencies ([#17353](https://github.com/GoogleChrome/lighthouse/pull/17353))
+* upgrade yargs to 18.2.0 and yargs-parser to 22.0.0 ([#17351](https://github.com/GoogleChrome/lighthouse/pull/17351))
+* remove unused ws and @types/ws ([#17352](https://github.com/GoogleChrome/lighthouse/pull/17352))
+* remove lodash-es ([#17350](https://github.com/GoogleChrome/lighthouse/pull/17350))
+* upgrade minor/patch dependencies ([#17325](https://github.com/GoogleChrome/lighthouse/pull/17325))
+* upgrade archiver to 8.0.0 ([#17154](https://github.com/GoogleChrome/lighthouse/pull/17154))
+* upgrade handlebars to 4.7.10 ([#17308](https://github.com/GoogleChrome/lighthouse/pull/17308))
+* upgrade trace_engine to 0.0.66 ([#17307](https://github.com/GoogleChrome/lighthouse/pull/17307))
+* pin to specific axe-core ([#17279](https://github.com/GoogleChrome/lighthouse/pull/17279))
+* upgrade deps ([#17256](https://github.com/GoogleChrome/lighthouse/pull/17256))
+
+## Clients
+
+* lr: ignore WebSocket console errors in Lightrider ([#17414](https://github.com/GoogleChrome/lighthouse/pull/17414))
+* lr: close page after gather ([#17285](https://github.com/GoogleChrome/lighthouse/pull/17285))
+
+## Docs
+
+* remove outdated related projects from readme ([#17410](https://github.com/GoogleChrome/lighthouse/pull/17410))
+* convert agentic-web issue template to GitHub issue form ([#17366](https://github.com/GoogleChrome/lighthouse/pull/17366))
+* quote name in agentic-web issue template front matter ([#17272](https://github.com/GoogleChrome/lighthouse/pull/17272))
+* cli: mention directory support in --output-path description ([#17413](https://github.com/GoogleChrome/lighthouse/pull/17413))
+
+## Tests
+
+* add regression tests for CommonJS support ([#17339](https://github.com/GoogleChrome/lighthouse/pull/17339))
+* remove mocha worker isolation and fix cross-test state contamination ([#17329](https://github.com/GoogleChrome/lighthouse/pull/17329))
+* restore jest-mock spies in afterEach ([#17328](https://github.com/GoogleChrome/lighthouse/pull/17328))
+* assert expectations for INTERNAL_LANTERN_USE_TRACE ([#17314](https://github.com/GoogleChrome/lighthouse/pull/17314))
+* update expectations for M157 favicon cache clearing ([#17311](https://github.com/GoogleChrome/lighthouse/pull/17311))
+* cli: update expected filename prefix in run-test ([#17409](https://github.com/GoogleChrome/lighthouse/pull/17409))
+* devtools: stringify to avoid V8 returnByValue limit ([#17429](https://github.com/GoogleChrome/lighthouse/pull/17429))
+* devtools: sync e2e tests ([#17335](https://github.com/GoogleChrome/lighthouse/pull/17335))
+* devtools: speed up devtools CI workflow ([#17313](https://github.com/GoogleChrome/lighthouse/pull/17313))
+* lantern: update golden trace dataset for 2026 ([#17411](https://github.com/GoogleChrome/lighthouse/pull/17411))
+* lantern: check all keys, run on trace-engine/package.json changes ([#17322](https://github.com/GoogleChrome/lighthouse/pull/17322))
+* lantern: restore test-lantern in CI using GitHub release assets ([#17316](https://github.com/GoogleChrome/lighthouse/pull/17316))
+* legacy-javascript: declare core-js in package.json, dedupe lockfile ([#17302](https://github.com/GoogleChrome/lighthouse/pull/17302))
+* legacy-javascript: fix build cache, rollup resolution, test assertions ([#17296](https://github.com/GoogleChrome/lighthouse/pull/17296))
+* network-request: add renderBlocking roundtrip ([#17263](https://github.com/GoogleChrome/lighthouse/pull/17263))
+* package-test: use local static server URL and retry fast run ([#17430](https://github.com/GoogleChrome/lighthouse/pull/17430))
+* package-test: run smoke subset and drop redundant build-report ([#17317](https://github.com/GoogleChrome/lighthouse/pull/17317))
+* smoke: exhaustively assert expected baseline features ([#17326](https://github.com/GoogleChrome/lighthouse/pull/17326))
+* smoke: use WebRTC instead of unload to trigger bf-cache failure in dbw ([#17348](https://github.com/GoogleChrome/lighthouse/pull/17348))
+* smoke: update flags required for WebMCP smoke tests ([#17270](https://github.com/GoogleChrome/lighthouse/pull/17270))
+* smoke: disable webmcp ([#17278](https://github.com/GoogleChrome/lighthouse/pull/17278))
+* smokehouse: log runner output on non-timeout runner errors ([#17424](https://github.com/GoogleChrome/lighthouse/pull/17424))
+* smokehouse: fix static-server reuse and runner error logging ([#17284](https://github.com/GoogleChrome/lighthouse/pull/17284))
+* smokehouse: fix retry state, timeout cleanup, and error logging ([#17276](https://github.com/GoogleChrome/lighthouse/pull/17276))
+* smokehouse: fix assertion and version check bugs ([#17275](https://github.com/GoogleChrome/lighthouse/pull/17275))
+* tbt-impact-tasks: pass networkRecords to createTestTrace ([#16870](https://github.com/GoogleChrome/lighthouse/pull/16870))
+
+## Misc
+
+* sanitize header URL links in treemap and flow-report ([#17443](https://github.com/GoogleChrome/lighthouse/pull/17443))
+* add skill for updating trace_engine ([#17380](https://github.com/GoogleChrome/lighthouse/pull/17380))
+* replace getModuleDirectory with import.meta.dirname ([#17341](https://github.com/GoogleChrome/lighthouse/pull/17341))
+* build: convert changelog-generator and commitlint configs  to ESM ([#17343](https://github.com/GoogleChrome/lighthouse/pull/17343))
+* build: escape non-ASCII characters in bundle ([#17345](https://github.com/GoogleChrome/lighthouse/pull/17345))
+* ci: enable yarn cache on setup-node across workflows ([#17319](https://github.com/GoogleChrome/lighthouse/pull/17319))
+* ci: remove duplicate unit-lantern-trace and deduplicate test-viewer ([#17318](https://github.com/GoogleChrome/lighthouse/pull/17318))
+* ci: cancel superseded PR runs and balance smoke shards ([#17321](https://github.com/GoogleChrome/lighthouse/pull/17321))
+* ci: remove broken buildtracker, dead dogfood-lhci, and unused docs install ([#17320](https://github.com/GoogleChrome/lighthouse/pull/17320))
+* ci: pin actions to shas, fix zizmor findings, and add zizmor script ([#17315](https://github.com/GoogleChrome/lighthouse/pull/17315))
+* lint: remove obsolete eslint-local-rules.cjs ([#17342](https://github.com/GoogleChrome/lighthouse/pull/17342))
+* release: fix empty contributors check and null commit headers ([#17420](https://github.com/GoogleChrome/lighthouse/pull/17420))
+* release: simplify changelog generation ([#17249](https://github.com/GoogleChrome/lighthouse/pull/17249))
+* scripts: remove dead fallback in pptr-run-devtools ([#17453](https://github.com/GoogleChrome/lighthouse/pull/17453))
+* scripts: use timers/promises for sleeps ([#17440](https://github.com/GoogleChrome/lighthouse/pull/17440))
+* sentry: add browser version context ([#17381](https://github.com/GoogleChrome/lighthouse/pull/17381))
+* treemap: sanitize JSON in injectOptions ([#17444](https://github.com/GoogleChrome/lighthouse/pull/17444))
+* viewer: validate gist ID in getGistFileContentAsJson ([#17447](https://github.com/GoogleChrome/lighthouse/pull/17447))
+* viewer: prevent web crawlers from triggering PSI runs ([#17384](https://github.com/GoogleChrome/lighthouse/pull/17384))
+
 <a name="13.5.0"></a>
 # 13.5.0 (2026-09-17)
 [Full Changelog](https://github.com/GoogleChrome/lighthouse/compare/v13.4.1...v13.5.0)
