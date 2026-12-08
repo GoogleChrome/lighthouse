@@ -174,6 +174,7 @@ async function prepareTargetForTimespanMode(driver, settings) {
 async function warmUpIntlSegmenter(driver) {
   await driver.executionContext.evaluate(pageFunctions.truncate, {
     args: ['aaa', 2],
+    useIsolation: true,
   });
 }
 

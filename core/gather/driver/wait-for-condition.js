@@ -570,7 +570,7 @@ function waitForUserToContinue(driver) {
   }
 
   driver.defaultSession.setNextProtocolTimeout(Infinity);
-  return driver.executionContext.evaluate(createInPagePromise, {args: []});
+  return driver.executionContext.evaluate(createInPagePromise, {args: [], useIsolation: false});
 }
 
 export {
