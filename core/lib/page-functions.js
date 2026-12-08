@@ -87,9 +87,10 @@ function getElementsInDocument(selector) {
  */
 function getOuterHTMLSnippet(element, ignoreAttrs = [], snippetCharacterLimit = 500) {
   const ATTRIBUTE_CHAR_LIMIT = 75;
-  // Autofill information that is injected into the snippet via AutofillShowTypePredictions
-  // TODO(paulirish): Don't clean title attribute from all elements if it's unnecessary
-  const autoFillIgnoreAttrs = ['autofill-information', 'autofill-prediction', 'title'];
+  // Autofill information that is injected into the snippet via AutofillShowTypePredictions.
+  // Only strip `title` when autofill prediction attributes are present so legitimate `title`
+  // attributes (e.g. on `<iframe>`) are preserved.
+  const autoFillIgnoreAttrs = ['autofill-information', 'autofill-prediction'];
 
   // ShadowRoots are sometimes passed in; use their hosts' outerHTML.
   if (element instanceof ShadowRoot) {
@@ -102,7 +103,11 @@ function getOuterHTMLSnippet(element, ignoreAttrs = [], snippetCharacterLimit = 
     const template = element.ownerDocument.createElement('template');
     const clone = template.content.ownerDocument.importNode(element);
     template.content.append(clone);
-    ignoreAttrs.concat(autoFillIgnoreAttrs).forEach(attribute =>{
+    const hasAutofillAttrs = autoFillIgnoreAttrs.some(attr => clone.hasAttribute(attr));
+    const attrsToRemove = hasAutofillAttrs ?
+      ignoreAttrs.concat(autoFillIgnoreAttrs, 'title') :
+      ignoreAttrs;
+    attrsToRemove.forEach(attribute => {
       clone.removeAttribute(attribute);
     });
     let charCount = 0;

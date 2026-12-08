@@ -602,7 +602,7 @@ const expectations = {
             {
               node: {
                 selector: 'body > section > iframe#frame-title-unique-1',
-                snippet: '<iframe id="frame-title-unique-1">',
+                snippet: '<iframe id="frame-title-unique-1" title="Preview">',
               },
             },
           ],

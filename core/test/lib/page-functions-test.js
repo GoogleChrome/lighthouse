@@ -169,6 +169,24 @@ describe('Page Functions', () => {
       assert.equal(snippet, `<div class="${truncatedValue}" id="${truncatedValue}" …>`
       );
     });
+
+    it('preserves title attribute when autofill attributes are not present', () => {
+      const elem = document.createElement('iframe');
+      elem.id = 'preview';
+      elem.setAttribute('title', 'Preview');
+      assert.equal(
+        pageFunctions.getOuterHTMLSnippet(elem),
+        '<iframe id="preview" title="Preview">');
+    });
+
+    it('removes title and autofill attributes when autofill attributes are present', () => {
+      const elem = document.createElement('input');
+      elem.id = 'email';
+      elem.setAttribute('autofill-information', 'overall type: EMAIL_ADDRESS');
+      elem.setAttribute('autofill-prediction', 'EMAIL_ADDRESS');
+      elem.setAttribute('title', 'overall type: EMAIL_ADDRESS');
+      assert.equal(pageFunctions.getOuterHTMLSnippet(elem), '<input id="email">');
+    });
   });
 
   describe('getNodeSelector', () => {
