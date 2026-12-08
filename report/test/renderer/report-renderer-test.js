@@ -6,10 +6,9 @@
 
 import assert from 'assert/strict';
 
-import jsdom from 'jsdom';
 import * as jestMock from 'jest-mock';
 
-import {createQuietConsole} from './jsdom-setup.js';
+import {createJsdom} from '../../../core/test/test-env/jsdom-setup.js';
 import {ReportUtils} from '../../renderer/report-utils.js';
 import {DOM} from '../../renderer/dom.js';
 import {DetailsRenderer} from '../../renderer/details-renderer.js';
@@ -35,7 +34,7 @@ describe('ReportRenderer', () => {
       };
     };
 
-    const {window} = new jsdom.JSDOM(undefined, {virtualConsole: createQuietConsole()});
+    const {window} = createJsdom();
     global.self = window;
     global.HTMLElement = window.HTMLElement;
     global.CustomEvent = window.CustomEvent;
