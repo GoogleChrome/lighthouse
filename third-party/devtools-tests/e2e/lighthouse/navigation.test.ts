@@ -115,7 +115,7 @@ describe('Navigation', function() {
 
       const {auditResults, erroredAudits, failedAudits} =
           getAuditsBreakdown(lhr, ['max-potential-fid', 'render-blocking-insight']);
-      assert.lengthOf(auditResults, 155);
+      assert.lengthOf(auditResults, 156);
       assert.deepEqual(erroredAudits, []);
       assert.deepEqual(failedAudits.map(audit => audit.id), [
         'document-title',
@@ -209,7 +209,7 @@ describe('Navigation', function() {
       ];
 
       const {auditResults, erroredAudits, failedAudits} = getAuditsBreakdown(lhr, flakyAudits);
-      assert.lengthOf(auditResults, 155);
+      assert.lengthOf(auditResults, 156);
       assert.deepEqual(erroredAudits, []);
       assert.deepEqual(failedAudits.map(audit => audit.id), [
         'document-title',

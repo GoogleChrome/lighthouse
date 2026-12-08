@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import http from 'node:http';
+
+import * as jestMock from 'jest-mock';
 import * as puppeteer from 'puppeteer-core';
 import {getChromePath} from 'chrome-launcher';
 
@@ -222,6 +225,132 @@ describe('FullPageScreenshot gatherer', () => {
         height: 16383,
       }
     );
+  });
+
+  it('skips waitForNetworkIdle when layout viewport matches target dimensions', async () => {
+    contentSize = {width: 412, height: 412};
+    screenSize = {width: 412, height: 412, dpr: 2};
+    screenshotSize = contentSize;
+    mockContext.settings = {
+      ...mockContext.settings,
+      formFactor: 'mobile',
+      screenEmulation: {
+        height: screenSize.height,
+        width: screenSize.width,
+        deviceScaleFactor: screenSize.dpr,
+        mobile: true,
+        disabled: false,
+      },
+    };
+    mockContext.driver.networkMonitor.isCriticalIdle = fnAny().mockReturnValue(true);
+
+    await fpsGatherer.getArtifact(mockContext.asContext());
+
+    expect(fpsGatherer.waitForNetworkIdle).not.toHaveBeenCalled();
+    expect(mockContext.driver.networkMonitor.listenerCount('requeststarted')).toBe(0);
+    expect(mockContext.driver.defaultSession.sendCommand).toHaveBeenCalledWith(
+      'Emulation.setDeviceMetricsOverride',
+      {mobile: true, deviceScaleFactor: 1, width: 412, height: 412}
+    );
+  });
+
+  it('waits for network idle when target dimensions differ from layout viewport', async () => {
+    // Layout viewport (800x600) differs from target emulation (412x823) even though content fits.
+    contentSize = {width: 800, height: 600};
+    screenSize = {width: 800, height: 600, dpr: 1};
+    screenshotSize = contentSize;
+    mockContext.settings = {
+      ...mockContext.settings,
+      formFactor: 'mobile',
+      screenEmulation: {
+        height: 823,
+        width: 412,
+        deviceScaleFactor: 1.75,
+        mobile: true,
+        disabled: false,
+      },
+    };
+    mockContext.driver.networkMonitor.isCriticalIdle = fnAny().mockReturnValue(true);
+
+    const cancel = fnAny();
+    fpsGatherer.waitForNetworkIdle = fnAny().mockReturnValue({
+      promise: Promise.resolve(),
+      cancel,
+    });
+
+    await fpsGatherer.getArtifact(mockContext.asContext());
+
+    expect(fpsGatherer.waitForNetworkIdle).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to waitForNetworkIdle when critical request is in flight', async () => {
+    contentSize = {width: 412, height: 412};
+    screenSize = {width: 412, height: 412, dpr: 2};
+    screenshotSize = contentSize;
+    mockContext.settings = {
+      ...mockContext.settings,
+      formFactor: 'mobile',
+      screenEmulation: {
+        height: screenSize.height,
+        width: screenSize.width,
+        deviceScaleFactor: screenSize.dpr,
+        mobile: true,
+        disabled: false,
+      },
+    };
+    mockContext.driver.networkMonitor.isCriticalIdle = fnAny().mockReturnValue(false);
+
+    const cancel = fnAny();
+    fpsGatherer.waitForNetworkIdle = fnAny().mockReturnValue({
+      promise: Promise.resolve(),
+      cancel,
+    });
+
+    await fpsGatherer.getArtifact(mockContext.asContext());
+
+    expect(fpsGatherer.waitForNetworkIdle).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(mockContext.driver.networkMonitor.listenerCount('requeststarted')).toBe(0);
+  });
+
+  it('falls back to waitForNetworkIdle when requeststarted fires during resize', async () => {
+    contentSize = {width: 412, height: 412};
+    screenSize = {width: 412, height: 412, dpr: 2};
+    screenshotSize = contentSize;
+    mockContext.settings = {
+      ...mockContext.settings,
+      formFactor: 'mobile',
+      screenEmulation: {
+        height: screenSize.height,
+        width: screenSize.width,
+        deviceScaleFactor: screenSize.dpr,
+        mobile: true,
+        disabled: false,
+      },
+    };
+    mockContext.driver.networkMonitor.isCriticalIdle = fnAny().mockReturnValue(true);
+
+    const cancel = fnAny();
+    fpsGatherer.waitForNetworkIdle = fnAny().mockReturnValue({
+      promise: Promise.resolve(),
+      cancel,
+    });
+    const baseEvaluate = mockContext.driver._executionContext.evaluate.getMockImplementation();
+    let emitted = false;
+    mockContext.driver._executionContext.evaluate.mockImplementation((fn, opts) => {
+      if (fn.name === 'waitForDoubleRaf' && !emitted) {
+        emitted = true;
+        mockContext.driver.networkMonitor.emit('requeststarted', /** @type {any} */ ({}));
+      }
+      return baseEvaluate?.(fn, opts);
+    });
+
+    await fpsGatherer.getArtifact(mockContext.asContext());
+
+    expect(fpsGatherer.waitForNetworkIdle).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(mockContext.driver.networkMonitor.listenerCount('requeststarted')).toBe(0);
   });
 
   // Tests that our node rects line up with content in the screenshot image data.
@@ -534,6 +663,129 @@ describe('FullPageScreenshot gatherer', () => {
 
       // No rect expectations, because we can't know what they'll be ahead of time.
       await verifyNodeRectsAlignWithImage(runnerResult.lhr, []);
+    });
+
+    it('skips waitForNetworkIdle on a single-viewport (100vh) page', async () => {
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50">' +
+        '<rect width="50" height="50" fill="#427f36"/></svg>';
+      const localServer = http.createServer((req, res) => {
+        if (req.url === '/green.svg') {
+          res.writeHead(200, {'Content-Type': 'image/svg+xml'});
+          res.end(svg);
+          return;
+        }
+        res.writeHead(200, {'Content-Type': 'text/html'});
+        res.end(`<!doctype html>
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <style>
+            html, body { margin: 0; padding: 0; height: 100vh; overflow: hidden; }
+            #el-1-red { position: absolute; top: 10px; left: 20px; width: 160px; height: 10px;
+              background: #8a4343; }
+            #el-2-green { position: absolute; top: 60px; left: 50px; width: 50px; height: 50px; }
+          </style>
+          <div id="el-1-red" role="treeitem"></div>
+          <img id="el-2-green" src="/green.svg" width="50" height="50">`);
+      });
+      await new Promise(resolve => localServer.listen(0, '127.0.0.1', () => resolve(undefined)));
+      const localPort = /** @type {import('node:net').AddressInfo} */ (localServer.address()).port;
+      const waitSpy = jestMock.spyOn(FullPageScreenshotGatherer.prototype, 'waitForNetworkIdle');
+      try {
+        const runnerResult = await lighthouse(`http://127.0.0.1:${localPort}/`, {
+          onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent'],
+          screenEmulation: {mobile: true, width: 600, height: 900, deviceScaleFactor: 1.75},
+        }, undefined, page);
+        if (!runnerResult) throw new Error('no runner result');
+
+        expect(waitSpy).not.toHaveBeenCalled();
+        await verifyNodeRectsAlignWithImage(runnerResult.lhr, [
+          {id: 'el-1-red', top: 10, bottom: 20, left: 20, right: 180},
+          {id: 'el-2-green', top: 60, bottom: 110, left: 50, right: 100},
+        ]);
+      } finally {
+        waitSpy.mockRestore();
+        const closePromise = new Promise(resolve => localServer.close(() => resolve(undefined)));
+        localServer.closeAllConnections();
+        await closePromise;
+      }
+    });
+
+    it('falls back to waitForNetworkIdle when DPR normalization triggers a fetch', async () => {
+      const makeSvg = (/** @type {string} */ color) =>
+        `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">` +
+        `<rect width="100" height="100" fill="${color}"/></svg>`;
+      const localServer = http.createServer((req, res) => {
+        if (req.url === '/img-2x.svg') {
+          res.writeHead(200, {'Content-Type': 'image/svg+xml'});
+          res.end(makeSvg('#8a4343'));
+          return;
+        }
+        if (req.url === '/img-1x.svg') {
+          // Delay long enough that the fetch cannot finish before waitForDoubleRaf returns.
+          setTimeout(() => {
+            res.writeHead(200, {'Content-Type': 'image/svg+xml'});
+            res.end(makeSvg('#427f36'));
+          }, 250);
+          return;
+        }
+        res.writeHead(200, {'Content-Type': 'text/html'});
+        res.end(`<!doctype html>
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <style>
+            html, body { margin: 0; padding: 0; height: 100vh; overflow: hidden; }
+            #el-2-green { display: block; width: 100px; height: 100px; }
+          </style>
+          <img id="el-2-green" src="/img-2x.svg" width="100" height="100">
+          <script>
+            // Watch devicePixelRatio via rAF and swap to the 1x asset once DPR normalizes to 1.
+            function checkDpr() {
+              if (window.devicePixelRatio === 1) {
+                document.getElementById('el-2-green').src = '/img-1x.svg';
+                return;
+              }
+              requestAnimationFrame(checkDpr);
+            }
+            requestAnimationFrame(checkDpr);
+          </script>`);
+      });
+      await new Promise(resolve => localServer.listen(0, '127.0.0.1', () => resolve(undefined)));
+      const localPort = /** @type {import('node:net').AddressInfo} */ (localServer.address()).port;
+      const waitSpy = jestMock.spyOn(FullPageScreenshotGatherer.prototype, 'waitForNetworkIdle');
+      try {
+        const runnerResult = await lighthouse(`http://127.0.0.1:${localPort}/`, {
+          onlyAudits: ['largest-contentful-paint-element'],
+          screenEmulation: {mobile: true, width: 400, height: 400, deviceScaleFactor: 2},
+        }, undefined, page);
+        if (!runnerResult?.lhr.fullPageScreenshot) throw new Error('no screenshot');
+
+        expect(waitSpy).toHaveBeenCalledTimes(1);
+
+        // Verify the captured screenshot actually contains the delayed green 1x image (#427f36),
+        // not the initial red 2x image (#8a4343).
+        const dataUrl = runnerResult.lhr.fullPageScreenshot.screenshot.data;
+        const [r, g, b] = await page.evaluate(async url => {
+          const img = await new Promise((resolve, reject) => {
+            // eslint-disable-next-line no-undef
+            const el = new Image();
+            el.onload = () => resolve(el);
+            el.onerror = reject;
+            el.src = url;
+          });
+          // eslint-disable-next-line no-undef
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          return Array.from(ctx.getImageData(50, 50, 1, 1).data);
+        }, dataUrl);
+        expect(g).toBeGreaterThan(r + 30);
+        expect(g).toBeGreaterThan(b + 30);
+      } finally {
+        waitSpy.mockRestore();
+        const closePromise = new Promise(resolve => localServer.close(() => resolve(undefined)));
+        localServer.closeAllConnections();
+        await closePromise;
+      }
     });
   });
 });
