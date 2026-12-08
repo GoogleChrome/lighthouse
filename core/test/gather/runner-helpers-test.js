@@ -242,11 +242,11 @@ describe('collectPhaseArtifacts', () => {
       audits,
     });
 
-    expect(gatherers.snapshot.getArtifact.mock.calls[0][0].auditIds)
+    expect(gatherers.snapshot.getArtifact.mock.calls[0][0].__internalAuditIds)
       .toEqual(['snapshot-audit', 'both-audit']);
-    expect(gatherers.timespan.getArtifact.mock.calls[0][0].auditIds)
+    expect(gatherers.timespan.getArtifact.mock.calls[0][0].__internalAuditIds)
       .toEqual(['both-audit', 'optional-audit']);
-    expect(gatherers.navigation.getArtifact.mock.calls[0][0].auditIds).toEqual([]);
+    expect(gatherers.navigation.getArtifact.mock.calls[0][0].__internalAuditIds).toEqual([]);
   });
 
   it('should not pass audit ids when the audits are unknown', async () => {
@@ -263,7 +263,7 @@ describe('collectPhaseArtifacts', () => {
       settings: defaultSettings,
     });
 
-    expect(gatherers.snapshot.getArtifact.mock.calls[0][0].auditIds).toBeUndefined();
+    expect(gatherers.snapshot.getArtifact.mock.calls[0][0].__internalAuditIds).toBeUndefined();
   });
 
   it('should not pass audit ids when the artifacts are saved for a later run', async () => {
@@ -285,7 +285,7 @@ describe('collectPhaseArtifacts', () => {
       audits,
     });
 
-    expect(gatherers.snapshot.getArtifact.mock.calls[0][0].auditIds).toBeUndefined();
+    expect(gatherers.snapshot.getArtifact.mock.calls[0][0].__internalAuditIds).toBeUndefined();
   });
 
   it('should not pass audit ids to an artifact that another artifact depends on', async () => {
@@ -316,8 +316,40 @@ describe('collectPhaseArtifacts', () => {
       audits,
     });
 
-    expect(gatherers.timespan.getArtifact.mock.calls[0][0].auditIds).toBeUndefined();
-    expect(gatherers.snapshot.getArtifact.mock.calls[0][0].auditIds).toEqual(['an-audit']);
+    expect(gatherers.timespan.getArtifact.mock.calls[0][0].__internalAuditIds).toBeUndefined();
+    expect(gatherers.snapshot.getArtifact.mock.calls[0][0].__internalAuditIds)
+      .toEqual(['an-audit']);
+  });
+
+  it('should not pass audit ids to an artifact that is always gathered', async () => {
+    const {artifactDefinitions: artifacts_, gatherers} = createGathererSet();
+    const artifactDefinitions = [
+      {...artifacts_[0], alwaysGather: true},
+      artifacts_[1],
+      {...artifacts_[2], alwaysGather: true},
+    ];
+    const audits = /** @type {any} */ ([
+      {implementation: {meta: {id: 'an-audit', requiredArtifacts: ['Timespan', 'Snapshot']}}},
+    ]);
+
+    await helpers.collectPhaseArtifacts({
+      driver,
+      page,
+      artifactDefinitions,
+      artifactState,
+      gatherMode: 'navigation',
+      phase: 'getArtifact',
+      baseArtifacts,
+      computedCache: new Map(),
+      settings: defaultSettings,
+      audits,
+    });
+
+    // Whether or not an audit requires it, an always gathered artifact gets no list.
+    expect(gatherers.timespan.getArtifact.mock.calls[0][0].__internalAuditIds).toBeUndefined();
+    expect(gatherers.navigation.getArtifact.mock.calls[0][0].__internalAuditIds).toBeUndefined();
+    expect(gatherers.snapshot.getArtifact.mock.calls[0][0].__internalAuditIds)
+      .toEqual(['an-audit']);
   });
 
   it('should combine the previous promises', async () => {

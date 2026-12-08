@@ -37,7 +37,7 @@ describe('Accessibility gatherer', () => {
   it('passes the ids of the audits that need the artifact to the page', async () => {
     const mockContext = createMockContext();
     mockContext.driver._executionContext.evaluate.mockResolvedValue({});
-    const context = {...mockContext.asContext(), auditIds: ['image-alt']};
+    const context = {...mockContext.asContext(), __internalAuditIds: ['image-alt']};
     await accessibilityGather.getArtifact(context);
     const options = mockContext.driver._executionContext.evaluate.mock.calls[0][1];
     assert.deepStrictEqual(options.args, [['image-alt']]);
@@ -129,7 +129,7 @@ describe('a11y audits + aXe', () => {
    */
   async function getRuleIdsThatRan(auditIds) {
     const page = await browser.newPage();
-    page.setContent(`<!doctype html><meta charset="utf8"><title>hi</title>valid.`);
+    await page.setContent(`<!doctype html><meta charset="utf8"><title>hi</title>valid.`);
     await page.evaluate(axeSource);
     await page.evaluate(pageFunctions.getNodeDetails.toString());
     await page.evaluate(AccessibilityGather.pageFns.runA11yChecks.toString());

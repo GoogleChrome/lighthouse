@@ -691,7 +691,7 @@ describe('FullPageScreenshot gatherer', () => {
       const waitSpy = jestMock.spyOn(FullPageScreenshotGatherer.prototype, 'waitForNetworkIdle');
       try {
         const runnerResult = await lighthouse(`http://127.0.0.1:${localPort}/`, {
-          onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent'],
+          onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent', 'image-alt'],
           screenEmulation: {mobile: true, width: 600, height: 900, deviceScaleFactor: 1.75},
         }, undefined, page);
         if (!runnerResult) throw new Error('no runner result');

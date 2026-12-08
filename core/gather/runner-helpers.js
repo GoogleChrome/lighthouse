@@ -63,8 +63,9 @@ const phaseToPriorPhase = {
 
 /**
  * Finds the audits that require an artifact, so its gatherer can skip work no audit will read.
- * Returns undefined when that can't be known: no audit list was given, the artifacts are being
- * saved for a later run or another artifact depends on this one.
+ * Returns undefined when the gatherer must do all of its work: no audit list was given, the
+ * artifact is always gathered, the artifacts are being saved for a later run or another artifact
+ * depends on this one.
  *
  * @param {LH.Config.AnyArtifactDefn} artifactDefn
  * @param {CollectPhaseArtifactOptions} options
@@ -73,6 +74,9 @@ const phaseToPriorPhase = {
 function getAuditIdsForArtifact(artifactDefn, options) {
   const {audits, artifactDefinitions, settings} = options;
   if (!audits) return undefined;
+
+  // An artifact that is always gathered keeps its full output, whichever audits are in the run.
+  if (artifactDefn.alwaysGather) return undefined;
 
   // Artifacts saved with `-G` can be audited later with different filters.
   if (settings.gatherMode) return undefined;
@@ -143,7 +147,7 @@ async function collectPhaseArtifacts(options) {
         dependencies,
         computedCache,
         settings,
-        auditIds,
+        __internalAuditIds: auditIds,
       });
 
       if (isFinalPhase) {

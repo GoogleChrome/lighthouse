@@ -219,7 +219,7 @@ class Accessibility extends BaseGatherer {
     const driver = passContext.driver;
 
     return driver.executionContext.evaluate(runA11yChecksAndResetScroll, {
-      args: [passContext.auditIds],
+      args: [passContext.__internalAuditIds],
       useIsolation: true,
       deps: [
         axeSource,

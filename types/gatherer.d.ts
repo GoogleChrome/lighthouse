@@ -68,11 +68,11 @@ declare namespace Gatherer {
     /** The settings used for gathering. */
     settings: Config.Settings;
     /**
-     * The ids of the audits in this run that require the current artifact.
-     * Undefined if the audits are unknown, the artifacts are being saved with `-G` or another
-     * artifact depends on the current one.
+     * The ids of the audits in this run that require the current artifact. For internal use only.
+     * Undefined if the audits are unknown, the artifact is always gathered, the artifacts are being
+     * saved with `-G` or another artifact depends on the current one.
      */
-    auditIds?: string[];
+    __internalAuditIds?: string[];
   }
 
   interface GatherResult {
