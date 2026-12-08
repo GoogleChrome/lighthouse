@@ -83,6 +83,7 @@ class Stylesheets extends BaseGatherer {
       if (el) window.getComputedStyle(el);
     }, {
       args: [],
+      useIsolation: true,
     });
 
     session.off('CSS.styleSheetAdded', this._onStylesheetAdded);
