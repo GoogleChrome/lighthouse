@@ -261,6 +261,99 @@ function ignoreBuiltins(opts = {}) {
   };
 }
 
+// ASCII control characters excluding tab (\x09), LF (\x0a), and CR (\x0d).
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHAR_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/;
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHAR_RE_GLOBAL = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g;
+
+/**
+ * Collects `[start, end]` ranges of all `TaggedTemplateExpression` quasis in an ESTree AST.
+ * @param {any} node
+ * @param {Array<{start: number, end: number}>} ranges
+ */
+function collectTaggedTemplateRanges(node, ranges) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (const item of node) collectTaggedTemplateRanges(item, ranges);
+    return;
+  }
+  if (node.type === 'TaggedTemplateExpression' && node.quasi) {
+    ranges.push({start: node.quasi.start, end: node.quasi.end});
+  }
+  for (const key of Object.keys(node)) {
+    if (key === 'type' || key === 'start' || key === 'end') continue;
+    collectTaggedTemplateRanges(node[key], ranges);
+  }
+}
+
+/**
+ * Escapes raw ASCII control characters (excluding `\t`, `\n`, `\r`) inside JS
+ * string literals, untagged template literals, and comments as `\xHH`.
+ *
+ * Esbuild's `charset: 'ascii'` escapes non-ASCII (`>= 0x80`), but prints
+ * several ASCII control characters (e.g. `\x01`, `\x02` from `memoizee` inside
+ * inlined `axe-core` source) as raw bytes in string/template literals, which
+ * causes VCS and text-file tooling to classify the bundle as binary.
+ * @param {string} code
+ * @return {string}
+ */
+function escapeControlChars(code) {
+  if (!CONTROL_CHAR_RE.test(code)) return code;
+
+  /** @type {Array<{start: number, end: number, isTemplate?: boolean}>} */
+  const spans = [];
+  let hasTemplateSpan = false;
+  const ast = acorn.parse(code, {
+    ecmaVersion: 'latest',
+    sourceType: 'module',
+    onComment: (_isBlock, text, start, end) => {
+      if (CONTROL_CHAR_RE.test(text)) {
+        spans.push({start, end});
+      }
+    },
+    onToken: (token) => {
+      if (token.type.label === 'string' || token.type.label === 'template') {
+        const raw = code.slice(token.start, token.end);
+        if (CONTROL_CHAR_RE.test(raw)) {
+          const isTemplate = token.type.label === 'template';
+          if (isTemplate) hasTemplateSpan = true;
+          spans.push({start: token.start, end: token.end, isTemplate});
+        }
+      }
+    },
+  });
+
+  /** @type {Array<{start: number, end: number}>} */
+  let filteredSpans = spans;
+  if (hasTemplateSpan) {
+    /** @type {Array<{start: number, end: number}>} */
+    const taggedRanges = [];
+    collectTaggedTemplateRanges(ast, taggedRanges);
+    if (taggedRanges.length > 0) {
+      filteredSpans = spans.filter(span => {
+        if (!span.isTemplate) return true;
+        return !taggedRanges.some(r => span.start >= r.start && span.end <= r.end);
+      });
+    }
+  }
+
+  if (filteredSpans.length === 0) return code;
+  filteredSpans.sort((a, b) => a.start - b.start);
+
+  let out = '';
+  let lastIndex = 0;
+  for (const {start, end} of filteredSpans) {
+    out += code.slice(lastIndex, start);
+    out += code.slice(start, end).replace(
+      CONTROL_CHAR_RE_GLOBAL,
+      c => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`
+    );
+    lastIndex = end;
+  }
+  return out + code.slice(lastIndex);
+}
+
 /**
  * Escapes non-ASCII characters (`> 0x7f`) inside JS comments as `\uXXXX`.
  *
@@ -327,7 +420,7 @@ function generateUMD(iifeCode, moduleName) {
     'root.Lighthouse.ReportGenerator.ReportGenerator = root.Lighthouse.ReportGenerator;' :
     '';
 
-  return escapeNonAsciiComments(`(function(root, factory) {
+  return escapeControlChars(escapeNonAsciiComments(`(function(root, factory) {
   if (typeof define === "function" && define.amd) {
     define(factory);
   } else if (typeof module === "object" && module.exports) {
@@ -342,7 +435,7 @@ function generateUMD(iifeCode, moduleName) {
   ${iifeCode.replace('"use strict";\n', '')};
   return umdExports.${moduleLastName} ?? umdExports;
 }));
-`);
+`));
 }
 
 /**
@@ -732,6 +825,7 @@ function postprocess(options = {}) {
         }
 
         code = escapeNonAsciiComments(code);
+        code = escapeControlChars(code);
         const twoByteMatch = /[\u0100-\uffff]/.exec(code);
         if (twoByteMatch) {
           const {line, column} = acorn.getLineInfo(code, twoByteMatch.index);
@@ -739,6 +833,15 @@ function postprocess(options = {}) {
           throw new Error(
             `Unexpected character > 0xff (\\u${hex}) at ${codeFile.path}:${line}:${column}; ` +
             'this widens the V8 script source buffer to 2-byte UTF-16'
+          );
+        }
+        const controlCharMatch = CONTROL_CHAR_RE.exec(code);
+        if (controlCharMatch) {
+          const {line, column} = acorn.getLineInfo(code, controlCharMatch.index);
+          const hex = controlCharMatch[0].charCodeAt(0).toString(16).padStart(2, '0');
+          throw new Error(
+            `Unexpected ASCII control character (\\x${hex}) at ${codeFile.path}:${line}:${column}` +
+            '; raw control bytes cause VCS/text-file tooling to treat the bundle as binary'
           );
         }
 
@@ -798,6 +901,7 @@ export {
   bulkLoader,
   replaceModules,
   ignoreBuiltins,
+  escapeControlChars,
   escapeNonAsciiComments,
   umd,
   lighthouseShimPlugin,

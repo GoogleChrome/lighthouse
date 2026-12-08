@@ -6,10 +6,10 @@ The original Python script is located in the `ards-project/ard-spec` repository:
 - **Upstream Repository**: https://github.com/ards-project/ard-spec
 - **Source Script**: `conformance/bin/conformance-test`
 - **Schema**: `spec/schemas/ard-entry.schema.json` (`$defs/ArdManifest` and `$defs/ArdEntry`)
-- **Pinned Commit SHA**: `f073b1ea9b01a5f068d0b0986426f2ea49fa30b2`
+- **Pinned Commit SHA**: `03063a3c15a16ddf26e9772211b73fec1883590a`
 - **Reviewed Upstream Files** (SHA-256 of the upstream content the port was last verified against; maintained by `yarn update:ard-spec --ack-port`, do not edit by hand):
-  - `conformance/bin/conformance-test`: `428b6cc17e8bb76c796c79b30953a02d70e92a6a9da8d0ef43027f7e968c1c7c`
-  - `spec/ard.md`: `6d11107b60ff962d636c2bb66bf242d2c5d4f47eb0fbbec3b498deb3db771b78`
+  - `conformance/bin/conformance-test`: `ee37cab8c79f3995c1c9d4b9ddbac9cac95d699c273bed0781333850bf119e91`
+  - `spec/ard.md`: `a2e54a04ac6a2093ed4fdefea7c0be1b05cdfa0fbac01d41dd9dabb29c21674a`
 
 ## Modifications for Lighthouse:
 While the validation rules and test suite maintain 1:1 parity with the reference suite, the following adaptations were made for Lighthouse integration:
