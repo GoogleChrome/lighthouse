@@ -684,6 +684,30 @@ describe('ReportUIFeatures', () => {
       expect(getHtmlMock).toHaveBeenCalled();
       expect(onSaveFileOverride).toHaveBeenCalled();
     });
+
+    it('save-gist option enabled if callback present and disabled on success', async () => {
+      let container = render(sampleResults);
+      const getSaveGistEl = () => dom.find('a[data-action="save-gist"]', container);
+      expect(getSaveGistEl().getAttribute('disabled')).toEqual('true');
+
+      const onSaveGist = jestMock.fn()
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce('gist-123');
+      container = render(sampleResults, {onSaveGist});
+      expect(getSaveGistEl().getAttribute('disabled')).toBeNull();
+
+      // Failed save keeps the menu item enabled.
+      getSaveGistEl().click();
+      await Promise.resolve();
+      expect(onSaveGist).toHaveBeenCalledTimes(1);
+      expect(getSaveGistEl().getAttribute('disabled')).toBeNull();
+
+      // Successful save disables the menu item.
+      getSaveGistEl().click();
+      await Promise.resolve();
+      expect(onSaveGist).toHaveBeenCalledTimes(2);
+      expect(getSaveGistEl().getAttribute('disabled')).toEqual('true');
+    });
   });
 
   describe('fireworks', () => {
