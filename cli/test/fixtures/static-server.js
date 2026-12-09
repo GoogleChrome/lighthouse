@@ -16,7 +16,13 @@ import mime from 'mime-types';
 
 import {LH_ROOT} from '../../../shared/root.js';
 
-const HEADER_SAFELIST = new Set(['x-robots-tag', 'link', 'content-security-policy', 'set-cookie']);
+const HEADER_SAFELIST = new Set([
+  'x-robots-tag',
+  'link',
+  'content-security-policy',
+  'cross-origin-opener-policy',
+  'set-cookie',
+]);
 const wasInvokedDirectly = import.meta.main;
 
 class Server {
