@@ -27,6 +27,7 @@ import * as td from 'testdouble';
 import {SnapshotState, toMatchSnapshot, toMatchInlineSnapshot} from 'jest-snapshot';
 
 import {LH_ROOT} from '../../../shared/root.js';
+import log from '../../lib/lighthouse-logger.js';
 import './expect-setup.js';
 import {timers} from './fake-timers.js';
 
@@ -188,6 +189,7 @@ const rootHooks = {
   /** @this {Mocha.Context} */
   afterEach() {
     jestMocker.restoreAllMocks();
+    log.setLevel('silent');
     if (initialDebugNamespaces) {
       debug.enable(initialDebugNamespaces);
     } else {
