@@ -650,7 +650,6 @@ describe('waitForFullyLoaded() continuous critical network idle', () => {
     const {loadPromise, waitForLoadEvent, waitForNetworkIdle, waitForCPUIdle} =
       startWait(session, networkMonitor);
 
-    session.on.findListener('Page.domContentEventFired')();
     timers.advanceTimersByTime(5250);
     waitForLoadEvent.mockResolve();
     waitForNetworkIdle.mockResolve();
@@ -663,13 +662,12 @@ describe('waitForFullyLoaded() continuous critical network idle', () => {
     expect(await loadPromise).toMatchObject({timedOut: false});
   });
 
-  it('waits for delayed critical request after DCL + 1000ms (no early latch)', async () => {
+  it('waits for delayed critical request after 1000ms (no early latch)', async () => {
     const session = createMockSession();
     const networkMonitor = createFakeNetworkMonitor(true);
     const {loadPromise, waitForLoadEvent, waitForNetworkIdle, waitForCPUIdle} =
       startWait(session, networkMonitor);
 
-    session.on.findListener('Page.domContentEventFired')();
     timers.advanceTimersByTime(1500);
     networkMonitor.setCriticalIdle(false);
 
@@ -699,7 +697,6 @@ describe('waitForFullyLoaded() continuous critical network idle', () => {
     const {loadPromise, waitForLoadEvent, waitForNetworkIdle, waitForCPUIdle} =
       startWait(session, networkMonitor);
 
-    session.on.findListener('Page.domContentEventFired')();
     timers.advanceTimersByTime(4800);
     networkMonitor.setCriticalIdle(false);
     timers.advanceTimersByTime(200);
@@ -710,6 +707,8 @@ describe('waitForFullyLoaded() continuous critical network idle', () => {
     await flushMicrotasks();
     expect(waitForCPUIdle).not.toHaveBeenCalled();
 
+    // Repeated idle emissions from non-critical requests do not reset the countdown.
+    networkMonitor.setCriticalIdle(true);
     timers.advanceTimersByTime(700);
     await flushMicrotasks();
     expect(waitForCPUIdle).not.toHaveBeenCalled();
@@ -723,26 +722,29 @@ describe('waitForFullyLoaded() continuous critical network idle', () => {
     expect(loadPromise).toBeDone();
   });
 
-  it('resets critical idle on main-frame navigation but ignores subframe navigation', async () => {
+  it('resets to full threshold if critical traffic resumes during quiet window', async () => {
     const session = createMockSession();
     const networkMonitor = createFakeNetworkMonitor(true);
     const {loadPromise, waitForLoadEvent, waitForNetworkIdle, waitForCPUIdle} =
       startWait(session, networkMonitor);
 
-    const dclListener = session.on.findListener('Page.domContentEventFired');
-    const navListener = session.on.findListener('Page.frameNavigated');
-    dclListener();
-    timers.advanceTimersByTime(1500);
-
-    navListener({frame: {id: 'sub', parentId: 'main'}});
-    navListener({frame: {id: 'main'}});
-
+    timers.advanceTimersByTime(4800);
+    networkMonitor.setCriticalIdle(false);
+    timers.advanceTimersByTime(200);
+    networkMonitor.setCriticalIdle(true);
+    timers.advanceTimersByTime(400);
     waitForLoadEvent.mockResolve();
     waitForNetworkIdle.mockResolve();
     await flushMicrotasks();
     expect(waitForCPUIdle).not.toHaveBeenCalled();
 
-    dclListener();
+    // 600ms remaining; another critical request arrives after 300ms.
+    timers.advanceTimersByTime(300);
+    networkMonitor.setCriticalIdle(false);
+    timers.advanceTimersByTime(200);
+    networkMonitor.setCriticalIdle(true);
+
+    // Must wait the full 1000ms again, not the old 600ms remaining.
     timers.advanceTimersByTime(950);
     await flushMicrotasks();
     expect(waitForCPUIdle).not.toHaveBeenCalled();
@@ -763,7 +765,6 @@ describe('waitForFullyLoaded() continuous critical network idle', () => {
     const {loadPromise, waitForLoadEvent, waitForNetworkIdle, waitForCPUIdle} =
       startWait(session, networkMonitor, {}, controller.signal);
 
-    session.on.findListener('Page.domContentEventFired')();
     waitForLoadEvent.mockResolve();
     waitForNetworkIdle.mockResolve();
     await flushMicrotasks();

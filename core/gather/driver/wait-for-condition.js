@@ -221,122 +221,95 @@ function waitForNetworkIdle(session, networkMonitor, networkQuietOptions) {
 }
 
 /**
- * Continuously tracks network idle state after DCL (unlike `waitForNetworkIdle`, which latches
- * the first quiet window permanently). `waitForQuiet()` resolves once the network has remained
- * continuously idle for `networkQuietThresholdMs` after DCL (immediately if already satisfied).
- * @param {LH.Gatherer.ProtocolSession} session
+ * Continuously tracks network idle state (unlike `waitForNetworkIdle`, which latches the first
+ * quiet window permanently). `waitForQuiet()` resolves once the network has remained continuously
+ * idle for `networkQuietThresholdMs` (immediately if already satisfied).
+ *
+ * Callers are expected to await DCL (e.g. via `resolveOnNetworkIdle` with a longer threshold)
+ * before calling `waitForQuiet()`.
  * @param {NetworkMonitor} networkMonitor
  * @param {{networkQuietThresholdMs: number, busyEvent: NetworkMonitorEvent, idleEvent: NetworkMonitorEvent, isIdle(recorder: NetworkMonitor): boolean}} networkQuietOptions
  * @return {{waitForQuiet: () => Promise<void>, cancel: () => void}}
  */
-function createContinuousNetworkIdleWaiter(session, networkMonitor, networkQuietOptions) {
+function createContinuousNetworkIdleWaiter(networkMonitor, networkQuietOptions) {
   const {networkQuietThresholdMs, busyEvent, idleEvent, isIdle} = networkQuietOptions;
 
-  let hasDCLFired = false;
   /** @type {number|null} */
-  let idleSince = null;
-  let canceled = false;
+  let idleSince = isIdle(networkMonitor) ? performance.now() : null;
+  /** @type {NodeJS.Timeout|undefined} */
+  let idleTimeout;
   /** @type {(() => void)|null} */
-  let wakeWaiter = null;
+  let resolveWait = null;
+  /** @type {((err: Error) => void)|null} */
+  let rejectWait = null;
+  let canceled = false;
 
-  const notifyChange = () => {
-    if (wakeWaiter) {
-      const wake = wakeWaiter;
-      wakeWaiter = null;
-      wake();
-    }
-  };
-
-  /** @param {number} [timeoutMs] */
-  const waitForChangeOrTimeout = timeoutMs => new Promise(resolve => {
-    /** @type {NodeJS.Timeout|undefined} */
-    let timer;
-    const done = () => {
-      if (timer) clearTimeout(timer);
-      if (wakeWaiter === done) wakeWaiter = null;
-      resolve(undefined);
-    };
-    wakeWaiter = done;
-    if (timeoutMs !== undefined) {
-      timer = setTimeout(done, Math.max(0, timeoutMs));
-    }
-  });
-
-  const onDomContentLoaded = () => {
-    if (canceled) return;
-    hasDCLFired = true;
-    if (isIdle(networkMonitor)) {
-      if (idleSince === null) idleSince = performance.now();
-    } else {
-      idleSince = null;
-    }
-    notifyChange();
-  };
-
-  /** @param {LH.Crdp.Page.FrameNavigatedEvent} [event] */
-  const onFrameNavigated = event => {
-    if (canceled) return;
-    if (event?.frame?.parentId) return;
-    hasDCLFired = false;
-    idleSince = null;
-    notifyChange();
+  /** @param {number} delayMs */
+  const scheduleResolve = delayMs => {
+    clearTimeout(idleTimeout);
+    idleTimeout = setTimeout(() => {
+      const resolve = resolveWait;
+      resolveWait = null;
+      rejectWait = null;
+      cancel();
+      resolve?.();
+    }, Math.max(0, delayMs));
   };
 
   const onIdle = () => {
-    if (canceled) return;
-    if (hasDCLFired && idleSince === null) {
-      idleSince = performance.now();
-      notifyChange();
-    }
+    if (canceled || idleSince !== null) return;
+    idleSince = performance.now();
+    if (resolveWait) scheduleResolve(networkQuietThresholdMs);
   };
 
   const onBusy = () => {
     if (canceled) return;
     idleSince = null;
-    notifyChange();
+    clearTimeout(idleTimeout);
+    idleTimeout = undefined;
   };
 
-  const logStatus = createNetworkIdleStatusLogger(networkMonitor, () => hasDCLFired);
+  const logStatus = createNetworkIdleStatusLogger(networkMonitor, () => true);
 
-  session.on('Page.domContentEventFired', onDomContentLoaded);
-  session.on('Page.frameNavigated', onFrameNavigated);
   networkMonitor.on(idleEvent, onIdle);
   networkMonitor.on(busyEvent, onBusy);
-  networkMonitor.on('requeststarted', logStatus);
-  networkMonitor.on('requestfinished', logStatus);
-  networkMonitor.on(busyEvent, logStatus);
 
   const cancel = () => {
     if (canceled) return;
     canceled = true;
-    session.off('Page.domContentEventFired', onDomContentLoaded);
-    session.off('Page.frameNavigated', onFrameNavigated);
+    clearTimeout(idleTimeout);
+    idleTimeout = undefined;
     networkMonitor.removeListener(idleEvent, onIdle);
     networkMonitor.removeListener(busyEvent, onBusy);
     networkMonitor.removeListener('requeststarted', logStatus);
     networkMonitor.removeListener('requestfinished', logStatus);
     networkMonitor.removeListener(busyEvent, logStatus);
-    notifyChange();
+    const reject = rejectWait;
+    resolveWait = null;
+    rejectWait = null;
+    reject?.(new Error('Wait for network idle canceled'));
   };
 
-  const waitForQuiet = async () => {
-    while (!canceled) {
-      if (!hasDCLFired || idleSince === null) {
-        await waitForChangeOrTimeout();
-        continue;
-      }
+  const waitForQuiet = () => {
+    if (canceled) return Promise.reject(new Error('Wait for network idle canceled'));
 
-      const remainingMs = networkQuietThresholdMs - (performance.now() - idleSince);
-      if (remainingMs > 0) {
-        await waitForChangeOrTimeout(remainingMs);
-        continue;
-      }
-
+    const remainingMs = idleSince === null ?
+      networkQuietThresholdMs :
+      networkQuietThresholdMs - (performance.now() - idleSince);
+    if (idleSince !== null && remainingMs <= 0) {
       cancel();
-      return;
+      return Promise.resolve();
     }
 
-    throw new Error('Wait for network idle canceled');
+    networkMonitor.on('requeststarted', logStatus);
+    networkMonitor.on('requestfinished', logStatus);
+    networkMonitor.on(busyEvent, logStatus);
+
+    return new Promise((resolve, reject) => {
+      resolveWait = () => resolve(undefined);
+      rejectWait = reject;
+      if (idleSince !== null) scheduleResolve(remainingMs);
+    });
   };
 
   return {waitForQuiet, cancel};
@@ -595,7 +568,7 @@ async function waitForFullyLoaded(session, networkMonitor, options, signal) {
       isIdle: recorder => recorder.isCriticalIdle(),
     });
   const continuousCriticalWaiter = trackCriticalContinuously ?
-    createContinuousNetworkIdleWaiter(session, networkMonitor, {
+    createContinuousNetworkIdleWaiter(networkMonitor, {
       networkQuietThresholdMs: effectiveCriticalQuietThresholdMs,
       busyEvent: 'network-critical-busy',
       idleEvent: 'network-critical-idle',
