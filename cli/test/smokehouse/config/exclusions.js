@@ -80,8 +80,6 @@ const exclusions = {
 for (const array of Object.values(exclusions)) {
   // glitch is gone.
   array.push('issues-mixed-content');
-  // https://csp.withgoogle.com/docs/index.html is down
-  array.push('origin-isolation-coop-present');
 }
 
 export default exclusions;
