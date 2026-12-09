@@ -115,6 +115,16 @@ class Runner {
         fullPageScreenshot = undefined;
       }
 
+      // Redact extraHeaders values so credentials (e.g. Authorization, Cookie)
+      // are not leaked into serialized LHR JSON or standalone HTML reports.
+      /** @type {LH.Config.Settings} */
+      const configSettings = settings.extraHeaders ? {
+        ...settings,
+        extraHeaders: Object.fromEntries(
+          Object.keys(settings.extraHeaders).map(key => [key, '[REDACTED]'])
+        ),
+      } : settings;
+
       /** @type {LH.RawIcu<LH.Result>} */
       const i18nLhr = {
         lighthouseVersion,
@@ -134,7 +144,7 @@ class Runner {
           credits,
         },
         audits: auditResultsById,
-        configSettings: settings,
+        configSettings,
         categories,
         categoryGroups: resolvedConfig.groups || undefined,
         stackPacks: stackPacks.getStackPacks(artifacts.Stacks),

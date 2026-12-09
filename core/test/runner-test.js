@@ -1005,4 +1005,46 @@ describe('Runner', () => {
     );
     assert.strictEqual(withArd.lhr.environment.credits['ard'], '0.91 (03063a3)');
   });
+
+  it('redacts extraHeaders values in LHR and reports without mutating settings', async () => {
+    const baseArtifacts = assetSaver.loadArtifacts(
+      moduleDir + '/fixtures/artifacts/empty-artifacts/'
+    );
+    const {resolvedConfig} = await initializeConfig('navigation', {
+      audits: [],
+      settings: {
+        output: ['json', 'html'],
+        extraHeaders: {
+          'Authorization': 'Bearer super-secret-token',
+          'Cookie': 'session=secret-cookie',
+          'X-Custom-Key': 'custom-secret',
+        },
+      },
+    });
+
+    const {lhr, report} = await Runner.audit(baseArtifacts, {
+      resolvedConfig,
+      computedCache: new Map(),
+    });
+
+    expect(lhr.configSettings.extraHeaders).toEqual({
+      'Authorization': '[REDACTED]',
+      'Cookie': '[REDACTED]',
+      'X-Custom-Key': '[REDACTED]',
+    });
+
+    // Ensure the original settings object was not mutated.
+    expect(resolvedConfig.settings.extraHeaders).toEqual({
+      'Authorization': 'Bearer super-secret-token',
+      'Cookie': 'session=secret-cookie',
+      'X-Custom-Key': 'custom-secret',
+    });
+
+    // Ensure secrets do not appear in JSON or HTML report outputs.
+    for (const reportStr of report) {
+      expect(reportStr).not.toContain('super-secret-token');
+      expect(reportStr).not.toContain('secret-cookie');
+      expect(reportStr).not.toContain('custom-secret');
+    }
+  });
 });
