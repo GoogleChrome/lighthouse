@@ -18,7 +18,10 @@ describe('Performance: server-response-time audit', () => {
       requestId: 'NAVIGATION_ID',
       timing: {receiveHeadersEnd: 830, sendEnd: 200},
     };
-    const trace = createTestTrace({networkRecords: [mainResource]});
+    const trace = createTestTrace({
+      networkRecords: [mainResource],
+      topLevelTasks: [{ts: 0, duration: 100}],
+    });
 
     const artifacts = {
       Trace: trace,
@@ -50,7 +53,10 @@ describe('Performance: server-response-time audit', () => {
       requestId: 'NAVIGATION_ID',
       timing: {receiveHeadersEnd: 400, sendEnd: 200},
     };
-    const trace = createTestTrace({networkRecords: [mainResource]});
+    const trace = createTestTrace({
+      networkRecords: [mainResource],
+      topLevelTasks: [{ts: 0, duration: 100}],
+    });
 
     const artifacts = {
       Trace: trace,
@@ -81,7 +87,10 @@ describe('Performance: server-response-time audit', () => {
         {name: 'X-ResponseMs', value: '1234'},
       ],
     };
-    const trace = createTestTrace({networkRecords: [mainResource]});
+    const trace = createTestTrace({
+      networkRecords: [mainResource],
+      topLevelTasks: [{ts: 0, duration: 100}],
+    });
 
     const artifacts = {
       Trace: trace,

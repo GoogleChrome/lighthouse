@@ -54,6 +54,9 @@ async function buildStaticServerBundle() {
     format: 'cjs',
     bundle: true,
     minify: false,
+    define: {
+      'import.meta.main': 'false',
+    },
     plugins: [
       plugins.bulkLoader([
         plugins.partialLoaders.inlineFs({verbose: Boolean(process.env.DEBUG)}),

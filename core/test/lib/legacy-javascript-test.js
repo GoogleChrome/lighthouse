@@ -133,7 +133,7 @@ describe('detectLegacyJavaScript', () => {
     const map = {
       version: 3,
       sources: ['node_modules/blah/blah/es.string.repeat.js'],
-      mappings: 'blah',
+      mappings: '',
     };
     const script = {code: 'blah blah', map};
     const results = getResults([script]);
@@ -148,7 +148,7 @@ describe('detectLegacyJavaScript', () => {
     const map = {
       version: 3,
       sources: ['node_modules/blah/blah/es6.string.repeat.js'],
-      mappings: 'blah',
+      mappings: '',
     };
     const script = {
       code: 'some code;\nString.prototype.repeat = function() {}',
@@ -171,7 +171,7 @@ describe('detectLegacyJavaScript', () => {
         'node_modules/esnext.array.find-last/index.js',
         'node_modules/es.object.entries/index.js',
       ],
-      mappings: 'blah',
+      mappings: '',
     };
     const script = {
       code: '// blah blah blah',
