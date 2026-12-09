@@ -102,6 +102,8 @@ class NetworkRecorder extends RequestEventEmitter {
     const redirectedRequest = new NetworkRequest();
 
     redirectedRequest.onRequestWillBeSent(modifiedData);
+    redirectedRequest.sessionId = event.sessionId;
+    redirectedRequest.sessionTargetType = event.targetType;
     originalRequest.onRedirectResponse(data);
     log.verbose('network', `${originalRequest.url} redirected to ${redirectedRequest.url}`);
 
@@ -222,7 +224,7 @@ class NetworkRecorder extends RequestEventEmitter {
    * @param {(request: NetworkRequest) => boolean} isDetached
    */
   _finishDetachedRequests(isDetached) {
-    for (const request of this.getRawRecords()) {
+    for (const request of this._records) {
       if (!request.isValid || request.finished || !isDetached(request)) continue;
       log.verbose('network', `${request.url} detached`);
       request.onDetached();

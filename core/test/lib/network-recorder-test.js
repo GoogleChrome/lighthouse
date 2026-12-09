@@ -720,6 +720,46 @@ describe('network recorder', function() {
       expect(records[2].networkEndTime).toBeGreaterThanOrEqual(records[2].networkRequestTime);
     });
 
+    it('should finish an inflight redirect of a detached target', () => {
+      const devtoolsLog = networkRecordsToDevtoolsLog([
+        {requestId: '1', url: 'http://example.com', frameId: 'main', sessionId: 'root'},
+        {
+          requestId: '2',
+          url: 'http://worker.com/a',
+          sessionId: 'worker',
+          sessionTargetType: 'worker',
+        },
+        {
+          requestId: '2:redirect',
+          url: 'http://worker.com/b',
+          sessionId: 'worker',
+          sessionTargetType: 'worker',
+        },
+      ]).filter(entry => {
+        // The redirect destination never gets a response before the worker goes away.
+        return entry.sessionId !== 'worker' || entry.method === 'Network.requestWillBeSent';
+      });
+      devtoolsLog.push({
+        method: 'Target.detachedFromTarget',
+        params: {sessionId: 'worker'},
+        targetType: 'page',
+        sessionId: 'root',
+      });
+
+      const records = NetworkRecorder.recordsFromLogs(devtoolsLog);
+      expect(records).toMatchObject([
+        {url: 'http://example.com', finished: true, failed: false},
+        {url: 'http://worker.com/a', finished: true, failed: false},
+        {
+          url: 'http://worker.com/b',
+          finished: true,
+          failed: true,
+          sessionId: 'worker',
+          sessionTargetType: 'worker',
+        },
+      ]);
+    });
+
     it('should finish inflight requests of a removed frame', () => {
       const devtoolsLog = getInflightDevtoolsLog();
       devtoolsLog.push({
