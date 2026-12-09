@@ -5,6 +5,7 @@
  */
 
 import { Result as AuditResult } from "../../types/lhr/audit-result";
+import LhrResult from "../../types/lhr/lhr";
 
 declare namespace Renderer {
   function renderReport(lhr: AuditResult, options?: Options): HTMLElement;
@@ -46,6 +47,12 @@ declare namespace Renderer {
      * data, which can be gotten from the artifacts.
      */
     onViewTrace?: () => void;
+    /**
+     * If defined, enables the `Save as Gist` option in the dropdown menu (when visible),
+     * and calls this callback when clicked. Return a truthy gist ID on success to disable
+     * the menu item after saving.
+     */
+    onSaveGist?: (lhr: LhrResult) => Promise<string|undefined>;
   }
 }
 
