@@ -176,7 +176,7 @@ describe('Performance: layout-shifts audit', () => {
     for (const item of auditResult.details.items) {
       expect(item.node.type).toEqual('text');
       expect(item.node.value)
-        .toBeDisplayString('Element not found (it may have been removed from the page)');
+        .toBeDisplayString('Element not found (may have been removed)');
     }
     expect(auditResult.details.items.map(item => item.score)).toEqual([0.3, 0.1]);
   });

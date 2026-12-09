@@ -73,7 +73,7 @@ describe('CLSCulpritsInsight audit', () => {
     expect(foundRow.score).toEqual(0.3);
     expect(missingRow.node.type).toEqual('text');
     expect(missingRow.node.value)
-      .toBeDisplayString('Element not found (it may have been removed from the page)');
+      .toBeDisplayString('Element not found (may have been removed)');
     expect(missingRow.score).toEqual(0.1);
   });
 });
