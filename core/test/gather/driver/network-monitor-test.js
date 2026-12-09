@@ -329,6 +329,31 @@ describe('NetworkMonitor', () => {
       expect(monitor.isCriticalIdle()).toBe(true);
     });
 
+    it('should not wait on inflight requests of a detached target', async () => {
+      const iframeSession = mockAttachingSession({id: 'iframe1', targetType: 'iframe'});
+      await targetManager._onSessionAttached(iframeSession.asCdpSession());
+      const iframeDispatch = createSessionDispatch(iframeSession);
+
+      const iframeLog = networkRecordsToDevtoolsLog([
+        {requestId: '5', url: 'http://3p.example.com', frameId: 'OOPIF'},
+        {requestId: '6', url: 'http://3p.example.com/css', frameId: 'OOPIF'},
+        {requestId: '7', url: 'http://3p.example.com/js', frameId: 'OOPIF'},
+      ]);
+      for (const message of iframeLog) {
+        if (message.method !== 'Network.loadingFinished') iframeDispatch(message);
+      }
+      expect(monitor.isIdle()).toBe(false);
+      expect(monitor.is2Idle()).toBe(false);
+
+      statusLog = [];
+      rootDispatch({method: 'Target.detachedFromTarget', params: {sessionId: 'iframe1'}});
+      expect(monitor.isIdle()).toBe(true);
+      expect(monitor.is2Idle()).toBe(true);
+      expect(monitor.getInflightRequests()).toHaveLength(0);
+      expect(statusLog).toContain('network-2-idle');
+      expect(statusLog).toContain('networkidle');
+    });
+
     it('should capture single low-pri request state in getters', () => {
       const startMessage = devtoolsLog.find(event => event.method === 'Network.requestWillBeSent');
       if (!startMessage || startMessage.method !== 'Network.requestWillBeSent') throw tscErr;
