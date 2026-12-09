@@ -20,6 +20,7 @@
 import fs from 'fs';
 
 import path from 'path';
+import debug from 'debug';
 import {expect} from 'expect';
 import * as jestMock from 'jest-mock';
 import * as td from 'testdouble';
@@ -56,6 +57,11 @@ process.env.TZ = 'UTC';
 
 // Expected to be set by lh-env.js
 process.env.NODE_ENV = 'test';
+
+// Capture initial debug namespaces (e.g. from DEBUG env var) so tests that call
+// `log.setLevel(...)` cannot leak logger state into subsequent tests.
+const initialDebugNamespaces = debug.disable();
+if (initialDebugNamespaces) debug.enable(initialDebugNamespaces);
 
 global.expect = expect;
 
@@ -182,6 +188,11 @@ const rootHooks = {
   /** @this {Mocha.Context} */
   afterEach() {
     jestMocker.restoreAllMocks();
+    if (initialDebugNamespaces) {
+      debug.enable(initialDebugNamespaces);
+    } else {
+      debug.disable();
+    }
 
     if (!this.currentTest) throw new Error('unexpected value');
 

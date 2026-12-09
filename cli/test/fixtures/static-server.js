@@ -11,9 +11,6 @@ import http from 'http';
 import zlib from 'zlib';
 import path from 'path';
 import fs from 'fs';
-import {parse as parseQueryString} from 'querystring';
-import {parse as parseURL} from 'url';
-import {URLSearchParams} from 'url';
 
 import mime from 'mime-types';
 
@@ -93,10 +90,9 @@ class Server {
    * @param {http.ServerResponse} response
    */
   _requestHandler(request, response) {
-    const requestUrl = parseURL(request.url);
+    const requestUrl = new URL(request.url, 'http://localhost');
     this._updateRequestUrls(request);
     const filePath = requestUrl.pathname;
-    const queryString = requestUrl.search && parseQueryString(requestUrl.search.slice(1));
     let absoluteFilePath = path.join(this.baseDir, filePath);
     if (this._port === 10503 && filePath === '/llms.txt') {
       absoluteFilePath = path.join(this.baseDir, 'agentic/llms-invalid.txt');
@@ -126,8 +122,8 @@ class Server {
 
       let delay = 0;
       let useGzip = false;
-      if (queryString) {
-        const params = new URLSearchParams(queryString);
+      if (requestUrl.search) {
+        const params = requestUrl.searchParams;
         // set document status-code
         if (params.has('status_code')) {
           statusCode = parseInt(params.get('status_code'), 10);
