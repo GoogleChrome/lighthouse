@@ -68,6 +68,23 @@ describe('waitForFullyLoaded (real Chrome)', function() {
         }, 3000);
         return;
       }
+      if (req.url?.startsWith('/beacon')) {
+        res.writeHead(200, {'Content-Type': 'text/plain; charset=utf-8'});
+        res.end('ok');
+        return;
+      }
+      if (req.url === '/periodic-beacons') {
+        res.writeHead(200, {'Content-Type': 'text/html'});
+        res.end(`<!doctype html>
+          <h1>Periodic Beacons Page</h1>
+          <script>
+            window.__beaconCount = 0;
+            setInterval(() => {
+              fetch('/beacon?n=' + (++window.__beaconCount));
+            }, 2500);
+          </script>`);
+        return;
+      }
       if (req.url === '/delayed-lcp') {
         res.writeHead(200, {'Content-Type': 'text/html'});
         res.end(`<!doctype html>
@@ -170,5 +187,30 @@ describe('waitForFullyLoaded (real Chrome)', function() {
     expect(elapsed).toBeGreaterThanOrEqual(7000);
     expect(finishTime - imageLoadedTime).toBeLessThan(4000);
     expect(elapsed).toBeLessThan(15000);
+  });
+
+  it('settles promptly with periodic High-priority beacons in observed mode', async () => {
+    const {port} = /** @type {import('node:net').AddressInfo} */ (server.address());
+
+    const start = performance.now();
+    const {warnings} = await gotoURL(driver, `http://127.0.0.1:${port}/periodic-beacons`, {
+      waitUntil: ['fcp', 'load'],
+      throttlingMethod: 'provided',
+      pauseAfterFcpMs: 5250,
+      pauseAfterLoadMs: 5250,
+      networkQuietThresholdMs: 5250,
+      cpuQuietThresholdMs: 5250,
+      maxWaitForLoad: 15000,
+    });
+    const elapsed = performance.now() - start;
+
+    const beaconCount = await page.evaluate(
+      () => Number(/** @type {any} */ (globalThis).__beaconCount)
+    );
+    // Beacons fire every 2.5s, which would reset a 5.25s critical-idle timer until maxWaitForLoad.
+    // With the 1s bounded critical quiet threshold, navigation settles shortly after 5.25s.
+    expect(beaconCount).toBeGreaterThanOrEqual(2);
+    expect(warnings).toEqual([]);
+    expect(elapsed).toBeLessThan(12000);
   });
 });
