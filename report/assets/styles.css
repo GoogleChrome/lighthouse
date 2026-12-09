@@ -1555,11 +1555,20 @@
 }
 
 @media print {
+  .lh-vars {
+    --audit-group-margin-bottom: calc(var(--default-padding) * 3);
+    --category-padding: calc(var(--default-padding) * 3) var(--edge-gap-padding) calc(var(--default-padding) * 2);
+  }
   body {
     -webkit-print-color-adjust: exact; /* print background colors */
   }
   .lh-container {
     display: block;
+    container-type: normal;
+  }
+  .lh-max-viewport {
+    display: block;
+    min-height: auto;
   }
   .lh-report {
     margin-left: 0;
@@ -1568,9 +1577,36 @@
   .lh-categories {
     margin-top: 0;
   }
-  .lh-buttons, .lh-highlighter {
-    /* hide stickyheader marker when printing. crbug.com/41486992 */
+  .lh-buttons,
+  .lh-highlighter,
+  .lh-metricfilter,
+  .lh-metrics-toggle__label,
+  .lh-clump-toggle,
+  .lh-chevron-container {
+    /* hide interactive-only UI and stickyheader marker when printing. crbug.com/41486992 */
     display: none;
+  }
+  .lh-category-wrapper {
+    border-bottom: 0;
+  }
+  .lh-category-wrapper + .lh-category-wrapper {
+    break-before: page;
+  }
+  .lh-category-header,
+  .lh-audit-group--metrics,
+  .lh-metric,
+  .lh-filmstrip,
+  .lh-footer,
+  .lh-table tr,
+  .lh-audit:not(:has(details[open])) {
+    break-inside: avoid;
+  }
+  .lh-audit-group__header,
+  .lh-audit summary {
+    break-after: avoid;
+  }
+  .lh-table thead th {
+    position: static;
   }
 }
 
