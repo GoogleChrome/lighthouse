@@ -13,20 +13,20 @@ const expectations = {
     InspectorIssues: {
       mixedContentIssue: {
         0: {
-          resourceType: 'Image',
-          resolutionStatus: 'MixedContentAutomaticallyUpgraded',
-          insecureURL: 'http://cdn.glitch.com/446ca0ec-cc52-4774-889a-6dc040eac6ef%2Fpuppy.jpg?v=1600261043278',
-          mainResourceURL: 'https://passive-mixed-content.glitch.me/',
+          resourceType: 'Script',
+          resolutionStatus: 'MixedContentBlocked',
+          insecureURL: 'http://googlesamples.github.io/web-fundamentals/fundamentals/security/prevent-mixed-content/simple-example.js',
+          mainResourceURL: 'https://googlesamples.github.io/web-fundamentals/fundamentals/security/prevent-mixed-content/simple-example.html',
           request: {
-            url: 'http://cdn.glitch.com/446ca0ec-cc52-4774-889a-6dc040eac6ef%2Fpuppy.jpg?v=1600261043278',
+            url: 'http://googlesamples.github.io/web-fundamentals/fundamentals/security/prevent-mixed-content/simple-example.js',
           },
         },
       },
     },
   },
   lhr: {
-    requestedUrl: 'https://passive-mixed-content.glitch.me/',
-    finalDisplayedUrl: 'https://passive-mixed-content.glitch.me/',
+    requestedUrl: 'https://googlesamples.github.io/web-fundamentals/fundamentals/security/prevent-mixed-content/simple-example.html',
+    finalDisplayedUrl: 'https://googlesamples.github.io/web-fundamentals/fundamentals/security/prevent-mixed-content/simple-example.html',
     audits: {
       'is-on-https': {
         score: 0,
