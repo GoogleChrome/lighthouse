@@ -25,6 +25,7 @@ import {ExecutionContext} from './execution-context.js';
  * @prop {number} pauseAfterFcpMs
  * @prop {number} pauseAfterLoadMs
  * @prop {number} networkQuietThresholdMs
+ * @prop {number} [criticalNetworkQuietThresholdMs]
  * @prop {number} cpuQuietThresholdMs
  * @prop {number} maxWaitForLoadedMs
  * @prop {number|undefined} maxWaitForFcpMs
@@ -116,6 +117,31 @@ function waitForFcp(session, pauseAfterFcpMs, maxWaitForFcpMs) {
 }
 
 /**
+ * Creates a verbose logging listener for network idle debugging.
+ * @param {NetworkMonitor} networkMonitor
+ * @param {() => boolean} getHasDCLFired
+ * @return {() => void}
+ */
+function createNetworkIdleStatusLogger(networkMonitor, getHasDCLFired) {
+  return () => {
+    if (!getHasDCLFired()) {
+      log.verbose('waitFor', 'Waiting on DomContentLoaded');
+      return;
+    }
+
+    const inflightRecords = networkMonitor.getInflightRequests();
+    // If there are more than 20 inflight requests, load is still in full swing.
+    // Wait until it calms down a bit to be a little less spammy.
+    if (log.isVerbose() && inflightRecords.length < 20 && inflightRecords.length > 0) {
+      log.verbose('waitFor', `=== Waiting on ${inflightRecords.length} requests to finish`);
+      for (const record of inflightRecords) {
+        log.verbose('waitFor', `Waiting on ${record.url.slice(0, 120)} to finish`);
+      }
+    }
+  };
+}
+
+/**
  * Returns a promise that resolves when the network has been idle (after DCL) for
  * `networkQuietThresholdMs` ms and a method to cancel internal network listeners/timeout.
  * @param {LH.Gatherer.ProtocolSession} session
@@ -160,22 +186,7 @@ function waitForNetworkIdle(session, networkMonitor, networkQuietOptions) {
 
     // We frequently need to debug why LH is still waiting for the page.
     // This listener is added to all network events to verbosely log what URLs we're waiting on.
-    const logStatus = () => {
-      if (!hasDCLFired) {
-        log.verbose('waitFor', 'Waiting on DomContentLoaded');
-        return;
-      }
-
-      const inflightRecords = networkMonitor.getInflightRequests();
-      // If there are more than 20 inflight requests, load is still in full swing.
-      // Wait until it calms down a bit to be a little less spammy.
-      if (log.isVerbose() && inflightRecords.length < 20 && inflightRecords.length > 0) {
-        log.verbose('waitFor', `=== Waiting on ${inflightRecords.length} requests to finish`);
-        for (const record of inflightRecords) {
-          log.verbose('waitFor', `Waiting on ${record.url.slice(0, 120)} to finish`);
-        }
-      }
-    };
+    const logStatus = createNetworkIdleStatusLogger(networkMonitor, () => hasDCLFired);
 
     networkMonitor.on('requeststarted', logStatus);
     networkMonitor.on('requestfinished', logStatus);
@@ -207,6 +218,101 @@ function waitForNetworkIdle(session, networkMonitor, networkQuietOptions) {
     promise,
     cancel,
   };
+}
+
+/**
+ * Continuously tracks network idle state (unlike `waitForNetworkIdle`, which latches the first
+ * quiet window permanently). `waitForQuiet()` resolves once the network has remained continuously
+ * idle for `networkQuietThresholdMs` (immediately if already satisfied).
+ *
+ * Callers are expected to await DCL (e.g. via `resolveOnNetworkIdle` with a longer threshold)
+ * before calling `waitForQuiet()`.
+ * @param {NetworkMonitor} networkMonitor
+ * @param {{networkQuietThresholdMs: number, busyEvent: NetworkMonitorEvent, idleEvent: NetworkMonitorEvent, isIdle(recorder: NetworkMonitor): boolean}} networkQuietOptions
+ * @return {{waitForQuiet: () => Promise<void>, cancel: () => void}}
+ */
+function createContinuousNetworkIdleWaiter(networkMonitor, networkQuietOptions) {
+  const {networkQuietThresholdMs, busyEvent, idleEvent, isIdle} = networkQuietOptions;
+
+  /** @type {number|null} */
+  let idleSince = isIdle(networkMonitor) ? performance.now() : null;
+  /** @type {NodeJS.Timeout|undefined} */
+  let idleTimeout;
+  /** @type {(() => void)|null} */
+  let resolveWait = null;
+  /** @type {((err: Error) => void)|null} */
+  let rejectWait = null;
+  let canceled = false;
+
+  /** @param {number} delayMs */
+  const scheduleResolve = delayMs => {
+    clearTimeout(idleTimeout);
+    idleTimeout = setTimeout(() => {
+      const resolve = resolveWait;
+      resolveWait = null;
+      rejectWait = null;
+      cancel();
+      resolve?.();
+    }, Math.max(0, delayMs));
+  };
+
+  const onIdle = () => {
+    if (canceled || idleSince !== null) return;
+    idleSince = performance.now();
+    if (resolveWait) scheduleResolve(networkQuietThresholdMs);
+  };
+
+  const onBusy = () => {
+    if (canceled) return;
+    idleSince = null;
+    clearTimeout(idleTimeout);
+    idleTimeout = undefined;
+  };
+
+  const logStatus = createNetworkIdleStatusLogger(networkMonitor, () => true);
+
+  networkMonitor.on(idleEvent, onIdle);
+  networkMonitor.on(busyEvent, onBusy);
+
+  const cancel = () => {
+    if (canceled) return;
+    canceled = true;
+    clearTimeout(idleTimeout);
+    idleTimeout = undefined;
+    networkMonitor.removeListener(idleEvent, onIdle);
+    networkMonitor.removeListener(busyEvent, onBusy);
+    networkMonitor.removeListener('requeststarted', logStatus);
+    networkMonitor.removeListener('requestfinished', logStatus);
+    networkMonitor.removeListener(busyEvent, logStatus);
+    const reject = rejectWait;
+    resolveWait = null;
+    rejectWait = null;
+    reject?.(new Error('Wait for network idle canceled'));
+  };
+
+  const waitForQuiet = () => {
+    if (canceled) return Promise.reject(new Error('Wait for network idle canceled'));
+
+    const remainingMs = idleSince === null ?
+      networkQuietThresholdMs :
+      networkQuietThresholdMs - (performance.now() - idleSince);
+    if (idleSince !== null && remainingMs <= 0) {
+      cancel();
+      return Promise.resolve();
+    }
+
+    networkMonitor.on('requeststarted', logStatus);
+    networkMonitor.on('requestfinished', logStatus);
+    networkMonitor.on(busyEvent, logStatus);
+
+    return new Promise((resolve, reject) => {
+      resolveWait = () => resolve(undefined);
+      rejectWait = reject;
+      if (idleSince !== null) scheduleResolve(remainingMs);
+    });
+  };
+
+  return {waitForQuiet, cancel};
 }
 
 /**
@@ -416,12 +522,27 @@ const DEFAULT_WAIT_FUNCTIONS = {waitForFcp, waitForLoadEvent, waitForCPUIdle, wa
  * @return {Promise<{timedOut: boolean}>}
  */
 async function waitForFullyLoaded(session, networkMonitor, options, signal) {
-  const {pauseAfterFcpMs, pauseAfterLoadMs, networkQuietThresholdMs,
-    cpuQuietThresholdMs, maxWaitForLoadedMs, maxWaitForFcpMs} = options;
+  const {
+    pauseAfterFcpMs,
+    pauseAfterLoadMs,
+    networkQuietThresholdMs,
+    criticalNetworkQuietThresholdMs,
+    cpuQuietThresholdMs,
+    maxWaitForLoadedMs,
+    maxWaitForFcpMs,
+  } = options;
   const {waitForFcp, waitForLoadEvent, waitForNetworkIdle, waitForCPUIdle} =
     options._waitForTestOverrides || DEFAULT_WAIT_FUNCTIONS;
   /** @type {NodeJS.Timeout|undefined} */
   let maxTimeoutHandle;
+
+  const effectiveCriticalQuietThresholdMs =
+    criticalNetworkQuietThresholdMs ?? networkQuietThresholdMs;
+  // When critical network quiet is shorter than network-2 quiet (observed throttling), track it
+  // continuously instead of latching at DCL + criticalQuiet so delayed critical fetches are still
+  // observed before proceeding to waitForCPUIdle.
+  const trackCriticalContinuously =
+    effectiveCriticalQuietThresholdMs < networkQuietThresholdMs;
 
   // Listener for FCP. Resolves pauseAfterFcpMs ms after first FCP event.
   const resolveOnFcp = maxWaitForFcpMs ?
@@ -436,13 +557,24 @@ async function waitForFullyLoaded(session, networkMonitor, options, signal) {
     idleEvent: 'network-2-idle',
     isIdle: recorder => recorder.is2Idle(),
   });
-  // Critical network listener. Resolves when the network has had 0 critical requests for networkQuietThresholdMs.
-  const resolveOnCriticalNetworkIdle = waitForNetworkIdle(session, networkMonitor, {
-    networkQuietThresholdMs,
-    busyEvent: 'network-critical-busy',
-    idleEvent: 'network-critical-idle',
-    isIdle: recorder => recorder.isCriticalIdle(),
-  });
+  // Critical network listener. Resolves when 0 critical requests are in flight for the critical
+  // quiet threshold (tracked continuously when shorter than networkQuietThresholdMs).
+  const resolveOnCriticalNetworkIdle = trackCriticalContinuously ?
+    waitForNothing() :
+    waitForNetworkIdle(session, networkMonitor, {
+      networkQuietThresholdMs: effectiveCriticalQuietThresholdMs,
+      busyEvent: 'network-critical-busy',
+      idleEvent: 'network-critical-idle',
+      isIdle: recorder => recorder.isCriticalIdle(),
+    });
+  const continuousCriticalWaiter = trackCriticalContinuously ?
+    createContinuousNetworkIdleWaiter(networkMonitor, {
+      networkQuietThresholdMs: effectiveCriticalQuietThresholdMs,
+      busyEvent: 'network-critical-busy',
+      idleEvent: 'network-critical-idle',
+      isIdle: recorder => recorder.isCriticalIdle(),
+    }) :
+    null;
   // CPU listener. Resolves when the CPU has been idle for cpuQuietThresholdMs after network idle.
   let resolveOnCPUIdle = waitForNothing();
   let done = false;
@@ -457,9 +589,11 @@ async function waitForFullyLoaded(session, networkMonitor, options, signal) {
     resolveOnNetworkIdle.promise.then(() => {
       log.verbose('waitFor', 'resolveOnNetworkIdle fired');
     });
-    resolveOnCriticalNetworkIdle.promise.then(() => {
-      log.verbose('waitFor', 'resolveOnCriticalNetworkIdle fired');
-    });
+    if (!trackCriticalContinuously) {
+      resolveOnCriticalNetworkIdle.promise.then(() => {
+        log.verbose('waitFor', 'resolveOnCriticalNetworkIdle fired');
+      });
+    }
   }
 
   // Wait for all initial load promises. Resolves on cleanup function the clears load
@@ -470,8 +604,13 @@ async function waitForFullyLoaded(session, networkMonitor, options, signal) {
     resolveOnLoadEvent.promise,
     resolveOnNetworkIdle.promise,
     resolveOnCriticalNetworkIdle.promise,
-  ]).then(() => {
+  ]).then(async () => {
     if (done) return;
+    if (continuousCriticalWaiter) {
+      await continuousCriticalWaiter.waitForQuiet();
+      log.verbose('waitFor', 'resolveOnCriticalNetworkIdle fired');
+      if (done) return;
+    }
     resolveOnCPUIdle = waitForCPUIdle(session, cpuQuietThresholdMs);
     return resolveOnCPUIdle.promise;
   }).then(() => {
@@ -544,6 +683,7 @@ async function waitForFullyLoaded(session, networkMonitor, options, signal) {
   resolveOnLoadEvent.cancel();
   resolveOnNetworkIdle.cancel();
   resolveOnCriticalNetworkIdle.cancel();
+  continuousCriticalWaiter?.cancel();
   resolveOnCPUIdle.cancel();
 
   return cleanupFn();
