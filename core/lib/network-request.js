@@ -329,6 +329,23 @@ class NetworkRequest {
   }
 
   /**
+   * Chromium does not emit a loading finished/failed event for a request that is still in flight
+   * when its target or frame is detached, so there's no event to take an end time from.
+   */
+  onDetached() {
+    if (this.finished) return;
+
+    this.finished = true;
+    this.networkEndTime = Math.max(this.networkRequestTime, this.responseHeadersEndTime);
+
+    this.failed = true;
+    this.localizedFailDescription = 'net::ERR_ABORTED';
+
+    this._updateTransferSizeForLightrider();
+    this._updateTimingsForLightrider();
+  }
+
+  /**
    * @param {LH.Crdp.Network.ResourceChangedPriorityEvent} data
    */
   onResourceChangedPriority(data) {

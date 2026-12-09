@@ -199,6 +199,38 @@ class NetworkRecorder extends RequestEventEmitter {
   }
 
   /**
+   * @param {{params: LH.Crdp.Target.DetachedFromTargetEvent}} event
+   */
+  onDetachedFromTarget(event) {
+    const {sessionId} = event.params;
+    this._finishDetachedRequests(request => request.sessionId === sessionId);
+  }
+
+  /**
+   * @param {{params: LH.Crdp.Page.FrameDetachedEvent}} event
+   */
+  onFrameDetached(event) {
+    const {frameId, reason} = event.params;
+    // A swapped frame keeps loading in another process.
+    if (reason !== 'remove') return;
+    this._finishDetachedRequests(request => request.frameId === frameId);
+  }
+
+  /**
+   * Requests still in flight when their target or frame goes away never get a
+   * `Network.loadingFinished` or `Network.loadingFailed` event, so finish them here.
+   * @param {(request: NetworkRequest) => boolean} isDetached
+   */
+  _finishDetachedRequests(isDetached) {
+    for (const request of this.getRawRecords()) {
+      if (!request.isValid || request.finished || !isDetached(request)) continue;
+      log.verbose('network', `${request.url} detached`);
+      request.onDetached();
+      this.onRequestFinished(request);
+    }
+  }
+
+  /**
    * Routes network events to their handlers, so we can construct networkRecords
    * @param {LH.Protocol.RawEventMessage} event
    */
@@ -212,6 +244,8 @@ class NetworkRecorder extends RequestEventEmitter {
       case 'Network.loadingFinished': return this.onLoadingFinished(event);
       case 'Network.loadingFailed': return this.onLoadingFailed(event);
       case 'Network.resourceChangedPriority': return this.onResourceChangedPriority(event);
+      case 'Target.detachedFromTarget': return this.onDetachedFromTarget(event);
+      case 'Page.frameDetached': return this.onFrameDetached(event);
       default: return;
     }
   }

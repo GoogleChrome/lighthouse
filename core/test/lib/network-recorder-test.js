@@ -677,4 +677,112 @@ describe('network recorder', function() {
     expect(initiator2.initiatorRequest).toBe(undefined);
     expect(initiated.initiatorRequest).toBe(undefined);
   });
+
+  describe('detached targets and frames', () => {
+    function getInflightDevtoolsLog() {
+      const devtoolsLog = networkRecordsToDevtoolsLog([
+        {requestId: '1', url: 'http://example.com', frameId: 'main', sessionId: 'root'},
+        {requestId: '2', url: 'http://iframe.com', frameId: 'child', sessionId: 'root'},
+        {
+          requestId: '3',
+          url: 'http://iframe.com/style.css',
+          frameId: 'child',
+          sessionId: 'oopif',
+          sessionTargetType: 'iframe',
+        },
+      ]);
+      // Never finish the requests of the child frame.
+      return devtoolsLog.filter(entry => {
+        return entry.method !== 'Network.loadingFinished' || entry.params.requestId === '1';
+      });
+    }
+
+    it('should finish inflight requests of a detached target', () => {
+      const devtoolsLog = getInflightDevtoolsLog();
+      devtoolsLog.push({
+        method: 'Target.detachedFromTarget',
+        params: {sessionId: 'oopif'},
+        targetType: 'page',
+        sessionId: 'root',
+      });
+
+      const records = NetworkRecorder.recordsFromLogs(devtoolsLog);
+      expect(records).toMatchObject([
+        {url: 'http://example.com', finished: true, failed: false},
+        {url: 'http://iframe.com', finished: false, failed: false},
+        {
+          url: 'http://iframe.com/style.css',
+          finished: true,
+          failed: true,
+          localizedFailDescription: 'net::ERR_ABORTED',
+        },
+      ]);
+      expect(records[2].networkEndTime).toBeGreaterThanOrEqual(records[2].networkRequestTime);
+    });
+
+    it('should finish inflight requests of a removed frame', () => {
+      const devtoolsLog = getInflightDevtoolsLog();
+      devtoolsLog.push({
+        method: 'Page.frameDetached',
+        params: {frameId: 'child', reason: 'remove'},
+        targetType: 'page',
+        sessionId: 'root',
+      });
+
+      const records = NetworkRecorder.recordsFromLogs(devtoolsLog);
+      expect(records).toMatchObject([
+        {url: 'http://example.com', finished: true, failed: false},
+        {url: 'http://iframe.com', finished: true, failed: true},
+        {url: 'http://iframe.com/style.css', finished: true, failed: true},
+      ]);
+    });
+
+    it('should not finish inflight requests of a swapped frame', () => {
+      const devtoolsLog = getInflightDevtoolsLog();
+      devtoolsLog.push({
+        method: 'Page.frameDetached',
+        params: {frameId: 'child', reason: 'swap'},
+        targetType: 'page',
+        sessionId: 'root',
+      });
+
+      const records = NetworkRecorder.recordsFromLogs(devtoolsLog);
+      expect(records).toMatchObject([
+        {url: 'http://example.com', finished: true},
+        {url: 'http://iframe.com', finished: false},
+        {url: 'http://iframe.com/style.css', finished: false},
+      ]);
+    });
+
+    it('should emit requestfinished for detached requests', () => {
+      const recorder = new NetworkRecorder();
+      /** @type {string[]} */
+      const finishedUrls = [];
+      recorder.on('requestfinished', request => finishedUrls.push(request.url));
+
+      for (const message of getInflightDevtoolsLog()) recorder.dispatch(message);
+      expect(finishedUrls).toEqual(['http://example.com']);
+
+      recorder.dispatch({
+        method: 'Target.detachedFromTarget',
+        params: {sessionId: 'oopif'},
+        targetType: 'page',
+        sessionId: 'root',
+      });
+      expect(finishedUrls).toEqual(['http://example.com', 'http://iframe.com/style.css']);
+
+      // Already finished, should not be emitted again.
+      recorder.dispatch({
+        method: 'Page.frameDetached',
+        params: {frameId: 'child', reason: 'remove'},
+        targetType: 'page',
+        sessionId: 'root',
+      });
+      expect(finishedUrls).toEqual([
+        'http://example.com',
+        'http://iframe.com/style.css',
+        'http://iframe.com',
+      ]);
+    });
+  });
 });
