@@ -26,7 +26,36 @@ const expectations = {
               },
               {
                 node: {selector: 'body > div#blue'},
+                subItems: {items: [
+                  {cause: /Media/, extra: {selector: 'body > img'}},
+                  {cause: /iframe/, extra: {value: 'http://localhost:10200/simple-page.html'}},
+                ]},
+              },
+              {
+                node: {selector: 'body > div#blue'},
                 subItems: {items: [{cause: /Media/, extra: {selector: 'body > img'}}]},
+              },
+            ],
+          },
+        },
+      },
+      'cls-culprits-insight': {
+        details: {
+          items: {
+            _includes: [
+              {
+                type: 'table',
+                items: {
+                  _includes: [
+                    {
+                      node: {selector: 'body > div#blue'},
+                      subItems: {items: [
+                        {cause: /Unsized image/, extra: {selector: 'body > img'}},
+                        {cause: /iframe/, extra: {value: 'http://localhost:10200/simple-page.html'}},
+                      ]},
+                    },
+                  ],
+                },
               },
             ],
           },
