@@ -279,7 +279,7 @@ async function installCustomLighthouseConfig(inspectorSession, config) {
 
   await evaluateInSession(
     inspectorSession,
-    `UI.panels.lighthouse.controller.protocolService.configForTesting = ${JSON.stringify(config)}`
+    `UI.panels.lighthouse.setConfigForTesting(${JSON.stringify(config)})`
   );
 }
 
