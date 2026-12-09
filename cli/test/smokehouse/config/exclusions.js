@@ -77,9 +77,4 @@ const exclusions = {
   ],
 };
 
-for (const array of Object.values(exclusions)) {
-  // glitch is gone.
-  array.push('issues-mixed-content');
-}
-
 export default exclusions;
