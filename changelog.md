@@ -1,3 +1,84 @@
+<a name="13.8.0"></a>
+# 13.8.0 (2026-12-09)
+[Full Changelog](https://github.com/GoogleChrome/lighthouse/compare/v13.7.0...v13.8.0)
+
+
+We expect this release to ship in the DevTools of [Chrome 161](https://chromiumdash.appspot.com/schedule), and to PageSpeed Insights within 2 weeks.
+
+## New contributors
+
+Thanks to our new contributors 👽🐷🐰🐯🐻!
+
+- tlmreact @quatrecentdouze
+- Kailasnath @plutoTaco
+- Patrick Meenan @pmeenan
+- Isaac Adjei @zaccesss
+- Asutosh Sahoo @asyoutoshx
+- Soolking-cyber @Soolking-cyber
+
+## Notable Changes
+
+* **Faster gathering & page-load waits**: Bounded critical network idle in observed throttling ([#17623](https://github.com/GoogleChrome/lighthouse/pull/17623)), used buffered `longtask` entries in `waitForCPUIdle` ([#17600](https://github.com/GoogleChrome/lighthouse/pull/17600)), skipped idle wait in `full-page-screenshot` when the viewport does not resize ([#17602](https://github.com/GoogleChrome/lighthouse/pull/17602)), cleared throttling right after `stopSensitiveInstrumentation` ([#17605](https://github.com/GoogleChrome/lighthouse/pull/17605)), only ran axe rules needed by configured audits ([#17610](https://github.com/GoogleChrome/lighthouse/pull/17610)), skipped unnecessary anchor event listener lookups ([#17604](https://github.com/GoogleChrome/lighthouse/pull/17604)), parallelized `image-elements` ([#17601](https://github.com/GoogleChrome/lighthouse/pull/17601)), and deduplicated source map fetches ([#17634](https://github.com/GoogleChrome/lighthouse/pull/17634)).
+* **New audit & audit improvements**: Added the `frame-title-unique` accessibility audit ([#17494](https://github.com/GoogleChrome/lighthouse/pull/17494)), explained missing elements in `layout-shifts` and `cls-culprits-insight` instead of blank rows ([#17570](https://github.com/GoogleChrome/lighthouse/pull/17570)), added snapshot mode support to WebMCP gatherer and audits ([#17561](https://github.com/GoogleChrome/lighthouse/pull/17561)), reported HTML responses in `llms-txt` ([#17576](https://github.com/GoogleChrome/lighthouse/pull/17576)), and allowed the `schemamap` directive in `robots-txt` ([#17617](https://github.com/GoogleChrome/lighthouse/pull/17617)).
+* **Reliability, security & report polish**: Finished inflight requests when targets or frames detach ([#17639](https://github.com/GoogleChrome/lighthouse/pull/17639)), redacted `extraHeaders` values in LHR `configSettings` ([#17644](https://github.com/GoogleChrome/lighthouse/pull/17644)), improved report print CSS pagination ([#17631](https://github.com/GoogleChrome/lighthouse/pull/17631)), migrated the Viewer to the report renderer API ([#17633](https://github.com/GoogleChrome/lighthouse/pull/17633)), and upgraded `trace_engine` to `0.0.71` ([#17645](https://github.com/GoogleChrome/lighthouse/pull/17645)) along with other dependencies ([#17646](https://github.com/GoogleChrome/lighthouse/pull/17646)).
+
+## New Audits
+
+* frame-title-unique: surface duplicate frame titles for review ([#17494](https://github.com/GoogleChrome/lighthouse/pull/17494))
+
+## Core
+
+* a11y: only run the axe rules that audits need ([#17610](https://github.com/GoogleChrome/lighthouse/pull/17610))
+* anchor-elements: skip event listener lookups for anchors with href ([#17604](https://github.com/GoogleChrome/lighthouse/pull/17604))
+* driver: bound critical network idle in observed throttling ([#17623](https://github.com/GoogleChrome/lighthouse/pull/17623))
+* driver: use buffered longtask entries in waitForCPUIdle ([#17600](https://github.com/GoogleChrome/lighthouse/pull/17600))
+* full-page-screenshot: skip idle wait when viewport does not resize ([#17602](https://github.com/GoogleChrome/lighthouse/pull/17602))
+* gather: make useIsolation explicit at all evaluate call sites ([#17625](https://github.com/GoogleChrome/lighthouse/pull/17625))
+* gather: clear throttling right after stopSensitiveInstrumentation ([#17605](https://github.com/GoogleChrome/lighthouse/pull/17605))
+* image-elements: deprioritize some CSS rules, parallelize ([#17601](https://github.com/GoogleChrome/lighthouse/pull/17601))
+* layout-shifts: explain missing elements instead of blank rows ([#17570](https://github.com/GoogleChrome/lighthouse/pull/17570))
+* llms-txt: report HTML responses and fix description ([#17576](https://github.com/GoogleChrome/lighthouse/pull/17576))
+* minification-estimator: skip comments when detecting regex literals ([#17619](https://github.com/GoogleChrome/lighthouse/pull/17619))
+* network-recorder: finish inflight requests of detached targets and frames ([#17639](https://github.com/GoogleChrome/lighthouse/pull/17639))
+* page-functions: preserve title attribute in node snippets ([#17620](https://github.com/GoogleChrome/lighthouse/pull/17620))
+* resource-summary: clarify third-party counting in description ([#17624](https://github.com/GoogleChrome/lighthouse/pull/17624))
+* robots-txt: allow schemamap directive ([#17617](https://github.com/GoogleChrome/lighthouse/pull/17617))
+* runner: redact extraHeaders values in LHR configSettings ([#17644](https://github.com/GoogleChrome/lighthouse/pull/17644))
+* source-maps: deduplicate source map fetches and valid-source-maps entries ([#17634](https://github.com/GoogleChrome/lighthouse/pull/17634))
+* webmcp: support snapshot mode in WebMCP gatherer and audits ([#17561](https://github.com/GoogleChrome/lighthouse/pull/17561))
+
+## Report
+
+* improve print CSS pagination and hide interactive chrome ([#17631](https://github.com/GoogleChrome/lighthouse/pull/17631))
+
+## Deps
+
+* upgrade deps ([#17646](https://github.com/GoogleChrome/lighthouse/pull/17646))
+* upgrade trace_engine to 0.0.71 ([#17645](https://github.com/GoogleChrome/lighthouse/pull/17645))
+
+## Clients
+
+* viewer: use report renderer API ([#17633](https://github.com/GoogleChrome/lighthouse/pull/17633))
+
+## I18n
+
+* fix collect-strings on Windows ([#17642](https://github.com/GoogleChrome/lighthouse/pull/17642))
+
+## Tests
+
+* reduce stdout/stderr noise in unit tests ([#17630](https://github.com/GoogleChrome/lighthouse/pull/17630))
+* throw on jsdom errors ([#17629](https://github.com/GoogleChrome/lighthouse/pull/17629))
+* devtools: use setConfigForTesting() in pptr-run-devtools ([#17643](https://github.com/GoogleChrome/lighthouse/pull/17643))
+* smoke: re-enable `issues-mixed-content` ([#17638](https://github.com/GoogleChrome/lighthouse/pull/17638))
+* smoke: re-enable `origin-isolation-coop-present` with local fixture ([#17637](https://github.com/GoogleChrome/lighthouse/pull/17637))
+* smoke: re-enable `trusted-types-directive-present` with local fixture ([#17636](https://github.com/GoogleChrome/lighthouse/pull/17636))
+* smoke: re-enable `lantern-idle-callback-short` ([#17627](https://github.com/GoogleChrome/lighthouse/pull/17627))
+
+## Misc
+
+* build: escape raw ASCII control characters in bundles ([#17609](https://github.com/GoogleChrome/lighthouse/pull/17609))
+* release: deduplicate contributors by name and GitHub login ([#17599](https://github.com/GoogleChrome/lighthouse/pull/17599))
+
 <a name="13.7.0"></a>
 # 13.7.0 (2026-12-02)
 [Full Changelog](https://github.com/GoogleChrome/lighthouse/compare/v13.6.0...v13.7.0)
