@@ -242,6 +242,7 @@ describe('batch runLighthouse', () => {
   });
 
   it('continues after an error and exits non-zero at the end by default', async () => {
+    const consoleErrorSpy = jestMock.spyOn(console, 'error').mockImplementation(() => {});
     const mockKill1 = fnAny();
     const mockKill2 = fnAny();
     mockLaunch
@@ -268,9 +269,11 @@ describe('batch runLighthouse', () => {
     expect(mockKill1).toHaveBeenCalledTimes(1);
     expect(mockKill2).toHaveBeenCalledTimes(1);
     expect(exitSpy).toHaveBeenCalledWith(1);
+    expect(consoleErrorSpy).toHaveBeenCalledWith('Runtime error encountered:', 'Navigation failed');
   });
 
   it('stops immediately on error when --fail-fast is set', async () => {
+    const consoleErrorSpy = jestMock.spyOn(console, 'error').mockImplementation(() => {});
     const mockKill = fnAny();
     mockLaunch.mockResolvedValue({port: 9999, kill: mockKill});
     mockLighthouse.mockRejectedValueOnce(new Error('Navigation failed'));
@@ -282,6 +285,7 @@ describe('batch runLighthouse', () => {
     expect(mockLighthouse).toHaveBeenCalledTimes(1);
     expect(mockKill).toHaveBeenCalledTimes(1);
     expect(exitSpy).toHaveBeenCalledWith(1);
+    expect(consoleErrorSpy).toHaveBeenCalledWith('Runtime error encountered:', 'Navigation failed');
   });
 
   it('defers opening HTML reports with --view until all batch runs complete', async () => {

@@ -567,7 +567,7 @@ describe('FullPageScreenshot gatherer', () => {
         },
       ];
       const runnerResult = await lighthouse(`${serverBaseUrl}/screenshot-nodes.html`, {
-        onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent'],
+        onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent', 'image-alt'],
         screenEmulation: {mobile: true, width: 600, height: 900, deviceScaleFactor: 1.0},
       }, undefined, page);
       if (!runnerResult) throw new Error('no runner result');
@@ -593,7 +593,7 @@ describe('FullPageScreenshot gatherer', () => {
         },
       ];
       const runnerResult = await lighthouse(`${serverBaseUrl}/screenshot-nodes.html`, {
-        onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent'],
+        onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent', 'image-alt'],
         screenEmulation: {mobile: true, width: 100, height: 200, deviceScaleFactor: 1.0},
       }, undefined, page);
       if (!runnerResult) throw new Error('no runner result');
@@ -619,7 +619,7 @@ describe('FullPageScreenshot gatherer', () => {
         },
       ];
       const runnerResult = await lighthouse(`${serverBaseUrl}/screenshot-nodes.html`, {
-        onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent'],
+        onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent', 'image-alt'],
         screenEmulation: {mobile: true, width: 600, height: 900, deviceScaleFactor: 1.75},
       }, undefined, page);
       if (!runnerResult) throw new Error('no runner result');
@@ -645,7 +645,7 @@ describe('FullPageScreenshot gatherer', () => {
         },
       ];
       const runnerResult = await lighthouse(`${serverBaseUrl}/screenshot-nodes.html`, {
-        onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent'],
+        onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent', 'image-alt'],
         screenEmulation: {mobile: false, width: 1350, height: 940, deviceScaleFactor: 1},
         formFactor: 'desktop',
       }, undefined, page);
@@ -656,7 +656,7 @@ describe('FullPageScreenshot gatherer', () => {
 
     it('grow', async () => {
       const runnerResult = await lighthouse(`${serverBaseUrl}/screenshot-nodes.html?grow`, {
-        onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent'],
+        onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent', 'image-alt'],
         screenEmulation: {mobile: true, width: 600, height: 900, deviceScaleFactor: 1.0},
       }, undefined, page);
       if (!runnerResult) throw new Error('no runner result');
@@ -691,7 +691,7 @@ describe('FullPageScreenshot gatherer', () => {
       const waitSpy = jestMock.spyOn(FullPageScreenshotGatherer.prototype, 'waitForNetworkIdle');
       try {
         const runnerResult = await lighthouse(`http://127.0.0.1:${localPort}/`, {
-          onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent'],
+          onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent', 'image-alt'],
           screenEmulation: {mobile: true, width: 600, height: 900, deviceScaleFactor: 1.75},
         }, undefined, page);
         if (!runnerResult) throw new Error('no runner result');

@@ -15,6 +15,7 @@
  * @property {LH.Gatherer.GatherMode} gatherMode
  * @property {Map<string, LH.ArbitraryEqualityMap>} computedCache
  * @property {LH.Config.Settings} settings
+ * @property {LH.Config.ResolvedConfig['audits']=} audits
  */
 
 /** @typedef {Record<string, Promise<any>>} IntermediateArtifacts */
@@ -61,6 +62,41 @@ const phaseToPriorPhase = {
 };
 
 /**
+ * Finds the audits that require an artifact, so its gatherer can skip work no audit will read.
+ * Returns undefined when the gatherer must do all of its work: no audit list was given, the
+ * artifact is always gathered, the artifacts are being saved for a later run or another artifact
+ * depends on this one.
+ *
+ * @param {LH.Config.AnyArtifactDefn} artifactDefn
+ * @param {CollectPhaseArtifactOptions} options
+ * @return {string[]|undefined}
+ */
+function getAuditIdsForArtifact(artifactDefn, options) {
+  const {audits, artifactDefinitions, settings} = options;
+  if (!audits) return undefined;
+
+  // An artifact that is always gathered keeps its full output, whichever audits are in the run.
+  if (artifactDefn.alwaysGather) return undefined;
+
+  // Artifacts saved with `-G` can be audited later with different filters.
+  if (settings.gatherMode) return undefined;
+
+  const isDependency = artifactDefinitions.some(defn => {
+    return Object.values(defn.dependencies || {}).some(dep => dep.id === artifactDefn.id);
+  });
+  if (isDependency) return undefined;
+
+  return audits
+    .map(audit => audit.implementation.meta)
+    .filter(meta => {
+      /** @type {string[]} */
+      const artifactIds = [...meta.requiredArtifacts, ...(meta.__internalOptionalArtifacts || [])];
+      return artifactIds.includes(artifactDefn.id);
+    })
+    .map(meta => meta.id);
+}
+
+/**
  * Runs the gatherer methods for a particular navigation phase (startInstrumentation/getArtifact/etc).
  * All gatherer method return values are stored on the artifact state object, organized by phase.
  * This method collects required dependencies, runs the applicable gatherer methods, and saves the
@@ -87,6 +123,7 @@ async function collectPhaseArtifacts(options) {
   for (const artifactDefn of artifactDefinitions) {
     log.verbose(`artifacts:${phase}`, artifactDefn.id);
     const gatherer = artifactDefn.gatherer.instance;
+    const auditIds = getAuditIdsForArtifact(artifactDefn, options);
 
     const priorArtifactPromise = priorPhaseArtifacts[artifactDefn.id] || Promise.resolve();
     const artifactPromise = priorArtifactPromise.then(async () => {
@@ -110,6 +147,7 @@ async function collectPhaseArtifacts(options) {
         dependencies,
         computedCache,
         settings,
+        __internalAuditIds: auditIds,
       });
 
       if (isFinalPhase) {

@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import * as jestMock from 'jest-mock';
+
 import {JSBundles} from '../../computed/js-bundles.js';
 import {createScript, loadSourceMapFixture} from '../test-utils.js';
 
@@ -263,6 +265,7 @@ describe('JSBundles computed artifact', () => {
     }
 
     it('1', async () => {
+      const consoleErrorSpy = jestMock.spyOn(console, 'error').mockImplementation(() => {});
       map.mappings = 'blahblah blah';
       expect(await test()).toMatchInlineSnapshot(`
         Object {
@@ -274,6 +277,10 @@ describe('JSBundles computed artifact', () => {
           },
         }
       `);
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        'Failed to parse source map',
+        expect.any(Error)
+      );
     });
 
     it('2', async () => {
