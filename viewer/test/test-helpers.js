@@ -7,14 +7,13 @@
 import fs from 'fs';
 import path from 'path';
 
-import * as jsdom from 'jsdom';
-
 import {LH_ROOT} from '../../shared/root.js';
+import {createJsdom} from '../../core/test/test-env/jsdom-setup.js';
 
 const PAGE = fs.readFileSync(path.join(LH_ROOT, 'viewer/app/index.html'), 'utf8');
 
 function setupJsDomGlobals() {
-  const {window} = new jsdom.JSDOM(PAGE);
+  const {window} = createJsdom(PAGE);
   global.document = window.document;
   global.window = window;
   global.logger = console;
