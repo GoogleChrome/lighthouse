@@ -54,6 +54,26 @@ const expectations = {
                 snippet: '<img src="../launcher-icon-100x100.png" style="width: 100; height: auto;">',
               },
             },
+            {
+              node: {
+                snippet: '<img src="../launcher-icon-100x100.png" width="100" height="100%">',
+              },
+            },
+            {
+              node: {
+                snippet: '<img src="../launcher-icon-100x100.png" style="width: 100px; height: 100%;">',
+              },
+            },
+            {
+              node: {
+                snippet: '<img src="../launcher-icon-100x100.png" style="height: 100%; aspect-ratio: 1 / 1;">',
+              },
+            },
+            {
+              node: {
+                snippet: '<img src="../launcher-icon-100x100.png" style="width: 100px; height: calc(100% - 20px);">',
+              },
+            },
           ],
         },
       },
