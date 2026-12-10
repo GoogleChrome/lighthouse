@@ -148,6 +148,12 @@ const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
  * @return {boolean}
  */
 function isFullUrl(text) {
+  // Reject internal whitespace (new URL() strips \t/\n/\r and encodes spaces in paths)
+  // and scheme-only forms without // (e.g. "http:foo").
+  if (/\s/.test(text) || !/^https?:\/\//i.test(text)) {
+    return false;
+  }
+
   try {
     const url = new URL(text);
     return url.protocol === 'http:' || url.protocol === 'https:';
