@@ -131,21 +131,21 @@ async function collectPhaseArtifacts(options) {
   const priorPhase = phaseToPriorPhase[phase];
   const priorPhaseArtifacts = (priorPhase && artifactState[priorPhase]) || {};
   const isFinalPhase = phase === 'getArtifact';
-  /** @type {LighthouseError | undefined} */
-  let fatalGatherError;
-  let hasReportedFatalGatherError = false;
+  /** @type {Promise<any> | undefined} */
+  let fatalGatherErrorPromise;
 
   for (const artifactDefn of artifactDefinitions) {
+    if (fatalGatherErrorPromise) {
+      artifactState[phase][artifactDefn.id] = fatalGatherErrorPromise;
+      continue;
+    }
+
     log.verbose(`artifacts:${phase}`, artifactDefn.id);
     const gatherer = artifactDefn.gatherer.instance;
     const auditIds = getAuditIdsForArtifact(artifactDefn, options);
 
     const priorArtifactPromise = priorPhaseArtifacts[artifactDefn.id] || Promise.resolve();
     const artifactPromise = priorArtifactPromise.then(async () => {
-      if (fatalGatherError) {
-        throw fatalGatherError;
-      }
-
       const dependencies = isFinalPhase
         ? await collectArtifactDependencies(artifactDefn, artifactState.getArtifact)
         : /** @type {Dependencies} */ ({});
@@ -183,14 +183,10 @@ async function collectPhaseArtifacts(options) {
     });
 
     await artifactPromise.catch((err) => {
-      if (isFinalPhase && !fatalGatherError && err instanceof LighthouseError &&
+      if (isFinalPhase && err instanceof LighthouseError &&
           (err.code === 'PAGE_HUNG' || err.code === 'TARGET_CRASHED')) {
-        fatalGatherError = err;
-        baseArtifacts.LighthouseRunWarnings.push(fatalGatherError.friendlyMessage);
-      }
-      if (err === fatalGatherError) {
-        if (hasReportedFatalGatherError) return;
-        hasReportedFatalGatherError = true;
+        baseArtifacts.LighthouseRunWarnings.push(err.friendlyMessage);
+        fatalGatherErrorPromise = artifactPromise;
       }
       Sentry.captureException(err, {
         tags: {gatherer: artifactDefn.id, phase},
