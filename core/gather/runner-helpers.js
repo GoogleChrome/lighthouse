@@ -170,29 +170,9 @@ async function collectPhaseArtifacts(options) {
           __internalAuditIds: auditIds,
         });
       } catch (err) {
-        if (isFinalPhase && !fatalGatherError) {
-          if (err instanceof LighthouseError && err.code === 'TARGET_CRASHED') {
-            fatalGatherError = err;
-            baseArtifacts.LighthouseRunWarnings.push(fatalGatherError.friendlyMessage);
-            throw fatalGatherError;
-          }
-
-          if (isPossiblePageHangError(err)) {
-            log.warn(artifactDefn.id, 'Gatherer timed out. Checking if page is hung...');
-            try {
-              await throwIfPageHung(driver.defaultSession, {cause: err});
-            } catch (hangCheckErr) {
-              if (hangCheckErr instanceof LighthouseError &&
-                  (hangCheckErr.code === 'PAGE_HUNG' || hangCheckErr.code === 'TARGET_CRASHED')) {
-                if (!fatalGatherError) {
-                  fatalGatherError = hangCheckErr;
-                  baseArtifacts.LighthouseRunWarnings.push(fatalGatherError.friendlyMessage);
-                }
-                throw fatalGatherError;
-              }
-              throw hangCheckErr;
-            }
-          }
+        if (isFinalPhase && isPossiblePageHangError(err)) {
+          log.warn(artifactDefn.id, 'Gatherer timed out. Checking if page is hung...');
+          await throwIfPageHung(driver.defaultSession, {cause: err});
         }
         throw err;
       } finally {
@@ -203,6 +183,11 @@ async function collectPhaseArtifacts(options) {
     });
 
     await artifactPromise.catch((err) => {
+      if (isFinalPhase && !fatalGatherError && err instanceof LighthouseError &&
+          (err.code === 'PAGE_HUNG' || err.code === 'TARGET_CRASHED')) {
+        fatalGatherError = err;
+        baseArtifacts.LighthouseRunWarnings.push(fatalGatherError.friendlyMessage);
+      }
       if (err === fatalGatherError) {
         if (hasReportedFatalGatherError) return;
         hasReportedFatalGatherError = true;
