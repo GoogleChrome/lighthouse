@@ -208,7 +208,8 @@ Array [
         },
       ],
     });
-    // Also add a ParseAuthorStyleSheet task to ensure CSS URLs are not attributed.
+    // Also add a ParseAuthorStyleSheet task (with a sibling EventDispatch) to ensure CSS URLs
+    // are excluded from bootup-time without being dumped into Unattributable.
     trace.traceEvents.push(
       {
         name: 'RunTask',
@@ -223,12 +224,22 @@ Array [
       {
         name: 'ParseAuthorStyleSheet',
         ts: 510 * 1000,
-        dur: 80 * 1000,
+        dur: 70 * 1000,
         pid: 1111,
         tid: 222,
         ph: 'X',
         cat: 'blink,devtools.timeline',
         args: {data: {styleSheetUrl: 'https://example.com/site.css'}},
+      },
+      {
+        name: 'EventDispatch',
+        ts: 585 * 1000,
+        dur: 5 * 1000,
+        pid: 1111,
+        tid: 222,
+        ph: 'X',
+        cat: 'devtools.timeline',
+        args: {data: {type: 'load'}},
       }
     );
 
@@ -256,12 +267,6 @@ Array [
 
     const output = await BootupTime.audit(artifacts, context);
     expect(output.details.items).toEqual([
-      {
-        url: 'Unattributable',
-        total: 101,
-        scripting: 0,
-        scriptParseCompile: 0,
-      },
       {
         url: 'https://example.com/app.js',
         total: 100,

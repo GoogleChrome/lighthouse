@@ -10,7 +10,12 @@ import {taskGroups} from '../lib/tracehouse/task-groups.js';
 import * as i18n from '../lib/i18n/i18n.js';
 import {NetworkRecords} from '../computed/network-records.js';
 import {MainThreadTasks} from '../computed/main-thread-tasks.js';
-import {getExecutionTimingsByURL} from '../lib/tracehouse/task-summary.js';
+import {
+  NON_URL_CATEGORIES,
+  getExecutionTimingsByURL,
+  getJavaScriptURLs,
+} from '../lib/tracehouse/task-summary.js';
+import {NetworkRequest} from '../lib/network-request.js';
 import {TBTImpactTasks} from '../computed/tbt-impact-tasks.js';
 import {Sentry} from '../lib/sentry.js';
 
@@ -35,8 +40,6 @@ const UIStrings = {
 };
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
-
-const NON_URL_CATEGORIES = new Set(['Browser', 'Browser GC', 'Unattributable']);
 
 class BootupTime extends Audit {
   /**
@@ -112,6 +115,13 @@ class BootupTime extends Audit {
     // Exclude our own tasks.
     executionTimings.delete('_lighthouse-eval.js');
 
+    const jsURLs = getJavaScriptURLs(networkRecords);
+    const stylesheetOnlyURLs = new Set(
+      networkRecords
+        .filter(r => r.resourceType === NetworkRequest.TYPES.Stylesheet && !jsURLs.has(r.url))
+        .map(r => r.url)
+    );
+
     const tbtImpact = await this.getTbtImpact(artifacts, context);
 
     let hadExcessiveChromeExtension = false;
@@ -128,11 +138,6 @@ class BootupTime extends Audit {
         const scriptingTotal = timingByGroupId[taskGroups.scriptEvaluation.id] || 0;
         const parseCompileTotal = timingByGroupId[taskGroups.scriptParseCompile.id] || 0;
 
-        // Add up all the JavaScript time of shown URLs
-        if (totalExecutionTimeForURL >= context.options.thresholdInMs) {
-          totalBootupTime += scriptingTotal + parseCompileTotal;
-        }
-
         hadExcessiveChromeExtension = hadExcessiveChromeExtension ||
           (url.startsWith('chrome-extension:') && scriptingTotal > 100);
 
@@ -146,10 +151,16 @@ class BootupTime extends Audit {
       })
       .filter(result => {
         if (result.total < context.options.thresholdInMs) return false;
-        return NON_URL_CATEGORIES.has(result.url) ||
-          result.scripting + result.scriptParseCompile > 0;
+        if (NON_URL_CATEGORIES.has(result.url)) return true;
+        if (stylesheetOnlyURLs.has(result.url)) return false;
+        return result.scripting + result.scriptParseCompile > 0;
       })
       .sort((a, b) => b.total - a.total);
+
+    // Add up all the JavaScript time of shown URLs
+    for (const result of results) {
+      totalBootupTime += result.scripting + result.scriptParseCompile;
+    }
 
 
     // TODO: consider moving this to core gathering so you don't need to run the audit for warning

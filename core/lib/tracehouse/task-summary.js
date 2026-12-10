@@ -22,6 +22,8 @@ const BROWSER_GC_TASK_NAMES_SET = new Set([
   'MinorGC',
 ]);
 
+const NON_URL_CATEGORIES = new Set(['Browser', 'Browser GC', 'Unattributable']);
+
 /**
  * @param {LH.Artifacts.NetworkRequest[]} records
  */
@@ -81,6 +83,7 @@ function getExecutionTimingsByURL(tasks, networkRecords) {
 }
 
 export {
+  NON_URL_CATEGORIES,
   getJavaScriptURLs,
   getAttributableURLForTask,
   getExecutionTimingsByURL,
