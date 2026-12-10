@@ -61,7 +61,11 @@ class TraceEngineResult {
       lanternSettings,
       metadata: {hostDPR: HostDPR},
       async resolveSourceMap(params) {
-        const sourceMap = SourceMaps.find(sm => sm.scriptId === params.scriptId);
+        // OOPIF scripts are keyed as `${frameId}:${scriptId}`. Check for those first, so a raw
+        // scriptId from another isolate doesn't match a main-target source map.
+        const oopifScriptId = `${params.frame}:${params.scriptId}`;
+        const sourceMap = SourceMaps.find(sm => sm.scriptId === oopifScriptId) ??
+          SourceMaps.find(sm => sm.scriptId === params.scriptId);
         if (!sourceMap || !sourceMap.map) {
           return null;
         }
