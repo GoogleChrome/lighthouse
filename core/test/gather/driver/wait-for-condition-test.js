@@ -856,41 +856,56 @@ describe('waitForFullyLoaded() continuous critical network idle', () => {
   });
 });
 
-describe('isPageHung()', () => {
+describe('throwIfPageHung()', () => {
   let session;
 
   beforeEach(() => {
     session = createMockSession();
   });
 
-  it('returns false when Runtime.evaluate ping succeeds', async () => {
+  it('resolves without killing JS when Runtime.evaluate ping succeeds', async () => {
     session.sendCommand.mockResponse('Runtime.evaluate', {
       result: {type: 'string', value: 'ping'},
     });
 
-    expect(await wait.isPageHung(session.asSession())).toBe(false);
+    await wait.throwIfPageHung(session.asSession());
     expect(session.setNextProtocolTimeout).toHaveBeenCalledWith(1000);
     expect(session.sendCommand.findInvocation('Runtime.evaluate')).toEqual({
       expression: '"ping"',
       returnByValue: true,
     });
+    expect(session.sendCommand).not.toHaveBeenCalledWith(
+      'Emulation.setScriptExecutionDisabled',
+      expect.anything()
+    );
+    expect(session.sendCommand).not.toHaveBeenCalledWith('Runtime.terminateExecution');
   });
 
-  it('returns true when Runtime.evaluate ping times out', async () => {
+  it('kills JS and throws PAGE_HUNG with cause when Runtime.evaluate ping times out', async () => {
+    const cause = new Error('original timeout');
     session.sendCommand.mockResponse('Runtime.evaluate', () =>
       Promise.reject(new LighthouseError(LighthouseError.errors.PROTOCOL_TIMEOUT, {
         protocolMethod: 'Runtime.evaluate',
       }))
     );
+    session.sendCommand.mockResponse('Emulation.setScriptExecutionDisabled');
+    session.sendCommand.mockResponse('Runtime.terminateExecution');
 
-    expect(await wait.isPageHung(session.asSession())).toBe(true);
+    await expect(wait.throwIfPageHung(session.asSession(), {cause})).rejects.toMatchObject({
+      code: 'PAGE_HUNG',
+      cause,
+    });
+    expect(session.sendCommand.findInvocation('Emulation.setScriptExecutionDisabled')).toEqual({
+      value: true,
+    });
+    expect(session.sendCommand).toHaveBeenCalledWith('Runtime.terminateExecution');
   });
 
   it('rethrows TARGET_CRASHED when Runtime.evaluate rejects with TARGET_CRASHED', async () => {
     const crashError = new LighthouseError(LighthouseError.errors.TARGET_CRASHED);
     session.sendCommand.mockResponse('Runtime.evaluate', () => Promise.reject(crashError));
 
-    await expect(wait.isPageHung(session.asSession())).rejects.toBe(crashError);
+    await expect(wait.throwIfPageHung(session.asSession())).rejects.toBe(crashError);
   });
 
   it('rethrows TARGET_CRASHED when onCrashPromise rejected after PROTOCOL_TIMEOUT', async () => {
@@ -902,21 +917,6 @@ describe('isPageHung()', () => {
       }))
     );
 
-    await expect(wait.isPageHung(session.asSession())).rejects.toBe(crashError);
-  });
-});
-
-describe('killHungPage()', () => {
-  it('disables script execution and terminates active JS execution', () => {
-    const session = createMockSession();
-    session.sendCommand.mockResponse('Emulation.setScriptExecutionDisabled');
-    session.sendCommand.mockResponse('Runtime.terminateExecution');
-
-    wait.killHungPage(session.asSession());
-
-    expect(session.sendCommand.findInvocation('Emulation.setScriptExecutionDisabled')).toEqual({
-      value: true,
-    });
-    expect(session.sendCommand).toHaveBeenCalledWith('Runtime.terminateExecution');
+    await expect(wait.throwIfPageHung(session.asSession())).rejects.toBe(crashError);
   });
 });

@@ -503,13 +503,20 @@ async function isPageHung(session) {
 }
 
 /**
- * Disables script execution and terminates active JS execution on a hung page.
- * Does not await the protocol commands so callers can immediately exit with `PAGE_HUNG`.
+ * Checks whether the page appears to be hung; if so, disables script execution,
+ * terminates active JS execution, and throws `PAGE_HUNG`.
+ * Also rethrows `TARGET_CRASHED` if the session has crashed.
  * @param {LH.Gatherer.ProtocolSession} session
+ * @param {{cause: unknown}} [options]
  */
-function killHungPage(session) {
+async function throwIfPageHung(session, options) {
+  if (!(await isPageHung(session))) return;
+
+  log.warn('waitFor', 'Page appears to be hung, killing JavaScript...');
+  // We don't await these, as we want to exit with PAGE_HUNG.
   void session.sendCommandAndIgnore('Emulation.setScriptExecutionDisabled', {value: true});
   void session.sendCommandAndIgnore('Runtime.terminateExecution');
+  throw new LighthouseError(LighthouseError.errors.PAGE_HUNG, undefined, options);
 }
 
 /** @type {Required<WaitOptions>['_waitForTestOverrides']} */
@@ -646,11 +653,7 @@ async function waitForFullyLoaded(session, networkMonitor, options, signal) {
   }).then(_ => {
     return async () => {
       log.warn('waitFor', 'Timed out waiting for page load. Checking if page is hung...');
-      if (await isPageHung(session)) {
-        log.warn('waitFor', 'Page appears to be hung, killing JavaScript...');
-        killHungPage(session);
-        throw new LighthouseError(LighthouseError.errors.PAGE_HUNG);
-      }
+      await throwIfPageHung(session);
 
       // Log remaining inflight requests if any.
       const inflightRequestUrls = networkMonitor
@@ -722,8 +725,7 @@ function waitForUserToContinue(driver) {
 }
 
 export {
-  isPageHung,
-  killHungPage,
+  throwIfPageHung,
   waitForNothing,
   waitForFrameNavigated,
   waitForFcp,

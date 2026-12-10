@@ -27,7 +27,7 @@
 import log from '../lib/lighthouse-logger.js';
 import {LighthouseError} from '../lib/lh-error.js';
 import {Sentry} from '../lib/sentry.js';
-import {isPageHung, killHungPage} from './driver/wait-for-condition.js';
+import {throwIfPageHung} from './driver/wait-for-condition.js';
 
 /**
  * @param {unknown} err
@@ -180,17 +180,7 @@ async function collectPhaseArtifacts(options) {
           if (isPossiblePageHangError(err)) {
             log.warn(artifactDefn.id, 'Gatherer timed out. Checking if page is hung...');
             try {
-              if (await isPageHung(driver.defaultSession)) {
-                log.warn(artifactDefn.id, 'Page appears to be hung, killing JavaScript...');
-                killHungPage(driver.defaultSession);
-                fatalGatherError = new LighthouseError(
-                  LighthouseError.errors.PAGE_HUNG,
-                  undefined,
-                  {cause: err}
-                );
-                baseArtifacts.LighthouseRunWarnings.push(fatalGatherError.friendlyMessage);
-                throw fatalGatherError;
-              }
+              await throwIfPageHung(driver.defaultSession, {cause: err});
             } catch (hangCheckErr) {
               if (hangCheckErr instanceof LighthouseError &&
                   (hangCheckErr.code === 'PAGE_HUNG' || hangCheckErr.code === 'TARGET_CRASHED')) {
