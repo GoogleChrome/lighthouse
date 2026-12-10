@@ -368,12 +368,8 @@ async function testUrlFromDevtools(url, options = {}) {
 
   const chrome = await launch({chromeFlags: newChromeFlags});
 
-  const browser = await puppeteer.connect({
-    browserURL: `http://127.0.0.1:${chrome.port}`,
-    defaultViewport: null,
-    protocolTimeout: 300_000, // 5 min
-  });
-
+  /** @type {puppeteer.Browser|undefined} */
+  let browser;
   /** @type {puppeteer.CDPSession|undefined} */
   let inspectorSession;
   /** @type {string[]} */
@@ -384,9 +380,13 @@ async function testUrlFromDevtools(url, options = {}) {
     if (!closing) logs.push(`${msg}\n`);
   };
 
-  browser.on('disconnected', () => logEvent('BROWSER_DISCONNECTED'));
-
   try {
+    browser = await puppeteer.connect({
+      browserURL: `http://127.0.0.1:${chrome.port}`,
+      defaultViewport: null,
+      protocolTimeout: 300_000, // 5 min
+    });
+    browser.on('disconnected', () => logEvent('BROWSER_DISCONNECTED'));
     if ((await browser.version()).startsWith('Headless')) {
       throw new Error('You cannot use headless');
     }
@@ -440,7 +440,8 @@ async function testUrlFromDevtools(url, options = {}) {
     throw err;
   } finally {
     closing = true;
-    await browser.close();
+    await browser?.close().catch(() => {});
+    chrome.kill();
   }
 }
 
