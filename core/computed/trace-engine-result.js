@@ -135,7 +135,18 @@ class TraceEngineResult {
       // @ts-expect-error - pending upstream `skipInsights` option in @paulirish/trace_engine.
       skipInsights,
       async resolveSourceMap(params) {
-        const sourceMap = SourceMaps.find(sm => sm.scriptId === params.scriptId);
+        // OOPIF scripts are keyed as `${frameId}:${scriptId}`. Check for those first, and guard
+        // the raw scriptId fallback by URL so colliding ids from other isolates (e.g. workers)
+        // don't match a main-target source map.
+        const oopifScriptId = `${params.frame}:${params.scriptId}`;
+        const sourceMap = SourceMaps.find(sm => sm.scriptId === oopifScriptId) ??
+          SourceMaps.find(sm =>
+            sm.scriptId === params.scriptId && (
+              sm.scriptUrl === params.scriptUrl ||
+              sm.scriptUrl === params.sourceUrl ||
+              sm.sourceMapUrl === params.sourceMapUrl
+            )
+          );
         if (!sourceMap || !sourceMap.map) {
           return null;
         }
