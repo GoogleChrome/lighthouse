@@ -508,10 +508,8 @@ async function isPageHung(session) {
  * @param {LH.Gatherer.ProtocolSession} session
  */
 function killHungPage(session) {
-  void session.sendCommandAndIgnore('Emulation.setScriptExecutionDisabled', {value: true})
-    .catch(() => {});
-  void session.sendCommandAndIgnore('Runtime.terminateExecution')
-    .catch(() => {});
+  void session.sendCommandAndIgnore('Emulation.setScriptExecutionDisabled', {value: true});
+  void session.sendCommandAndIgnore('Runtime.terminateExecution');
 }
 
 /** @type {Required<WaitOptions>['_waitForTestOverrides']} */

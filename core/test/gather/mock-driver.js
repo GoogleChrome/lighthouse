@@ -28,7 +28,8 @@ function createMockSession() {
   return {
     setTargetInfo: fnAny(),
     sendCommand: mockSendCommand,
-    sendCommandAndIgnore: mockSendCommand,
+    /** @type {LH.Gatherer.ProtocolSession['sendCommandAndIgnore']} */
+    sendCommandAndIgnore: (...args) => mockSendCommand(...args).catch(() => {}),
     setNextProtocolTimeout: fnAny(),
     hasNextProtocolTimeout: fnAny(),
     getNextProtocolTimeout: fnAny(),
