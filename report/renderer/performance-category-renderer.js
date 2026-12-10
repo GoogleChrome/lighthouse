@@ -336,13 +336,10 @@ export class PerformanceCategoryRenderer extends CategoryRenderer {
 
     // TODO: only add if there are opportunities & diagnostics rendered.
     if (filterableMetrics.length) {
-      const filterChoices = [
-        {id: 'All', label: 'All'},
-        ...filterableMetrics.map(metric => {
-          const acronym = metric.acronym || metric.id;
-          return {id: acronym, label: acronym, title: metric.result.title};
-        }),
-      ];
+      const filterChoices = filterableMetrics.map(metric => {
+        const acronym = metric.acronym || metric.id;
+        return {id: acronym, label: acronym, title: metric.result.title};
+      });
       this.renderAuditFilter(filterChoices, element, refreshFilteredAudits);
     }
 

@@ -584,14 +584,16 @@ export class CategoryRenderer {
   }
 
   /**
-   * Render a filter bar to filter the audits in a category. The first choice should be 'All'.
-   * Filtering audit elements is done by `onFilterChange`; afterwards, any audit groups (and
-   * clumps) whose audits are all hidden are hidden too.
+   * Render a filter bar to filter the audits in a category. An 'All' choice is always added first.
+   * Filtering audit elements is done by `onFilterChange` (called with the selected choice id, or
+   * 'All'); afterwards, any audit groups (and clumps) whose audits are all hidden are hidden too.
    * @param {Array<{id: string, label: string, title?: string}>} filterChoices
    * @param {HTMLElement} categoryEl
    * @param {(id: string) => void} onFilterChange
    */
   renderAuditFilter(filterChoices, categoryEl, onFilterChange) {
+    const allChoices = [{id: 'All', label: 'All'}, ...filterChoices];
+
     const filterEl = this.dom.createElement('div', 'lh-metricfilter');
     const textEl = this.dom.createChildOf(filterEl, 'span', 'lh-metricfilter__text');
     textEl.textContent = Globals.strings.showRelevantAudits;
@@ -599,7 +601,7 @@ export class CategoryRenderer {
     // Form labels need to reference unique IDs, but multiple reports rendered in the same DOM (eg PSI)
     // would mean ID conflict.  To address this, we 'scope' these radio inputs with a unique suffix.
     const uniqSuffix = Globals.getUniqueSuffix();
-    for (const choice of filterChoices) {
+    for (const choice of allChoices) {
       const elemId = `auditfilter-${choice.id}-${uniqSuffix}`;
       const radioEl = this.dom.createChildOf(filterEl, 'input', 'lh-metricfilter__radio');
       radioEl.type = 'radio';
