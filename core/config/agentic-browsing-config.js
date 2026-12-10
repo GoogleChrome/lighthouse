@@ -20,7 +20,7 @@ const UIStrings = {
   webmcpGroupDescription: 'Audits validating WebMCP integration.',
   /** Title of the Agent Accessibility group of audits. These audits check how well an AI agent can perceive and operate the site, using the same semantics that assistive technology relies on. Here "Accessibility" refers to that usability, not to the site being available. Use your locale's established accessibility terminology. */
   agentAccessibilityGroupTitle: 'Agent Accessibility',
-  /** Description of the Agent Accessibility group of audits. Here "Accessibility" refers to how well an AI agent can perceive and operate the site, not to the site being available. Use your locale's established accessibility terminology. */
+  /** Description of the Agent Accessibility group of audits. Here "accessibility" refers to how well an AI agent can perceive and operate the site, not to the site being available. Use your locale's established accessibility terminology. */
   agentAccessibilityGroupDescription: 'These audits highlight best practices for improving the ' +
   'accessibility of the website for AI agents.',
   /** Title of the Agent Discoverability group of audits. */
