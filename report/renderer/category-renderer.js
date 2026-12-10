@@ -559,17 +559,20 @@ export class CategoryRenderer {
     const failedAudits = clumps.get('failed') || [];
     const numFailingAudits = failedAudits.length;
 
-    // Audit tags reference keys of groupDefinitions. Rendered audit elements use the audit id.
-    /** @type {Map<string, string>} */
-    const tagByAuditId = new Map();
+    // Audit tags reference keys of groupDefinitions, and are ordered by it. Rendered audit
+    // elements use the audit id.
+    const groupIds = Object.keys(groupDefinitions);
+    /** @type {Map<string, string[]>} */
+    const tagsByAuditId = new Map();
     for (const auditRef of category.auditRefs) {
-      if (!auditRef.tag || !groupDefinitions[auditRef.tag]) continue;
-      tagByAuditId.set(auditRef.id, auditRef.tag);
+      const tags = groupIds.filter(id => auditRef.tags?.includes(id));
+      if (tags.length) tagsByAuditId.set(auditRef.id, tags);
     }
 
     // Render a tag filter if any failing audits are tagged.
-    const failingTags = new Set(failedAudits.map(auditRef => tagByAuditId.get(auditRef.id)));
-    const filterableTags = Object.keys(groupDefinitions).filter(id => failingTags.has(id));
+    const failingTags =
+      new Set(failedAudits.flatMap(auditRef => tagsByAuditId.get(auditRef.id) || []));
+    const filterableTags = groupIds.filter(id => failingTags.has(id));
     if (filterableTags.length) {
       const filterChoices = filterableTags.map(id => ({
         id,
@@ -578,7 +581,8 @@ export class CategoryRenderer {
       }));
       this.renderAuditFilter(filterChoices, element, selectedTag => {
         for (const auditEl of element.querySelectorAll('div.lh-audit')) {
-          auditEl.hidden = selectedTag !== 'All' && tagByAuditId.get(auditEl.id) !== selectedTag;
+          const tags = tagsByAuditId.get(auditEl.id) || [];
+          auditEl.hidden = selectedTag !== 'All' && !tags.includes(selectedTag);
         }
       });
     }
@@ -606,14 +610,14 @@ export class CategoryRenderer {
       element.append(clumpElem);
     }
 
-    // Add a pill for each tagged audit.
+    // Add a pill for each of an audit's tags.
     for (const auditEl of element.querySelectorAll('div.lh-audit')) {
-      const tag = tagByAuditId.get(auditEl.id);
-      if (!tag) continue;
-      const descEl = this.dom.find('.lh-audit__description', auditEl);
-      const adornEl = this.dom.createChildOf(descEl, 'span', 'lh-audit__adorn');
-      adornEl.title = groupDefinitions[tag].description || '';
-      adornEl.textContent = groupDefinitions[tag].title;
+      for (const tag of tagsByAuditId.get(auditEl.id) || []) {
+        const descEl = this.dom.find('.lh-audit__description', auditEl);
+        const adornEl = this.dom.createChildOf(descEl, 'span', 'lh-audit__adorn');
+        adornEl.title = groupDefinitions[tag].description || '';
+        adornEl.textContent = groupDefinitions[tag].title;
+      }
     }
 
     return element;

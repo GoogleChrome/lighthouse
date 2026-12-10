@@ -760,13 +760,13 @@ describe('CategoryRenderer', () => {
   describe('audit tags (pills and filter)', () => {
     /**
      * @param {string} id
-     * @param {{score?: number, group?: string, tag?: string}} opts
+     * @param {{score?: number, group?: string, tags?: string[]}} opts
      */
-    const makeAuditRef = (id, {score = 0, group, tag}) => ({
+    const makeAuditRef = (id, {score = 0, group, tags}) => ({
       id,
       weight: 1,
       group,
-      tag,
+      tags,
       result: {id, title: '', description: '', scoreDisplayMode: 'binary', score, warnings: []},
     });
     const groupDefinitions = {
@@ -781,15 +781,15 @@ describe('CategoryRenderer', () => {
       title: 'Test',
       score: 0,
       auditRefs: [
-        makeAuditRef('audit-1', {group: 'severity-high', tag: 'topic-a'}),
-        makeAuditRef('audit-2', {group: 'severity-low', tag: 'topic-b'}),
+        makeAuditRef('audit-1', {group: 'severity-high', tags: ['topic-a']}),
+        makeAuditRef('audit-2', {group: 'severity-low', tags: ['topic-b', 'topic-a']}),
         makeAuditRef('audit-3', {group: 'severity-low'}),
-        makeAuditRef('audit-4', {score: 1, tag: 'topic-a'}),
-        makeAuditRef('audit-5', {score: 1, tag: 'topic-unused'}),
+        makeAuditRef('audit-4', {score: 1, tags: ['topic-a', 'not-a-group']}),
+        makeAuditRef('audit-5', {score: 1, tags: ['topic-unused']}),
       ],
     };
 
-    it('renders tag pills in audit descriptions', () => {
+    it('renders a pill for each known tag, in groupDefinitions order', () => {
       const categoryDOM = renderer.render(category, groupDefinitions);
 
       /** @param {string} id */
@@ -798,7 +798,10 @@ describe('CategoryRenderer', () => {
         return [...pillEls].map(el => ({text: el.textContent, title: el.title}));
       };
       expect(getPills('audit-1')).toEqual([{text: 'Topic A', title: 'About topic A'}]);
-      expect(getPills('audit-2')).toEqual([{text: 'Topic B', title: ''}]);
+      expect(getPills('audit-2')).toEqual([
+        {text: 'Topic A', title: 'About topic A'},
+        {text: 'Topic B', title: ''},
+      ]);
       expect(getPills('audit-3')).toEqual([]);
       expect(getPills('audit-4')).toEqual([{text: 'Topic A', title: 'About topic A'}]);
     });
@@ -806,7 +809,7 @@ describe('CategoryRenderer', () => {
     it('does not render a filter when no failing audits are tagged', () => {
       const untaggedCategory = {
         ...category,
-        auditRefs: category.auditRefs.map(ref => ({...ref, tag: undefined})),
+        auditRefs: category.auditRefs.map(ref => ({...ref, tags: undefined})),
       };
       const categoryDOM = renderer.render(untaggedCategory, groupDefinitions);
       expect(categoryDOM.querySelector('.lh-metricfilter')).toBeNull();
@@ -836,9 +839,10 @@ describe('CategoryRenderer', () => {
 
       selectFilter('Topic A');
       assert.ok(categoryDOM.classList.contains('lh-category--filtered'));
-      expect(getHiddenAuditIds()).toEqual(['audit-2', 'audit-3', 'audit-5']);
+      // audit-2 has both tags, so it shows for either.
+      expect(getHiddenAuditIds()).toEqual(['audit-3', 'audit-5']);
       assert.equal(isGroupHidden('severity-high'), false);
-      assert.equal(isGroupHidden('severity-low'), true);
+      assert.equal(isGroupHidden('severity-low'), false);
 
       selectFilter('Topic B');
       expect(getHiddenAuditIds()).toEqual(['audit-1', 'audit-3', 'audit-4', 'audit-5']);
