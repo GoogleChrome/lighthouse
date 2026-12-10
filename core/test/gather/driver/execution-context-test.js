@@ -103,15 +103,33 @@ describe('.evaluateAsync', () => {
     executionContext = new ExecutionContext(sessionMock.asSession());
   });
 
-  it('evaluates an expression', async () => {
+  it('evaluates an expression without isolation', async () => {
     const sendCommand = (sessionMock.sendCommand.mockResponse(
       'Runtime.evaluate',
       {result: {value: 2}}
     ));
 
+    const value = await executionContext.evaluateAsync('1 + 1', {useIsolation: false});
+    expect(value).toEqual(2);
+
+    const evaluateArgs = sendCommand.findInvocation('Runtime.evaluate');
+    expect(evaluateArgs.contextId).toBeUndefined();
+    expect(sendCommand.findAllInvocations('Page.createIsolatedWorld')).toHaveLength(0);
+  });
+
+  it('evaluates an expression in isolation by default', async () => {
+    sessionMock.sendCommand
+      .mockResponse('Page.enable')
+      .mockResponse('Runtime.enable')
+      .mockResponse('Page.getFrameTree', {frameTree: {frame: {id: '1337'}}})
+      .mockResponse('Page.createIsolatedWorld', {executionContextId: 1})
+      .mockResponse('Runtime.evaluate', {result: {value: 2}});
+
     const value = await executionContext.evaluateAsync('1 + 1');
     expect(value).toEqual(2);
-    sendCommand.findInvocation('Runtime.evaluate');
+
+    const evaluateArgs = sessionMock.sendCommand.findInvocation('Runtime.evaluate');
+    expect(evaluateArgs).toMatchObject({contextId: 1});
   });
 
   it('uses a high default timeout', async () => {
@@ -119,7 +137,9 @@ describe('.evaluateAsync', () => {
     sessionMock.hasNextProtocolTimeout = fnAny().mockReturnValue(false);
     sessionMock.sendCommand.mockRejectedValue(new Error('Timeout'));
 
-    const evaluatePromise = makePromiseInspectable(executionContext.evaluateAsync('1 + 1'));
+    const evaluatePromise = makePromiseInspectable(executionContext.evaluateAsync('1 + 1', {
+      useIsolation: false,
+    }));
 
     await flushAllTimersAndMicrotasks();
     expect(setNextProtocolTimeout).toHaveBeenCalledWith(60000);
@@ -134,7 +154,9 @@ describe('.evaluateAsync', () => {
     sessionMock.getNextProtocolTimeout = fnAny().mockReturnValue(expectedTimeout);
     sessionMock.sendCommand.mockRejectedValue(new Error('Timeout'));
 
-    const evaluatePromise = makePromiseInspectable(executionContext.evaluateAsync('1 + 1'));
+    const evaluatePromise = makePromiseInspectable(executionContext.evaluateAsync('1 + 1', {
+      useIsolation: false,
+    }));
 
     await flushAllTimersAndMicrotasks();
     expect(setNextProtocolTimeout).toHaveBeenCalledWith(expectedTimeout);
@@ -261,10 +283,11 @@ describe('.evaluate', () => {
     function main(value) {
       return value;
     }
-    const value = await executionContext.evaluate(main, {args: [1]});
+    const value = await executionContext.evaluate(main, {args: [1], useIsolation: false});
     expect(value).toEqual(1);
 
-    const {expression} = mockFn.findInvocation('Runtime.evaluate');
+    const {expression, contextId} = mockFn.findInvocation('Runtime.evaluate');
+    expect(contextId).toBeUndefined();
     const expected = `
 (function wrapInNativePromise() {
         const Promise = globalThis.__nativePromise || globalThis.Promise;
@@ -303,6 +326,25 @@ const Map = globalThis.__nativeMap || globalThis.Map;
     expect(await eval(expression)).toBe(1);
   });
 
+  it('evaluates the function in isolation by default', async () => {
+    const mockFn = sessionMock.sendCommand
+      .mockResponse('Page.enable')
+      .mockResponse('Runtime.enable')
+      .mockResponse('Page.getFrameTree', {frameTree: {frame: {id: '1337'}}})
+      .mockResponse('Page.createIsolatedWorld', {executionContextId: 1})
+      .mockResponse('Runtime.evaluate', {result: {value: 1}});
+
+    /** @param {number} value */
+    function main(value) {
+      return value;
+    }
+    const value = await executionContext.evaluate(main, {args: [1]});
+    expect(value).toEqual(1);
+
+    const evaluateArgs = mockFn.findInvocation('Runtime.evaluate');
+    expect(evaluateArgs).toMatchObject({contextId: 1});
+  });
+
   it('transforms parameters into an expression (basic)', async () => {
     // Mock so the argument can be intercepted, and the generated code
     // can be evaluated without the error catching code.
@@ -314,7 +356,10 @@ const Map = globalThis.__nativeMap || globalThis.Map;
       return value;
     }
     /** @type {number} */
-    const value = await executionContext.evaluate(mainFn, {args: [1]}); // eslint-disable-line no-unused-vars
+    const value = await executionContext.evaluate(mainFn, { // eslint-disable-line no-unused-vars
+      args: [1],
+      useIsolation: false,
+    });
 
     const code = mockFn.mock.calls[0][0];
     expect(trimTrailingWhitespace(code)).toBe(`(() => {
@@ -337,7 +382,10 @@ const Map = globalThis.__nativeMap || globalThis.Map;
       return value;
     };
     /** @type {number} */
-    const value = await executionContext.evaluate(mainFn, {args: [1]}); // eslint-disable-line no-unused-vars
+    const value = await executionContext.evaluate(mainFn, { // eslint-disable-line no-unused-vars
+      args: [1],
+      useIsolation: false,
+    });
 
     const code = mockFn.mock.calls[0][0];
     expect(trimTrailingWhitespace(code)).toBe(`(() => {
@@ -379,6 +427,7 @@ const Map = globalThis.__nativeMap || globalThis.Map;
     const value = await executionContext.evaluate(mainFn, { // eslint-disable-line no-unused-vars
       args: [{a: -5, b: 10}, 'hello'],
       deps: [abs, square],
+      useIsolation: false,
     });
 
     const code = mockFn.mock.calls[0][0];

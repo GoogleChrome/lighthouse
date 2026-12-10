@@ -163,9 +163,10 @@ class ExecutionContext {
   }
 
   /**
-   * Evaluate an expression in the context of the current page. If useIsolation is true, the expression
-   * will be evaluated in a content script that has access to the page's DOM but whose JavaScript state
-   * is completely separate.
+   * Evaluate an expression in the context of the current page. By default the expression is evaluated
+   * in a content script that has access to the page's DOM but whose JavaScript state is completely
+   * separate. If useIsolation is false, it is evaluated in the page's main world instead, where it can
+   * read the JavaScript state of the page.
    * Returns a promise that resolves on the expression's value.
    *
    * @deprecated Use `evaluate` instead! It has a better API, and unlike `evaluateAsync` doesn't sometimes
@@ -180,7 +181,8 @@ class ExecutionContext {
     const timeout = this._session.hasNextProtocolTimeout() ?
       this._session.getNextProtocolTimeout() :
       60000;
-    const contextId = options.useIsolation ? await this._getOrCreateIsolatedContextId() : undefined;
+    const useIsolation = options.useIsolation ?? true;
+    const contextId = useIsolation ? await this._getOrCreateIsolatedContextId() : undefined;
 
     try {
       // `await` is not redundant here because we want to `catch` the async errors
@@ -199,8 +201,9 @@ class ExecutionContext {
 
   /**
    * Evaluate a function in the context of the current page.
-   * If `useIsolation` is true, the function will be evaluated in a content script that has
-   * access to the page's DOM but whose JavaScript state is completely separate.
+   * By default the function is evaluated in a content script that has access to the page's DOM
+   * but whose JavaScript state is completely separate. If `useIsolation` is false, it is evaluated
+   * in the page's main world instead, where it can read the JavaScript state of the page.
    * Returns a promise that resolves on a value of `mainFn`'s return type.
    * @template {unknown[]} T, R
    * @param {((...args: T) => R)} mainFn The main function to call.
