@@ -88,7 +88,22 @@ const expectations = {
         isPositionFixed: false,
       },
     ],
-    Scripts: [],
+    Scripts: {
+      _includes: [
+        {
+          url: 'http://localhost:10503/simple-script.js',
+          content: /🪁/,
+        },
+        {
+          url: 'http://localhost:10420/simple-script.js',
+          content: /🪁/,
+        },
+        {
+          url: 'http://localhost:10420/oopif-simple-page.html',
+          content: /new Worker/,
+        },
+      ],
+    },
   },
 };
 

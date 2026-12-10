@@ -48,6 +48,8 @@ async function runInSeriesOrParallel(values, promiseMapper, runInSeries) {
 function collectTraceScripts(traceEvents) {
   /** @type {Map<string, TraceScript>} */
   const byIsolateAndScriptId = new Map();
+  /** @type {Map<string, Set<string>>} */
+  const framesByIsolate = new Map();
 
   /**
    * @param {NonNullable<LH.TraceEvent['args']['data']>} data
@@ -71,6 +73,12 @@ function collectTraceScripts(traceEvents) {
     if (event.cat === 'disabled-by-default-devtools.target-rundown') {
       if (typeof data.frame === 'string') {
         getOrCreateRecord(data).frame = data.frame;
+        if (data.isolate !== undefined) {
+          const isolate = String(data.isolate);
+          const frames = framesByIsolate.get(isolate) ?? new Set();
+          frames.add(data.frame);
+          framesByIsolate.set(isolate, frames);
+        }
       }
     } else if (event.cat === 'disabled-by-default-devtools.v8-source-rundown' &&
         event.name === 'ScriptCatchup') {
@@ -94,7 +102,13 @@ function collectTraceScripts(traceEvents) {
 
   /** @type {Map<string, TraceScript[]>} */
   const byScriptId = new Map();
-  for (const record of byIsolateAndScriptId.values()) {
+  for (const [key, record] of byIsolateAndScriptId.entries()) {
+    // Some scripts (e.g. ES modules) have no target-rundown event. If every other script in the
+    // same isolate belongs to a single frame (typical for an OOPIF), assume this one does too.
+    if (!record.frame) {
+      const frames = framesByIsolate.get(key.split('.')[0]);
+      if (frames?.size === 1) record.frame = [...frames][0];
+    }
     if (record.chunks) record.sourceText = record.chunks.join('');
     if (record.sourceText === undefined) continue;
 
@@ -184,38 +198,67 @@ class Scripts extends BaseGatherer {
     dependencies: {Trace: Trace.symbol},
   };
 
-  /** @type {LH.Crdp.Debugger.ScriptParsedEvent[]} */
-  _scriptParsedEvents = [];
-
-  constructor() {
-    super();
-    this.onScriptParsed = this.onScriptParsed.bind(this);
-  }
+  /** @type {Array<{event: LH.Crdp.Debugger.ScriptParsedEvent, scriptId: string, session: LH.Gatherer.ProtocolSession}>} */
+  _scripts = [];
+  /** @type {Array<{session: LH.Gatherer.ProtocolSession, onScriptParsed: (event: LH.Crdp.Debugger.ScriptParsedEvent) => void}>} */
+  _sessions = [];
+  /** @type {((targetWithSession: LH.Gatherer.TargetWithSession) => Promise<void>)|undefined} */
+  _onTargetAttached = undefined;
 
   /**
-   * @param {LH.Crdp.Debugger.ScriptParsedEvent} params
+   * @param {LH.Crdp.Debugger.ScriptParsedEvent} event
+   * @param {LH.Gatherer.TargetWithSession} targetWithSession
    */
-  onScriptParsed(params) {
-    if (!isLighthouseRuntimeEvaluateScript(params)) {
-      this._scriptParsedEvents.push(params);
-    }
+  onScriptParsed(event, {target, session}) {
+    if (isLighthouseRuntimeEvaluateScript(event)) return;
+
+    // scriptIds are only unique per V8 isolate, so qualify OOPIF scriptIds with the target id
+    // (which is the same as the iframe's frame id).
+    const scriptId = target.type === 'iframe' ?
+      `${target.targetId}:${event.scriptId}` :
+      event.scriptId;
+    this._scripts.push({event, scriptId, session});
   }
 
   /**
    * @param {LH.Gatherer.Context} context
    */
   async startInstrumentation(context) {
-    const session = context.driver.defaultSession;
-    session.on('Debugger.scriptParsed', this.onScriptParsed);
-    await session.sendCommand('Debugger.enable');
+    this._sessions = [];
+    this._onTargetAttached = async (targetWithSession) => {
+      const {target, session} = targetWithSession;
+      if (target.type !== 'page' && target.type !== 'iframe') return;
+
+      /** @param {LH.Crdp.Debugger.ScriptParsedEvent} event */
+      const onScriptParsed = (event) => this.onScriptParsed(event, targetWithSession);
+      session.on('Debugger.scriptParsed', onScriptParsed);
+      try {
+        await session.sendCommand('Debugger.enable');
+        // The main target gets this from `enableAsyncStacks` in `prepare.js`.
+        if (target.type === 'iframe') {
+          await session.sendCommandAndIgnore('Debugger.setSkipAllPauses', {skip: true});
+        }
+        this._sessions.push({session, onScriptParsed});
+      } catch (err) {
+        session.off('Debugger.scriptParsed', onScriptParsed);
+        // OOPIF targets may close at any time; only the main target is required.
+        if (target.type === 'page') throw err;
+      }
+    };
+    await context.driver.targetManager.onTargetAttached(this._onTargetAttached);
   }
 
   /**
    * @param {LH.Gatherer.Context} context
    */
   async stopInstrumentation(context) {
-    const session = context.driver.defaultSession;
-    session.off('Debugger.scriptParsed', this.onScriptParsed);
+    if (this._onTargetAttached) {
+      context.driver.targetManager.offTargetAttached(this._onTargetAttached);
+      this._onTargetAttached = undefined;
+    }
+    for (const {session, onScriptParsed} of this._sessions) {
+      session.off('Debugger.scriptParsed', onScriptParsed);
+    }
   }
 
   /**
@@ -223,35 +266,40 @@ class Scripts extends BaseGatherer {
    * @return {Promise<LH.Artifacts['Scripts']>}
    */
   async getArtifact(context) {
-    const session = context.driver.defaultSession;
     const formFactor = context.baseArtifacts.HostFormFactor;
     const traceScriptsByScriptId = collectTraceScripts(context.dependencies.Trace.traceEvents);
-    const traceSources = this._scriptParsedEvents.map(
-      (script) => findTraceScriptSource(script, traceScriptsByScriptId)
+    const traceSources = this._scripts.map(
+      ({event}) => findTraceScriptSource(event, traceScriptsByScriptId)
     );
 
-    if (traceSources.some((source) => source === undefined)) {
-      // `disableAsyncStacks()` in `prepare.js` runs after `stopInstrumentation` and calls
-      // `Debugger.disable`, so re-enable `Debugger` if we need to call `Debugger.getScriptSource`.
-      await session.sendCommand('Debugger.enable');
+    // `disableAsyncStacks()` in `prepare.js` runs after `stopInstrumentation` and calls
+    // `Debugger.disable` on the main target, so re-enable `Debugger` on any session we need
+    // to call `Debugger.getScriptSource` on.
+    const sessionsNeedingSource =
+      new Set(this._scripts.filter((_, i) => traceSources[i] === undefined).map(s => s.session));
+    for (const session of sessionsNeedingSource) {
+      await session.sendCommandAndIgnore('Debugger.enable');
     }
 
     // If run on a mobile device, be sensitive to memory limitations and only
     // request one at a time.
     const scriptContents = await runInSeriesOrParallel(
-      this._scriptParsedEvents,
-      (script, i) => {
+      this._scripts,
+      ({event, session}, i) => {
         if (traceSources[i] !== undefined) return Promise.resolve(traceSources[i]);
-        return session.sendCommand('Debugger.getScriptSource', {scriptId: script.scriptId})
+        return session.sendCommand('Debugger.getScriptSource', {scriptId: event.scriptId})
           .then((resp) => resp.scriptSource)
           .catch(() => undefined);
       },
       formFactor === 'mobile' /* runInSeries */
     );
-    await session.sendCommand('Debugger.disable');
+
+    for (const {session} of this._sessions) {
+      await session.sendCommandAndIgnore('Debugger.disable');
+    }
 
     /** @type {LH.Artifacts['Scripts']} */
-    const scripts = this._scriptParsedEvents.map((event, i) => {
+    const scripts = this._scripts.map(({event, scriptId}, i) => {
       // 'embedderName' and 'url' are confusingly named, so we rewrite them here.
       // On the protocol, 'embedderName' always refers to the URL of the script (or HTML if inline).
       // Same for 'url' ... except, magic "sourceURL=" comments will override the value.
@@ -261,6 +309,7 @@ class Scripts extends BaseGatherer {
       return {
         name: event.url,
         ...event,
+        scriptId,
         // embedderName is optional on the protocol because backends like Node may not set it.
         // For our purposes, it is always set. But just in case it isn't... fallback to the url.
         url: event.embedderName || event.url,
@@ -268,7 +317,8 @@ class Scripts extends BaseGatherer {
       };
     });
 
-    this._scriptParsedEvents = [];
+    this._scripts = [];
+    this._sessions = [];
 
     return scripts;
   }
