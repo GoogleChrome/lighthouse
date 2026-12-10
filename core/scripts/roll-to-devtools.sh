@@ -102,6 +102,8 @@ This directory contains Chromium's version of Lighthouse. It includes:
 
 Build documentation: https://github.com/GoogleChrome/lighthouse/blob/main/build/readme.md#building-for-devtools" > "$fe_lh_dir/README.chromium"
 
+bash core/scripts/roll-legacy-javascript-to-devtools.sh "$dt_dir"
+
 echo ""
 echo "Done. To run the e2e tests: "
 echo "    DEVTOOLS_PATH=\"$dt_dir\" yarn test-devtools"
