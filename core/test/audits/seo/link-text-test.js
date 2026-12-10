@@ -156,4 +156,78 @@ describe('SEO: link text audit', () => {
     const auditResult = LinkTextAudit.audit(artifacts);
     assert.equal(auditResult.score, 1);
   });
+
+  it('fails when link text is a full URL', () => {
+    const invalidHttpsLink = {
+      href: 'https://example.com/otherpage.html',
+      text: 'https://example.com/otherpage.html',
+      rel: '',
+      textLang: 'en',
+    };
+    const invalidHttpLink = {
+      href: 'http://example.com/otherpage.html',
+      text: 'http://example.com/otherpage.html',
+      rel: '',
+      textLang: 'en',
+    };
+    const invalidUrlWithTrailingSlash = {
+      href: 'https://example.com/',
+      text: 'https://example.com/',
+      rel: '',
+      textLang: 'en',
+    };
+    const invalidUppercaseWithWhitespace = {
+      href: 'https://example.com/docs',
+      text: '  HTTPS://example.com/docs?q=1#top  ',
+      rel: '',
+      textLang: 'en',
+    };
+    const artifacts = {
+      URL: {
+        finalDisplayedUrl: 'https://example.com/page.html',
+      },
+      AnchorElements: [
+        {href: 'https://example.com/otherpage.html', text: 'legit link text', rel: '', textLang: 'en'},
+        invalidHttpsLink,
+        invalidHttpLink,
+        invalidUrlWithTrailingSlash,
+        invalidUppercaseWithWhitespace,
+      ],
+    };
+
+    const auditResult = LinkTextAudit.audit(artifacts);
+    assert.equal(auditResult.score, 0);
+    assert.equal(auditResult.details.items.length, 4);
+    assert.equal(auditResult.details.items[0].href, invalidHttpsLink.href);
+    assert.equal(auditResult.details.items[0].text, invalidHttpsLink.text);
+    assert.equal(auditResult.details.items[1].href, invalidHttpLink.href);
+    assert.equal(auditResult.details.items[1].text, invalidHttpLink.text);
+    assert.equal(auditResult.details.items[2].href, invalidUrlWithTrailingSlash.href);
+    assert.equal(auditResult.details.items[2].text, invalidUrlWithTrailingSlash.text);
+    assert.equal(auditResult.details.items[3].href, invalidUppercaseWithWhitespace.href);
+    assert.equal(auditResult.details.items[3].text, invalidUppercaseWithWhitespace.text.trim());
+  });
+
+  it('passes when link text is not a standalone HTTP/HTTPS URL', () => {
+    const artifacts = {
+      URL: {
+        finalDisplayedUrl: 'https://example.com/page.html',
+      },
+      AnchorElements: [
+        {href: 'https://example.com/docs', text: 'https://example.com/ - Documentation', rel: '', textLang: 'en'},
+        {href: 'https://example.com/docs', text: 'https://example.com/ (opens in new tab)', rel: '', textLang: 'en'},
+        {href: 'https://example.com/docs', text: 'https://example.com/\nRead the docs', rel: '', textLang: 'en'},
+        {href: 'https://example.com/docs', text: 'http:foo', rel: '', textLang: 'en'},
+        {href: 'https://example.com/docs', text: 'https:bar', rel: '', textLang: 'en'},
+        {href: 'https://example.com/docs', text: 'https://', rel: '', textLang: 'en'},
+        {href: 'https://example.com/', text: 'example.com', rel: '', textLang: 'en'},
+        {href: 'https://example.com/', text: 'www.example.com', rel: '', textLang: 'en'},
+        {href: 'https://example.com/file', text: 'ftp://example.com/file', rel: '', textLang: 'en'},
+        {href: 'https://example.com/contact', text: 'mailto:info@example.com', rel: '', textLang: 'en'},
+      ],
+    };
+
+    const auditResult = LinkTextAudit.audit(artifacts);
+    assert.equal(auditResult.score, 1);
+  });
 });
