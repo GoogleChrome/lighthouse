@@ -38,6 +38,12 @@ declare namespace Gatherer {
     onCrashPromise(): Promise<never>;
   }
 
+  /** A target attached by the TargetManager, along with its session. */
+  interface TargetWithSession {
+    target: Crdp.Target.TargetInfo;
+    session: ProtocolSession;
+  }
+
   interface Driver {
     defaultSession: ProtocolSession;
     executionContext: ExecutionContext;
@@ -48,6 +54,8 @@ declare namespace Gatherer {
       mainFrameExecutionContexts(): Array<Crdp.Runtime.ExecutionContextDescription>;
       on(event: 'protocolevent', callback: (payload: Protocol.RawEventMessage) => void): void
       off(event: 'protocolevent', callback: (payload: Protocol.RawEventMessage) => void): void
+      onTargetAttached(listener: (targetWithSession: TargetWithSession) => Promise<void>|void): Promise<void>;
+      offTargetAttached(listener: (targetWithSession: TargetWithSession) => Promise<void>|void): void;
     };
     networkMonitor: NetworkMonitor;
   }
