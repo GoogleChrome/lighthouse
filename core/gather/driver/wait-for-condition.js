@@ -507,15 +507,16 @@ async function isPageHung(session) {
  * terminates active JS execution, and throws `PAGE_HUNG`.
  * Also rethrows `TARGET_CRASHED` if the session has crashed.
  * @param {LH.Gatherer.ProtocolSession} session
- * @param {{cause: unknown}} [options]
+ * @param {unknown} [cause] The error that prompted the hang check, if any.
  */
-async function throwIfPageHung(session, options) {
+async function throwIfPageHung(session, cause) {
   if (!(await isPageHung(session))) return;
 
-  log.warn('waitFor', 'Page appears to be hung, killing JavaScript...');
+  log.warn('PageHung', 'Page appears to be hung, killing JavaScript...');
   // We don't await these, as we want to exit with PAGE_HUNG.
   void session.sendCommandAndIgnore('Emulation.setScriptExecutionDisabled', {value: true});
   void session.sendCommandAndIgnore('Runtime.terminateExecution');
+  const options = cause === undefined ? undefined : {cause};
   throw new LighthouseError(LighthouseError.errors.PAGE_HUNG, undefined, options);
 }
 

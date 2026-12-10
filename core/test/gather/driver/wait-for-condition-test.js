@@ -235,7 +235,7 @@ describe('waitForFullyLoaded()', () => {
     expect(await loadPromise).toMatchObject({timedOut: true});
   });
 
-  it('should throw PAGE_HUNG and kill JS when timed out and page is hung', async () => {
+  it('should throw PAGE_HUNG when timed out and page is hung', async () => {
     options._waitForTestOverrides.waitForLoadEvent = createMockWaitForFn();
     options._waitForTestOverrides.waitForNetworkIdle = createMockWaitForFn();
     options._waitForTestOverrides.waitForCPUIdle = createMockWaitForFn();
@@ -259,11 +259,6 @@ describe('waitForFullyLoaded()', () => {
     await flushAllTimersAndMicrotasks();
     expect(loadPromise).toBeDone();
     await expect(loadPromise).rejects.toMatchObject({code: 'PAGE_HUNG'});
-    expect(session.sendCommandAndIgnore).toHaveBeenCalledWith(
-      'Emulation.setScriptExecutionDisabled',
-      {value: true}
-    );
-    expect(session.sendCommandAndIgnore).toHaveBeenCalledWith('Runtime.terminateExecution');
   });
 
   it('should cleanup listeners even when waits reject', async () => {
@@ -863,6 +858,14 @@ describe('throwIfPageHung()', () => {
     session = createMockSession();
   });
 
+  function mockPingTimeout() {
+    session.sendCommand.mockResponse('Runtime.evaluate', () =>
+      Promise.reject(new LighthouseError(LighthouseError.errors.PROTOCOL_TIMEOUT, {
+        protocolMethod: 'Runtime.evaluate',
+      }))
+    );
+  }
+
   it('resolves without killing JS when Runtime.evaluate ping succeeds', async () => {
     session.sendCommand.mockResponse('Runtime.evaluate', {
       result: {type: 'string', value: 'ping'},
@@ -883,15 +886,9 @@ describe('throwIfPageHung()', () => {
 
   it('kills JS and throws PAGE_HUNG with cause when Runtime.evaluate ping times out', async () => {
     const cause = new Error('original timeout');
-    session.sendCommand.mockResponse('Runtime.evaluate', () =>
-      Promise.reject(new LighthouseError(LighthouseError.errors.PROTOCOL_TIMEOUT, {
-        protocolMethod: 'Runtime.evaluate',
-      }))
-    );
-    session.sendCommand.mockResponse('Emulation.setScriptExecutionDisabled');
-    session.sendCommand.mockResponse('Runtime.terminateExecution');
+    mockPingTimeout();
 
-    await expect(wait.throwIfPageHung(session.asSession(), {cause})).rejects.toMatchObject({
+    await expect(wait.throwIfPageHung(session.asSession(), cause)).rejects.toMatchObject({
       code: 'PAGE_HUNG',
       cause,
     });
@@ -911,11 +908,7 @@ describe('throwIfPageHung()', () => {
   it('rethrows TARGET_CRASHED when onCrashPromise rejected after PROTOCOL_TIMEOUT', async () => {
     const crashError = new LighthouseError(LighthouseError.errors.TARGET_CRASHED);
     session.onCrashPromise.mockReturnValue(Promise.reject(crashError));
-    session.sendCommand.mockResponse('Runtime.evaluate', () =>
-      Promise.reject(new LighthouseError(LighthouseError.errors.PROTOCOL_TIMEOUT, {
-        protocolMethod: 'Runtime.evaluate',
-      }))
-    );
+    mockPingTimeout();
 
     await expect(wait.throwIfPageHung(session.asSession())).rejects.toBe(crashError);
   });

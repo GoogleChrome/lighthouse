@@ -401,22 +401,20 @@ describe('collectPhaseArtifacts', () => {
       captureExceptionSpy.mockRestore();
     });
 
-    it('attributes PROTOCOL_TIMEOUT to PAGE_HUNG and skips remaining gatherers', async () => {
-      const {artifactDefinitions, gatherers} = createGathererSet();
-      const timeoutError = new LighthouseError(LighthouseError.errors.PROTOCOL_TIMEOUT, {
-        protocolMethod: 'Runtime.evaluate',
-      });
-      gatherers.snapshot.getArtifact.mockRejectedValue(timeoutError);
+    /** @param {string} protocolMethod */
+    function createTimeoutError(protocolMethod) {
+      return new LighthouseError(LighthouseError.errors.PROTOCOL_TIMEOUT, {protocolMethod});
+    }
 
-      // `isPageHung` Runtime.evaluate("ping") also times out.
+    /** Makes the `isPageHung` Runtime.evaluate("ping") reject with `err`. */
+    function mockPingRejection(err = createTimeoutError('Runtime.evaluate')) {
       mockDriver.defaultSession.sendCommand.mockResponse('Runtime.evaluate', () =>
-        Promise.reject(new LighthouseError(LighthouseError.errors.PROTOCOL_TIMEOUT, {
-          protocolMethod: 'Runtime.evaluate',
-        }))
+        Promise.reject(err)
       );
-      mockDriver.defaultSession.sendCommand.mockResponse('Emulation.setScriptExecutionDisabled');
-      mockDriver.defaultSession.sendCommand.mockResponse('Runtime.terminateExecution');
+    }
 
+    /** @param {LH.Config.AnyArtifactDefn[]} artifactDefinitions */
+    async function runGetArtifactPhase(artifactDefinitions) {
       await helpers.collectPhaseArtifacts({
         driver,
         page,
@@ -428,6 +426,15 @@ describe('collectPhaseArtifacts', () => {
         computedCache: new Map(),
         settings: defaultSettings,
       });
+    }
+
+    it('attributes PROTOCOL_TIMEOUT to PAGE_HUNG and skips remaining gatherers', async () => {
+      const {artifactDefinitions, gatherers} = createGathererSet();
+      const timeoutError = createTimeoutError('Runtime.evaluate');
+      gatherers.snapshot.getArtifact.mockRejectedValue(timeoutError);
+      mockPingRejection();
+
+      await runGetArtifactPhase(artifactDefinitions);
 
       // Earlier gatherer succeeded and keeps its artifact.
       expect(await artifactState.getArtifact.Timespan).toEqual({type: 'timespan'});
@@ -464,24 +471,9 @@ describe('collectPhaseArtifacts', () => {
         message: 'Execution was terminated',
       });
       gatherers.snapshot.getArtifact.mockRejectedValue(evalTerminatedError);
+      mockPingRejection();
 
-      mockDriver.defaultSession.sendCommand.mockResponse('Runtime.evaluate', () =>
-        Promise.reject(new LighthouseError(LighthouseError.errors.PROTOCOL_TIMEOUT, {
-          protocolMethod: 'Runtime.evaluate',
-        }))
-      );
-
-      await helpers.collectPhaseArtifacts({
-        driver,
-        page,
-        artifactDefinitions,
-        artifactState,
-        gatherMode: 'navigation',
-        phase: 'getArtifact',
-        baseArtifacts,
-        computedCache: new Map(),
-        settings: defaultSettings,
-      });
+      await runGetArtifactPhase(artifactDefinitions);
 
       await expect(artifactState.getArtifact.Snapshot).rejects.toMatchObject({
         code: 'PAGE_HUNG',
@@ -495,27 +487,13 @@ describe('collectPhaseArtifacts', () => {
 
     it('preserves PROTOCOL_TIMEOUT and continues when page responds to ping', async () => {
       const {artifactDefinitions, gatherers} = createGathererSet();
-      const timeoutError = new LighthouseError(LighthouseError.errors.PROTOCOL_TIMEOUT, {
-        protocolMethod: 'Network.getResponseBody',
-      });
+      const timeoutError = createTimeoutError('Network.getResponseBody');
       gatherers.snapshot.getArtifact.mockRejectedValue(timeoutError);
-
-      // `isPageHung` Runtime.evaluate("ping") succeeds -> page is NOT hung.
       mockDriver.defaultSession.sendCommand.mockResponse('Runtime.evaluate', {
         result: {type: 'string', value: 'ping'},
       });
 
-      await helpers.collectPhaseArtifacts({
-        driver,
-        page,
-        artifactDefinitions,
-        artifactState,
-        gatherMode: 'navigation',
-        phase: 'getArtifact',
-        baseArtifacts,
-        computedCache: new Map(),
-        settings: defaultSettings,
-      });
+      await runGetArtifactPhase(artifactDefinitions);
 
       expect(await artifactState.getArtifact.Timespan).toEqual({type: 'timespan'});
       await expect(artifactState.getArtifact.Snapshot).rejects.toBe(timeoutError);
@@ -526,27 +504,11 @@ describe('collectPhaseArtifacts', () => {
 
     it('attributes to TARGET_CRASHED when hang check detects a crashed target', async () => {
       const {artifactDefinitions, gatherers} = createGathererSet();
-      const timeoutError = new LighthouseError(LighthouseError.errors.PROTOCOL_TIMEOUT, {
-        protocolMethod: 'Runtime.evaluate',
-      });
-      gatherers.snapshot.getArtifact.mockRejectedValue(timeoutError);
-
+      gatherers.snapshot.getArtifact.mockRejectedValue(createTimeoutError('Runtime.evaluate'));
       const crashError = new LighthouseError(LighthouseError.errors.TARGET_CRASHED);
-      mockDriver.defaultSession.sendCommand.mockResponse('Runtime.evaluate', () =>
-        Promise.reject(crashError)
-      );
+      mockPingRejection(crashError);
 
-      await helpers.collectPhaseArtifacts({
-        driver,
-        page,
-        artifactDefinitions,
-        artifactState,
-        gatherMode: 'navigation',
-        phase: 'getArtifact',
-        baseArtifacts,
-        computedCache: new Map(),
-        settings: defaultSettings,
-      });
+      await runGetArtifactPhase(artifactDefinitions);
 
       await expect(artifactState.getArtifact.Snapshot).rejects.toBe(crashError);
       await expect(artifactState.getArtifact.Navigation).rejects.toBe(crashError);

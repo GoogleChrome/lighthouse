@@ -29,14 +29,16 @@ import {LighthouseError} from '../lib/lh-error.js';
 import {Sentry} from '../lib/sentry.js';
 import {throwIfPageHung} from './driver/wait-for-condition.js';
 
+/** Errors that mean the page can no longer be gathered from, so remaining gatherers are skipped. */
+const FATAL_GATHER_ERROR_CODES = new Set(['PAGE_HUNG', 'TARGET_CRASHED']);
+
 /**
  * @param {unknown} err
  * @return {boolean}
  */
-function isPossiblePageHangError(err) {
-  if (!(err instanceof Error)) return false;
-  return (err instanceof LighthouseError && err.code === 'PROTOCOL_TIMEOUT') ||
-    ('protocolError' in err && err.protocolError === 'Execution was terminated');
+function mightBePageHang(err) {
+  if (err instanceof LighthouseError) return err.code === 'PROTOCOL_TIMEOUT';
+  return /** @type {any} */ (err)?.protocolError === 'Execution was terminated';
 }
 
 /**
@@ -136,6 +138,7 @@ async function collectPhaseArtifacts(options) {
 
   for (const artifactDefn of artifactDefinitions) {
     if (fatalGatherErrorPromise) {
+      // Reuse the already-handled rejection rather than creating new (unhandled) ones.
       artifactState[phase][artifactDefn.id] = fatalGatherErrorPromise;
       continue;
     }
@@ -170,21 +173,19 @@ async function collectPhaseArtifacts(options) {
           __internalAuditIds: auditIds,
         });
       } catch (err) {
-        if (isFinalPhase && isPossiblePageHangError(err)) {
+        if (isFinalPhase && mightBePageHang(err)) {
           log.warn(artifactDefn.id, 'Gatherer timed out. Checking if page is hung...');
-          await throwIfPageHung(driver.defaultSession, {cause: err});
+          await throwIfPageHung(driver.defaultSession, err);
         }
         throw err;
       } finally {
-        if (isFinalPhase) {
-          log.timeEnd(status);
-        }
+        if (isFinalPhase) log.timeEnd(status);
       }
     });
 
     await artifactPromise.catch((err) => {
       if (isFinalPhase && err instanceof LighthouseError &&
-          (err.code === 'PAGE_HUNG' || err.code === 'TARGET_CRASHED')) {
+          FATAL_GATHER_ERROR_CODES.has(err.code)) {
         baseArtifacts.LighthouseRunWarnings.push(err.friendlyMessage);
         fatalGatherErrorPromise = artifactPromise;
       }
