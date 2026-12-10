@@ -37,6 +37,14 @@ const UIStrings = {
   a11yCategoryDescription: 'These checks highlight opportunities to [improve the accessibility of your web app](https://developer.chrome.com/docs/lighthouse/accessibility/). Automatic detection can only detect a subset of issues and does not guarantee the accessibility of your web app, so [manual testing](https://web.dev/articles/how-to-review) is also encouraged.',
   /** Description of the Accessibility manual checks category. This description is displayed above a list of accessibility audits that currently have no automated test and so must be verified manually by the user. No character length limits. 'conducting an accessibility review' becomes link text to additional documentation. */
   a11yCategoryManualDescription: 'These items address areas which an automated testing tool cannot cover. Learn more in our guide on [conducting an accessibility review](https://web.dev/articles/how-to-review).',
+  /** Title of a section within the Accessibility category. Within this section are audits with descriptive titles that highlight if the page has critical (worst of four descriptors, the others being: serious, moderate, and minor) accessibility issues. */
+  a11yCriticalGroupTitle: 'Critical accessibility problems',
+  /** Title of a section within the Accessibility category. Within this section are audits with descriptive titles that highlight if the page has serious (second worst of four descriptors, the others being: critical, moderate, and minor) accessibility issues. */
+  a11ySeriousGroupTitle: 'Serious accessibility problems',
+  /** Title of a section within the Accessibility category. Within this section are audits with descriptive titles that highlight if the page has moderate (third worst of four descriptors, the others being: critical, serious, and minor) accessibility issues. */
+  a11yModerateGroupTitle: 'Moderate accessibility problems',
+  /** Title of a section within the Accessibility category. Within this section are audits with descriptive titles that highlight if the page has minor (least severe of four descriptors, the others being: critical, serious, and moderate) accessibility issues. */
+  a11yMinorGroupTitle: 'Minor accessibility problems',
   /** Title of the best practices section of the Accessibility category. Within this section are audits with descriptive titles that highlight common accessibility best practices. */
   a11yBestPracticesGroupTitle: 'Best practices',
   /** Description of the best practices section within the Accessibility category. Within this section are audits with descriptive titles that highlight common accessibility best practices. */
@@ -342,6 +350,18 @@ const defaultConfig = {
       title: str_(UIStrings.diagnosticsGroupTitle),
       description: str_(UIStrings.diagnosticsGroupDescription),
     },
+    'a11y-critical': {
+      title: str_(UIStrings.a11yCriticalGroupTitle),
+    },
+    'a11y-serious': {
+      title: str_(UIStrings.a11ySeriousGroupTitle),
+    },
+    'a11y-moderate': {
+      title: str_(UIStrings.a11yModerateGroupTitle),
+    },
+    'a11y-minor': {
+      title: str_(UIStrings.a11yMinorGroupTitle),
+    },
     'a11y-aria': {
       title: str_(UIStrings.a11yAriaGroupTitle),
       description: str_(UIStrings.a11yAriaGroupDescription),
@@ -507,65 +527,74 @@ const defaultConfig = {
       //   2. Click on the latest rule set (ex: https://dequeuniversity.com/rules/axe/html/4.10)
       //   3. Review the tables
       auditRefs: [
-        {id: 'accesskeys', weight: 7, group: 'a11y-navigation'}, // Serious, best-practice
-        {id: 'aria-allowed-attr', weight: 10, group: 'a11y-aria'}, // Critical, wcag2a
-        {id: 'aria-command-name', weight: 7, group: 'a11y-aria'}, // Serious, wcag2a
-        {id: 'aria-conditional-attr', weight: 7, group: 'a11y-aria'}, // Serious, wcag2a
-        {id: 'aria-deprecated-role', weight: 1, group: 'a11y-aria'}, // Minor, wcag2a
-        {id: 'aria-dialog-name', weight: 7, group: 'a11y-aria'}, // Serious, best-practice
-        {id: 'aria-hidden-body', weight: 10, group: 'a11y-aria'}, // Critical, wcag2a
-        {id: 'aria-hidden-focus', weight: 7, group: 'a11y-aria'}, // Serious, wcag2a
-        {id: 'aria-input-field-name', weight: 7, group: 'a11y-aria'}, // Serious, wcag2a
-        {id: 'aria-meter-name', weight: 7, group: 'a11y-aria'}, // Serious, wcag2a
-        {id: 'aria-progressbar-name', weight: 7, group: 'a11y-aria'}, // Serious, wcag2a
-        {id: 'aria-prohibited-attr', weight: 7, group: 'a11y-aria'}, // Serious, wcag2a
-        {id: 'aria-required-attr', weight: 10, group: 'a11y-aria'}, // Critical, wcag2a
-        {id: 'aria-required-children', weight: 10, group: 'a11y-aria'}, // Critical, wcag2a
-        {id: 'aria-required-parent', weight: 10, group: 'a11y-aria'}, // Critical, wcag2a
-        {id: 'aria-roles', weight: 10, group: 'a11y-aria'}, // Critical, wcag2a
-        {id: 'aria-text', weight: 7, group: 'a11y-aria'}, // Serious, best-practice
-        {id: 'aria-toggle-field-name', weight: 7, group: 'a11y-aria'}, // Serious, wcag2a
-        {id: 'aria-tooltip-name', weight: 7, group: 'a11y-aria'}, // Serious, wcag2a
-        {id: 'aria-treeitem-name', weight: 7, group: 'a11y-aria'}, // Serious, best-practice
-        {id: 'aria-valid-attr-value', weight: 10, group: 'a11y-aria'}, // Critical, wcag2a
-        {id: 'aria-valid-attr', weight: 10, group: 'a11y-aria'}, // Critical, wcag2a
-        {id: 'button-name', weight: 10, group: 'a11y-names-labels'}, // Critical, wcag2a
-        {id: 'bypass', weight: 7, group: 'a11y-navigation'}, // Serious, wcag2a
-        {id: 'color-contrast', weight: 7, group: 'a11y-color-contrast'}, // Serious, wcag2aa
-        {id: 'definition-list', weight: 7, group: 'a11y-tables-lists'}, // Serious, wcag2a
-        {id: 'dlitem', weight: 7, group: 'a11y-tables-lists'}, // Serious, wcag2a
-        {id: 'document-title', weight: 7, group: 'a11y-names-labels'}, // Serious, wcag2a
-        {id: 'duplicate-id-aria', weight: 10, group: 'a11y-aria'}, // Critical, wcag2a
-        {id: 'form-field-multiple-labels', weight: 3, group: 'a11y-names-labels'}, // Moderate, wcag2a
-        {id: 'frame-title', weight: 7, group: 'a11y-names-labels'}, // Serious, wcag2a
-        {id: 'frame-title-unique', weight: 0, group: 'a11y-names-labels'}, // Serious, manual review
-        {id: 'heading-order', weight: 3, group: 'a11y-navigation'}, // Moderate, best-practice
-        {id: 'html-has-lang', weight: 7, group: 'a11y-language'}, // Serious, wcag2a
-        {id: 'html-lang-valid', weight: 7, group: 'a11y-language'}, // Serious, wcag2a
-        {id: 'html-xml-lang-mismatch', weight: 3, group: 'a11y-language'}, // Moderate, wcag2a
-        {id: 'image-alt', weight: 10, group: 'a11y-names-labels'}, // Critical, wcag2a
-        {id: 'input-button-name', weight: 10, group: 'a11y-names-labels'}, // Critical, wcag2a
-        {id: 'input-image-alt', weight: 10, group: 'a11y-names-labels'}, // Critical, wcag2a
-        {id: 'label', weight: 10, group: 'a11y-names-labels'}, // Critical, wcag2a
-        {id: 'link-in-text-block', weight: 7, group: 'a11y-color-contrast'}, // Serious, wcag2a
-        {id: 'link-name', weight: 7, group: 'a11y-names-labels'}, // Serious, wcag2a
-        {id: 'list', weight: 7, group: 'a11y-tables-lists'}, // Serious, wcag2a
-        {id: 'listitem', weight: 7, group: 'a11y-tables-lists'}, // Serious, wcag2a
-        {id: 'meta-refresh', weight: 10, group: 'a11y-best-practices'}, // Critical, wcag2a
-        {id: 'meta-viewport', weight: 10, group: 'a11y-best-practices'}, // Critical, wcag2aa
-        {id: 'object-alt', weight: 7, group: 'a11y-names-labels'}, // Serious, wcag2a
-        {id: 'select-name', weight: 10, group: 'a11y-names-labels'}, // Critical, wcag2a
-        {id: 'skip-link', weight: 3, group: 'a11y-names-labels'}, // Moderate, best-practice
-        {id: 'tabindex', weight: 7, group: 'a11y-navigation'}, // Serious, best-practice
-        {id: 'target-size', weight: 7, group: 'a11y-best-practices'}, // Serious, wcag22aa
-        {id: 'td-headers-attr', weight: 7, group: 'a11y-tables-lists'}, // Serious, wcag2a
-        {id: 'th-has-data-cells', weight: 7, group: 'a11y-tables-lists'}, // Serious, wcag2a
-        {id: 'valid-lang', weight: 7, group: 'a11y-language'}, // Serious, wcag2aa
-        {id: 'video-caption', weight: 10, group: 'a11y-audio-video'}, // Critical, wcag2a
-        {id: 'landmark-one-main', weight: 3, group: 'a11y-best-practices'}, // Moderate, best-practice
-        {id: 'autocomplete-valid', weight: 1, group: 'a11y-best-practices'}, // Informational
-        {id: 'presentation-role-conflict', weight: 1, group: 'a11y-best-practices'}, // Informational
-        {id: 'svg-img-alt', weight: 1, group: 'a11y-best-practices'}, // Informational
+        // Critical
+        {id: 'image-alt', weight: 10, group: 'a11y-critical', tag: 'a11y-names-labels'}, // Critical, wcag2a
+        {id: 'button-name', weight: 10, group: 'a11y-critical', tag: 'a11y-names-labels'}, // Critical, wcag2a
+        {id: 'label', weight: 10, group: 'a11y-critical', tag: 'a11y-names-labels'}, // Critical, wcag2a
+        {id: 'input-button-name', weight: 10, group: 'a11y-critical', tag: 'a11y-names-labels'}, // Critical, wcag2a
+        {id: 'input-image-alt', weight: 10, group: 'a11y-critical', tag: 'a11y-names-labels'}, // Critical, wcag2a
+        {id: 'select-name', weight: 10, group: 'a11y-critical', tag: 'a11y-names-labels'}, // Critical, wcag2a
+        {id: 'meta-viewport', weight: 10, group: 'a11y-critical', tag: 'a11y-best-practices'}, // Critical, wcag2aa
+        {id: 'meta-refresh', weight: 10, group: 'a11y-critical', tag: 'a11y-best-practices'}, // Critical, wcag2a
+        {id: 'video-caption', weight: 10, group: 'a11y-critical', tag: 'a11y-audio-video'}, // Critical, wcag2a
+        {id: 'aria-hidden-body', weight: 10, group: 'a11y-critical', tag: 'a11y-aria'}, // Critical, wcag2a
+        {id: 'aria-roles', weight: 10, group: 'a11y-critical', tag: 'a11y-aria'}, // Critical, wcag2a
+        {id: 'aria-allowed-attr', weight: 10, group: 'a11y-critical', tag: 'a11y-aria'}, // Critical, wcag2a
+        {id: 'aria-required-attr', weight: 10, group: 'a11y-critical', tag: 'a11y-aria'}, // Critical, wcag2a
+        {id: 'aria-required-children', weight: 10, group: 'a11y-critical', tag: 'a11y-aria'}, // Critical, wcag2a
+        {id: 'aria-required-parent', weight: 10, group: 'a11y-critical', tag: 'a11y-aria'}, // Critical, wcag2a
+        {id: 'aria-valid-attr-value', weight: 10, group: 'a11y-critical', tag: 'a11y-aria'}, // Critical, wcag2a
+        {id: 'aria-valid-attr', weight: 10, group: 'a11y-critical', tag: 'a11y-aria'}, // Critical, wcag2a
+        {id: 'duplicate-id-aria', weight: 10, group: 'a11y-critical', tag: 'a11y-aria'}, // Critical, wcag2a
+        // Serious
+        {id: 'color-contrast', weight: 7, group: 'a11y-serious', tag: 'a11y-color-contrast'}, // Serious, wcag2aa
+        {id: 'link-name', weight: 7, group: 'a11y-serious', tag: 'a11y-names-labels'}, // Serious, wcag2a
+        {id: 'link-in-text-block', weight: 7, group: 'a11y-serious', tag: 'a11y-color-contrast'}, // Serious, wcag2a
+        {id: 'document-title', weight: 7, group: 'a11y-serious', tag: 'a11y-names-labels'}, // Serious, wcag2a
+        {id: 'html-has-lang', weight: 7, group: 'a11y-serious', tag: 'a11y-language'}, // Serious, wcag2a
+        {id: 'html-lang-valid', weight: 7, group: 'a11y-serious', tag: 'a11y-language'}, // Serious, wcag2a
+        {id: 'valid-lang', weight: 7, group: 'a11y-serious', tag: 'a11y-language'}, // Serious, wcag2aa
+        {id: 'target-size', weight: 7, group: 'a11y-serious', tag: 'a11y-best-practices'}, // Serious, wcag22aa
+        {id: 'frame-title', weight: 7, group: 'a11y-serious', tag: 'a11y-names-labels'}, // Serious, wcag2a
+        {id: 'object-alt', weight: 7, group: 'a11y-serious', tag: 'a11y-names-labels'}, // Serious, wcag2a
+        {id: 'bypass', weight: 7, group: 'a11y-serious', tag: 'a11y-navigation'}, // Serious, wcag2a
+        {id: 'aria-hidden-focus', weight: 7, group: 'a11y-serious', tag: 'a11y-aria'}, // Serious, wcag2a
+        {id: 'aria-command-name', weight: 7, group: 'a11y-serious', tag: 'a11y-aria'}, // Serious, wcag2a
+        {id: 'aria-input-field-name', weight: 7, group: 'a11y-serious', tag: 'a11y-aria'}, // Serious, wcag2a
+        {id: 'aria-toggle-field-name', weight: 7, group: 'a11y-serious', tag: 'a11y-aria'}, // Serious, wcag2a
+        {id: 'aria-meter-name', weight: 7, group: 'a11y-serious', tag: 'a11y-aria'}, // Serious, wcag2a
+        {id: 'aria-progressbar-name', weight: 7, group: 'a11y-serious', tag: 'a11y-aria'}, // Serious, wcag2a
+        {id: 'aria-tooltip-name', weight: 7, group: 'a11y-serious', tag: 'a11y-aria'}, // Serious, wcag2a
+        {id: 'aria-conditional-attr', weight: 7, group: 'a11y-serious', tag: 'a11y-aria'}, // Serious, wcag2a
+        {id: 'aria-prohibited-attr', weight: 7, group: 'a11y-serious', tag: 'a11y-aria'}, // Serious, wcag2a
+        {id: 'list', weight: 7, group: 'a11y-serious', tag: 'a11y-tables-lists'}, // Serious, wcag2a
+        {id: 'listitem', weight: 7, group: 'a11y-serious', tag: 'a11y-tables-lists'}, // Serious, wcag2a
+        {id: 'definition-list', weight: 7, group: 'a11y-serious', tag: 'a11y-tables-lists'}, // Serious, wcag2a
+        {id: 'dlitem', weight: 7, group: 'a11y-serious', tag: 'a11y-tables-lists'}, // Serious, wcag2a
+        {id: 'td-headers-attr', weight: 7, group: 'a11y-serious', tag: 'a11y-tables-lists'}, // Serious, wcag2a
+        {id: 'th-has-data-cells', weight: 7, group: 'a11y-serious', tag: 'a11y-tables-lists'}, // Serious, wcag2a
+        {id: 'tabindex', weight: 7, group: 'a11y-serious', tag: 'a11y-navigation'}, // Serious, best-practice
+        {id: 'accesskeys', weight: 7, group: 'a11y-serious', tag: 'a11y-navigation'}, // Serious, best-practice
+        {id: 'aria-dialog-name', weight: 7, group: 'a11y-serious', tag: 'a11y-aria'}, // Serious, best-practice
+        {id: 'aria-text', weight: 7, group: 'a11y-serious', tag: 'a11y-aria'}, // Serious, best-practice
+        {id: 'aria-treeitem-name', weight: 7, group: 'a11y-serious', tag: 'a11y-aria'}, // Serious, best-practice
+        {id: 'frame-title-unique', weight: 0, group: 'a11y-serious', tag: 'a11y-names-labels'}, // Serious, manual review
+        // Moderate
+        {id: 'form-field-multiple-labels', weight: 3, group: 'a11y-moderate', tag: 'a11y-names-labels'}, // Moderate, wcag2a
+        {id: 'html-xml-lang-mismatch', weight: 3, group: 'a11y-moderate', tag: 'a11y-language'}, // Moderate, wcag2a
+        {id: 'heading-order', weight: 3, group: 'a11y-moderate', tag: 'a11y-navigation'}, // Moderate, best-practice
+        {id: 'landmark-one-main', weight: 3, group: 'a11y-moderate', tag: 'a11y-best-practices'}, // Moderate, best-practice
+        {id: 'skip-link', weight: 3, group: 'a11y-moderate', tag: 'a11y-names-labels'}, // Moderate, best-practice
+        // Minor
+        {id: 'aria-deprecated-role', weight: 1, group: 'a11y-minor', tag: 'a11y-aria'}, // Minor, wcag2a
+        {id: 'svg-img-alt', weight: 1, group: 'a11y-minor', tag: 'a11y-best-practices'}, // Informational
+        {id: 'autocomplete-valid', weight: 1, group: 'a11y-minor', tag: 'a11y-best-practices'}, // Informational
+        {id: 'presentation-role-conflict', weight: 1, group: 'a11y-minor', tag: 'a11y-best-practices'}, // Informational
+        {id: 'empty-heading', weight: 0, group: 'a11y-minor', tag: 'a11y-best-practices'}, // Minor, best-practice
+        {id: 'image-redundant-alt', weight: 0, group: 'a11y-minor', tag: 'a11y-names-labels'}, // Minor, best-practice
+        {id: 'aria-allowed-role', weight: 0, group: 'a11y-minor', tag: 'a11y-best-practices'}, // Minor, best-practice
+        {id: 'table-duplicate-name', weight: 0, group: 'a11y-minor', tag: 'a11y-best-practices'}, // Minor, best-practice
+        {id: 'identical-links-same-purpose', weight: 0, group: 'a11y-minor', tag: 'a11y-best-practices'}, // Minor, wcag2aaa
         // Manual audits
         {id: 'focusable-controls', weight: 0},
         {id: 'interactive-element-affordance', weight: 0},
@@ -577,13 +606,6 @@ const defaultConfig = {
         {id: 'offscreen-content-hidden', weight: 0},
         {id: 'custom-controls-labels', weight: 0},
         {id: 'custom-controls-roles', weight: 0},
-        // Low-impact best-practices
-        {id: 'table-duplicate-name', weight: 0, group: 'a11y-best-practices'}, // Minor, best-practice
-        {id: 'empty-heading', weight: 0, group: 'a11y-best-practices'}, // Minor, best-practice
-        {id: 'aria-allowed-role', weight: 0, group: 'a11y-best-practices'}, // Minor, best-practice
-        {id: 'image-redundant-alt', weight: 0, group: 'a11y-names-labels'}, // Minor, best-practice
-        // WCAG AAA
-        {id: 'identical-links-same-purpose', weight: 0, group: 'a11y-best-practices'}, // Minor, wcag2aaa
         // Hidden audits (ie. experimental)
         {id: 'label-content-name-mismatch', weight: 0, group: 'hidden'}, // Serious, experimental
         {id: 'table-fake-caption', weight: 0, group: 'hidden'}, // Serious, experimental
