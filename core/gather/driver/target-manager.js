@@ -47,6 +47,10 @@ class TargetManager extends ProtocolEventEmitter {
      * @type {Map<string, TargetWithSession>}
      */
     this._targetIdToTargets = new Map();
+    /**
+     * @type {Map<(targetWithSession: TargetWithSession) => Promise<void>|void, Set<string>>}
+     */
+    this._targetAttachedListeners = new Map();
     /** @type {Map<string, LH.Crdp.Runtime.ExecutionContextDescription>} */
     this._executionContextIdToDescriptions = new Map();
 
@@ -119,6 +123,35 @@ class TargetManager extends ProtocolEventEmitter {
   }
 
   /**
+   * Registers a listener that is invoked for all currently attached targets and any targets
+   * attached in the future, before the target is resumed.
+   * @param {(targetWithSession: TargetWithSession) => Promise<void>|void} listener
+   */
+  async onTargetAttached(listener) {
+    const notifiedTargetIds = this._targetAttachedListeners.get(listener) ?? new Set();
+    this._targetAttachedListeners.set(listener, notifiedTargetIds);
+    try {
+      for (const targetWithSession of [...this._targetIdToTargets.values()]) {
+        if (!this._targetAttachedListeners.has(listener)) return;
+        const targetId = targetWithSession.target.targetId;
+        if (notifiedTargetIds.has(targetId)) continue;
+        notifiedTargetIds.add(targetId);
+        await listener(targetWithSession);
+      }
+    } catch (err) {
+      this._targetAttachedListeners.delete(listener);
+      throw err;
+    }
+  }
+
+  /**
+   * @param {(targetWithSession: TargetWithSession) => Promise<void>|void} listener
+   */
+  offTargetAttached(listener) {
+    this._targetAttachedListeners.delete(listener);
+  }
+
+  /**
    * @param {LH.Puppeteer.CDPSession} cdpSession
    */
   async _onSessionAttached(cdpSession) {
@@ -165,6 +198,16 @@ class TargetManager extends ProtocolEventEmitter {
         flatten: true,
         waitForDebuggerOnStart: true,
       });
+
+      for (const [listener, notifiedTargetIds] of [...this._targetAttachedListeners]) {
+        if (notifiedTargetIds.has(targetId)) continue;
+        notifiedTargetIds.add(targetId);
+        try {
+          await listener(targetWithSession);
+        } catch (err) {
+          log.warn('target-manager', `Issue in onTargetAttached listener: ${err}`);
+        }
+      }
     } catch (err) {
       // Sometimes targets can be closed before we even have a chance to listen to their network activity.
       if (/Target closed/.test(err.message)) return;
@@ -275,6 +318,7 @@ class TargetManager extends ProtocolEventEmitter {
 
     this._enabled = false;
     this._targetIdToTargets = new Map();
+    this._targetAttachedListeners = new Map();
     this._executionContextIdToDescriptions = new Map();
     this._mainFrameId = '';
   }
