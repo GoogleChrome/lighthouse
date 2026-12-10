@@ -10,16 +10,12 @@
  * Example output: treemap/app/debug.json
  */
 
-/**
- * @typedef {Omit<LH.Treemap.Node, 'name'|'children'>} SourceData
- */
-
 import {Audit} from './audit.js';
-import {JSBundles} from '../computed/js-bundles.js';
-import {NetworkRecords} from '../computed/network-records.js';
+import {TraceEngineResult} from '../computed/trace-engine-result.js';
 import {UnusedJavascriptSummary} from '../computed/unused-javascript-summary.js';
-import {ModuleDuplication} from '../computed/module-duplication.js';
-import {getRequestForScript, isInline} from '../lib/script-helpers.js';
+import * as TraceEngine from '../lib/trace-engine.js';
+
+const ALLOWED_SCRIPT_PROTOCOLS = new Set(['http:', 'https:', 'data:', 'blob:', 'file:']);
 
 class ScriptTreemapDataAudit extends Audit {
   /**
@@ -31,123 +27,8 @@ class ScriptTreemapDataAudit extends Audit {
       scoreDisplayMode: Audit.SCORING_MODES.INFORMATIVE,
       title: 'Script Treemap Data',
       description: 'Used for treemap app',
-      requiredArtifacts:
-        ['Trace', 'DevtoolsLog', 'SourceMaps', 'Scripts', 'JsUsage', 'URL', 'SourceMaps'],
+      requiredArtifacts: ['Trace', 'SourceMaps', 'JsUsage', 'HostDPR'],
     };
-  }
-
-  /**
-   * Returns a tree data structure where leaf nodes are sources (ie. real files from source tree)
-   * from a source map, and non-leaf nodes are directories. Leaf nodes have data
-   * for bytes, coverage, etc., when available, and non-leaf nodes have the
-   * same data as the sum of all descendant leaf nodes.
-   * @param {string} src
-   * @param {string} sourceRoot
-   * @param {Record<string, SourceData>} sourcesData
-   * @return {LH.Treemap.Node}
-   */
-  static makeScriptNode(src, sourceRoot, sourcesData) {
-    /**
-     * @param {string} name
-     * @return {LH.Treemap.Node}
-     */
-    function newNode(name) {
-      return {
-        name,
-        resourceBytes: 0,
-        encodedBytes: undefined,
-      };
-    }
-
-    const sourceRootNode = newNode(sourceRoot);
-
-    /**
-     * Given a slash-delimited path, traverse the Node structure and increment
-     * the data provided for each node in the chain. Creates nodes as needed.
-     * Ex: path/to/file.js will find or create "path" on `node`, increment the data fields,
-     *     and continue with "to", and so on.
-     * @param {string} source
-     * @param {SourceData} data
-     */
-    function addAllNodesInSourcePath(source, data) {
-      let node = sourceRootNode;
-
-      // Apply the data to the sourceRootNode.
-      sourceRootNode.resourceBytes += data.resourceBytes;
-      if (data.unusedBytes) {
-        sourceRootNode.unusedBytes = (sourceRootNode.unusedBytes || 0) + data.unusedBytes;
-      }
-
-      // Strip off the shared root.
-      const sourcePathSegments = source.replace(sourceRoot, '').split(/\/+/);
-      sourcePathSegments.forEach((sourcePathSegment, i) => {
-        if (sourcePathSegment.length === 0) return;
-
-        const isLeaf = i === sourcePathSegments.length - 1;
-
-        let child = node.children && node.children.find(child => child.name === sourcePathSegment);
-        if (!child) {
-          child = newNode(sourcePathSegment);
-          node.children = node.children || [];
-          node.children.push(child);
-        }
-        node = child;
-
-        // Now that we've found or created the next node in the path, apply the data.
-        node.resourceBytes += data.resourceBytes;
-        if (data.unusedBytes) node.unusedBytes = (node.unusedBytes || 0) + data.unusedBytes;
-
-        // Only leaf nodes might have duplication data.
-        if (isLeaf && data.duplicatedNormalizedModuleName !== undefined) {
-          node.duplicatedNormalizedModuleName = data.duplicatedNormalizedModuleName;
-        }
-      });
-    }
-
-    // For every source file, apply the data to all components
-    // of the source path, creating nodes as necessary.
-    for (const [source, data] of Object.entries(sourcesData)) {
-      addAllNodesInSourcePath(source, data);
-    }
-
-    /**
-     * Collapse nodes that have only one child.
-     * @param {LH.Treemap.Node} node
-     */
-    function collapseAll(node) {
-      while (node.children && node.children.length === 1) {
-        const child = node.children[0];
-        node.name += '/' + child.name;
-        if (child.duplicatedNormalizedModuleName) {
-          node.duplicatedNormalizedModuleName = child.duplicatedNormalizedModuleName;
-        }
-        node.children = child.children;
-      }
-
-      if (node.children) {
-        for (const child of node.children) {
-          collapseAll(child);
-        }
-      }
-    }
-    collapseAll(sourceRootNode);
-
-    // If sourceRootNode.name is falsy (no defined sourceRoot + no collapsed common prefix),
-    // collapse the sourceRootNode children into the scriptNode.
-    // Otherwise, we add another node.
-    if (!sourceRootNode.name) {
-      return {
-        ...sourceRootNode,
-        name: src,
-        children: sourceRootNode.children,
-      };
-    }
-
-    // Script node should be just the script src.
-    const scriptNode = {...sourceRootNode};
-    scriptNode.name = src;
-    scriptNode.children = [sourceRootNode];
-    return scriptNode;
   }
 
   /**
@@ -169,152 +50,97 @@ class ScriptTreemapDataAudit extends Audit {
    * @return {Promise<LH.Treemap.Node[]>}
    */
   static async makeNodes(artifacts, context) {
-    const devtoolsLog = artifacts.DevtoolsLog;
-    const networkRecords = await NetworkRecords.request(devtoolsLog, context);
+    const traceEngineResult = await TraceEngineResult.request(
+      {
+        trace: artifacts.Trace,
+        settings: context.settings,
+        SourceMaps: artifacts.SourceMaps,
+        HostDPR: artifacts.HostDPR,
+      },
+      context
+    );
+    const {data} = traceEngineResult;
 
-    /** @type {LH.Treemap.Node[]} */
-    const nodes = [];
-    /** @type {Map<string, LH.Treemap.Node>} */
-    const htmlNodesByFrameId = new Map();
-    /** @type {Set<LH.Artifacts.NetworkRequest>} */
-    const seenNetworkRecords = new Set();
-    const deduplicatedScripts = artifacts.Scripts.filter(script => {
-      if (script.scriptLanguage !== 'JavaScript') return false;
-
-      const networkRecord = isInline(script) ?
-        undefined :
-        getRequestForScript(networkRecords, script);
-      if (networkRecord) {
-        if (seenNetworkRecords.has(networkRecord)) return false;
-        seenNetworkRecords.add(networkRecord);
+    /** @type {Set<import('@paulirish/trace_engine').Types.Events.SyntheticNetworkRequest>} */
+    const seenRequests = new Set();
+    const deduplicatedScripts = data.Scripts.scripts.filter(script => {
+      if (!script.url) return false;
+      // Exclude V8 internal builtins (e.g. `extensions::SafeBuiltins`, `v8/LoadTimes`)
+      // and browser extension scripts.
+      if (!URL.canParse(script.url) ||
+          !ALLOWED_SCRIPT_PROTOCOLS.has(new URL(script.url).protocol)) {
+        return false;
       }
 
+      if (!script.inline && script.request) {
+        if (seenRequests.has(script.request)) return false;
+        seenRequests.add(script.request);
+      }
       return true;
     });
-    const deduplicatedArtifacts = deduplicatedScripts.length === artifacts.Scripts.length ?
-      artifacts :
-      {...artifacts, Scripts: deduplicatedScripts};
-    const bundles = await JSBundles.request(deduplicatedArtifacts, context);
-    const duplicationByPath = await ModuleDuplication.request(deduplicatedArtifacts, context);
 
+    const scriptsData = {scripts: deduplicatedScripts};
+    const {duplication} = TraceEngine.Extras.ScriptDuplication.computeScriptDuplication(
+      scriptsData,
+      new Map()
+    );
+
+    // JsUsage is collected from the main target's V8 isolate. Avoid matching scriptIds
+    // from other isolates (e.g. OOPIFs/workers) that may collide numerically.
+    const mainFrameId = data.Meta.mainFrameId;
+    /** @type {Set<string>} */
+    const mainProcessFrames = new Set();
+    if (mainFrameId) {
+      mainProcessFrames.add(mainFrameId);
+      const mainProcesses = data.Meta.rendererProcessesByFrame.get(mainFrameId);
+      if (mainProcesses) {
+        for (const pid of mainProcesses.keys()) {
+          const frames = data.Meta.frameByProcessId.get(pid);
+          if (frames) {
+            for (const frameId of frames.keys()) mainProcessFrames.add(frameId);
+          }
+        }
+      }
+    }
+    const mainIsolate = deduplicatedScripts.find(s => mainProcessFrames.has(s.frame))?.isolate;
+    const uniqueIsolates = new Set(deduplicatedScripts.map(s => s.isolate));
+
+    /** @type {Map<import('@paulirish/trace_engine').Handlers.ModelHandlers.Scripts.Script, import('@paulirish/trace_engine').Extras.Treemap.ScriptUnusedData>} */
+    const unusedDataByScript = new Map();
     for (const script of deduplicatedScripts) {
-      const isInlineScript = isInline(script);
-      const networkRecord = isInlineScript ?
-        undefined :
-        getRequestForScript(networkRecords, script);
+      const canMatchMainIsolate = mainFrameId ?
+        (mainIsolate !== undefined && script.isolate === mainIsolate) :
+        uniqueIsolates.size <= 1;
+      if (!canMatchMainIsolate) continue;
 
-      const name = script.url;
-      const bundle = bundles.find(bundle => script.scriptId === bundle.script.scriptId) ?? null;
       const scriptCoverage = /** @type {LH.Artifacts['JsUsage'][string] | undefined} */
         (artifacts.JsUsage[script.scriptId]);
-      const unusedJavascriptSummary = scriptCoverage ?
-        await UnusedJavascriptSummary.request(
-          {scriptId: script.scriptId, scriptCoverage, bundle}, context) :
-        undefined;
+      if (!scriptCoverage) continue;
 
-      /** @type {LH.Treemap.Node} */
-      let node;
-      if (bundle && !('errorMessage' in bundle.sizes)) {
-        // Create nodes for each module in a bundle.
+      const bundle = script.sourceMap ?
+        {
+          script: {content: script.content},
+          map: /** @type {LH.Artifacts.Bundle['map']} */ (
+            /** @type {unknown} */ (script.sourceMap)
+          ),
+        } :
+        null;
+      const unusedJavascriptSummary = await UnusedJavascriptSummary.request(
+        {scriptId: script.scriptId, scriptCoverage, bundle},
+        context
+      );
 
-        /** @type {Record<string, SourceData>} */
-        const sourcesData = {};
-        for (const source of Object.keys(bundle.sizes.files)) {
-          /** @type {SourceData} */
-          const sourceData = {
-            resourceBytes: bundle.sizes.files[source],
-          };
-
-          if (unusedJavascriptSummary?.sourcesWastedBytes) {
-            sourceData.unusedBytes = unusedJavascriptSummary.sourcesWastedBytes[source];
-          }
-
-          // ModuleDuplication uses keys without the source root prepended, but
-          // bundle.sizes uses keys with it prepended, so we remove the source root before
-          // using it with duplicationByPath.
-          let sourceWithoutSourceRoot = source;
-          if (bundle.rawMap.sourceRoot && source.startsWith(bundle.rawMap.sourceRoot)) {
-            sourceWithoutSourceRoot = source.replace(bundle.rawMap.sourceRoot, '');
-          }
-
-          const key = ModuleDuplication.normalizeSource(sourceWithoutSourceRoot);
-          if (duplicationByPath.has(key)) sourceData.duplicatedNormalizedModuleName = key;
-
-          sourcesData[source] = sourceData;
-        }
-
-        if (bundle.sizes.unmappedBytes) {
-          /** @type {SourceData} */
-          const sourceData = {
-            resourceBytes: bundle.sizes.unmappedBytes,
-          };
-          if (unusedJavascriptSummary?.sourcesWastedBytes) {
-            sourceData.unusedBytes = unusedJavascriptSummary.sourcesWastedBytes['(unmapped)'];
-          }
-          sourcesData['(unmapped)'] = sourceData;
-        }
-
-        node = this.makeScriptNode(script.url, bundle.rawMap.sourceRoot || '', sourcesData);
-      } else {
-        // No valid source map for this script, so we can only produce a single node.
-        node = {
-          name,
-          resourceBytes: unusedJavascriptSummary?.totalBytes ?? script.length ?? 0,
-          encodedBytes: undefined,
-          unusedBytes: unusedJavascriptSummary?.wastedBytes,
-        };
-      }
-
-      // If this is an inline script, place the node inside a top-level (aka depth-one) node.
-      // Also separate each iframe / the main page's inline scripts into their own top-level nodes.
-      if (isInlineScript) {
-        let htmlNode = htmlNodesByFrameId.get(script.executionContextAuxData.frameId);
-        if (!htmlNode) {
-          htmlNode = {
-            name,
-            resourceBytes: 0,
-            encodedBytes: undefined,
-            unusedBytes: undefined,
-            children: [],
-          };
-          htmlNodesByFrameId.set(script.executionContextAuxData.frameId, htmlNode);
-          nodes.push(htmlNode);
-        }
-        htmlNode.resourceBytes += node.resourceBytes;
-        if (node.unusedBytes) htmlNode.unusedBytes = (htmlNode.unusedBytes || 0) + node.unusedBytes;
-        node.name = script.content ?
-          '(inline) ' + script.content.trimStart().substring(0, 15) + '…' :
-          '(inline)';
-        htmlNode.children?.push(node);
-      } else {
-        // Non-inline scripts each have their own top-level node.
-        nodes.push(node);
-
-        if (networkRecord) {
-          const bodyTransferSize =
-            networkRecord.transferSize - networkRecord.responseHeadersTransferSize;
-          node.encodedBytes = bodyTransferSize;
-        } else {
-          node.encodedBytes = node.resourceBytes;
-        }
-      }
+      unusedDataByScript.set(script, {
+        unusedBytes: unusedJavascriptSummary.wastedBytes,
+        totalBytes: unusedJavascriptSummary.totalBytes,
+        sourcesUnusedBytes: unusedJavascriptSummary.sourcesWastedBytes,
+      });
     }
 
-    // For the HTML nodes, set encodedBytes to be the size of all the inline
-    // scripts multiplied by the average compression ratio of the HTML document.
-    for (const [frameId, node] of htmlNodesByFrameId) {
-      const record =
-        networkRecords.find(r => r.resourceType === 'Document' && r.frameId === frameId);
-      if (record) {
-        const inlineScriptsPct = node.resourceBytes / record.resourceSize;
-        const bodyTransferSize = record.transferSize - record.responseHeadersTransferSize;
-        node.encodedBytes = Math.floor(bodyTransferSize * inlineScriptsPct);
-      } else {
-        node.encodedBytes = node.resourceBytes;
-      }
-    }
-
-    return nodes;
+    return TraceEngine.Extras.Treemap.createTreemapData(scriptsData, duplication, {
+      unusedDataByScript,
+      networkRequests: data.NetworkRequests.byTime,
+    });
   }
 
   /**
