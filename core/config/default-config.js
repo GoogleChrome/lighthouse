@@ -329,6 +329,7 @@ const defaultConfig = {
     'insights/third-parties-insight',
     'insights/viewport-insight',
   ],
+  // Groups render in the order they are defined here.
   groups: {
     'metrics': {
       title: str_(UIStrings.metricGroupTitle),
@@ -341,52 +342,55 @@ const defaultConfig = {
       title: str_(UIStrings.diagnosticsGroupTitle),
       description: str_(UIStrings.diagnosticsGroupDescription),
     },
-    'a11y-best-practices': {
-      title: str_(UIStrings.a11yBestPracticesGroupTitle),
-      description: str_(UIStrings.a11yBestPracticesGroupDescription),
-    },
-    'a11y-color-contrast': {
-      title: str_(UIStrings.a11yColorContrastGroupTitle),
-      description: str_(UIStrings.a11yColorContrastGroupDescription),
+    'a11y-aria': {
+      title: str_(UIStrings.a11yAriaGroupTitle),
+      description: str_(UIStrings.a11yAriaGroupDescription),
     },
     'a11y-names-labels': {
       title: str_(UIStrings.a11yNamesLabelsGroupTitle),
       description: str_(UIStrings.a11yNamesLabelsGroupDescription),
     },
-    'a11y-navigation': {
-      title: str_(UIStrings.a11yNavigationGroupTitle),
-      description: str_(UIStrings.a11yNavigationGroupDescription),
-    },
-    'a11y-aria': {
-      title: str_(UIStrings.a11yAriaGroupTitle),
-      description: str_(UIStrings.a11yAriaGroupDescription),
-    },
-    'a11y-language': {
-      title: str_(UIStrings.a11yLanguageGroupTitle),
-      description: str_(UIStrings.a11yLanguageGroupDescription),
+    'a11y-best-practices': {
+      title: str_(UIStrings.a11yBestPracticesGroupTitle),
+      description: str_(UIStrings.a11yBestPracticesGroupDescription),
     },
     'a11y-audio-video': {
       title: str_(UIStrings.a11yAudioVideoGroupTitle),
       description: str_(UIStrings.a11yAudioVideoGroupDescription),
     },
+    'a11y-navigation': {
+      title: str_(UIStrings.a11yNavigationGroupTitle),
+      description: str_(UIStrings.a11yNavigationGroupDescription),
+    },
+    'a11y-color-contrast': {
+      title: str_(UIStrings.a11yColorContrastGroupTitle),
+      description: str_(UIStrings.a11yColorContrastGroupDescription),
+    },
     'a11y-tables-lists': {
       title: str_(UIStrings.a11yTablesListsVideoGroupTitle),
       description: str_(UIStrings.a11yTablesListsVideoGroupDescription),
     },
-    'seo-mobile': {
-      title: str_(UIStrings.seoMobileGroupTitle),
-      description: str_(UIStrings.seoMobileGroupDescription),
-    },
-    'seo-content': {
-      title: str_(UIStrings.seoContentGroupTitle),
-      description: str_(UIStrings.seoContentGroupDescription),
+    'a11y-language': {
+      title: str_(UIStrings.a11yLanguageGroupTitle),
+      description: str_(UIStrings.a11yLanguageGroupDescription),
     },
     'seo-crawl': {
       title: str_(UIStrings.seoCrawlingGroupTitle),
       description: str_(UIStrings.seoCrawlingGroupDescription),
     },
+    'seo-content': {
+      title: str_(UIStrings.seoContentGroupTitle),
+      description: str_(UIStrings.seoContentGroupDescription),
+    },
+    'seo-mobile': {
+      title: str_(UIStrings.seoMobileGroupTitle),
+      description: str_(UIStrings.seoMobileGroupDescription),
+    },
     'best-practices-trust-safety': {
       title: str_(UIStrings.bestPracticesTrustSafetyGroupTitle),
+    },
+    'best-practices-general': {
+      title: str_(UIStrings.bestPracticesGeneralGroupTitle),
     },
     'best-practices-ux': {
       title: str_(UIStrings.bestPracticesUXGroupTitle),
@@ -394,16 +398,13 @@ const defaultConfig = {
     'best-practices-browser-compat': {
       title: str_(UIStrings.bestPracticesBrowserCompatGroupTitle),
     },
-    'best-practices-general': {
-      title: str_(UIStrings.bestPracticesGeneralGroupTitle),
+    'agent-accessibility': {
+      title: str_(UIStrings.agentAccessibilityGroupTitle),
+      description: str_(UIStrings.agentAccessibilityGroupDescription),
     },
     'webmcp': {
       title: str_(UIStrings.webmcpGroupTitle),
       description: str_(UIStrings.webmcpGroupDescription),
-    },
-    'agent-accessibility': {
-      title: str_(UIStrings.agentAccessibilityGroupTitle),
-      description: str_(UIStrings.agentAccessibilityGroupDescription),
     },
     'agent-discoverability': {
       title: str_(UIStrings.agentDiscoverabilityGroupTitle),
