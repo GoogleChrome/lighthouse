@@ -425,6 +425,21 @@ describe('Sized images audit', () => {
       expect(result.metricSavings).toEqual({CLS: 0});
     });
 
+    it('fails when an image has percentage in css height math function', async () => {
+      for (const height of ['calc(100% - 20px)', 'min(100%, 300px)']) {
+        const result = await runAudit({
+          attributeWidth: '',
+          attributeHeight: '',
+          cssEffectiveRules: {
+            width: '100px',
+            height,
+          },
+        });
+        expect(result.score).toEqual(0);
+        expect(result.metricSavings).toEqual({CLS: 0});
+      }
+    });
+
     it('fails when an image has percentage css height and explicit aspect-ratio', async () => {
       const result = await runAudit({
         attributeWidth: '',
