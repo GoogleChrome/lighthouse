@@ -260,6 +260,14 @@ describe('Config Validation', () => {
       const invocation = () => validation.assertValidCategories(categories, audits, null);
       expect(invocation).toThrow(/references unknown group/);
     });
+
+    it('should throw when referencing made up tag', () => {
+      const auditRef = {id: 'audit', weight: 0, tag: 'missing'};
+      const categories = {id: {title: 'Category', auditRefs: [auditRef]}};
+      const audits = [{id: 'audit', options: {}, implementation: ExampleAudit}];
+      const invocation = () => validation.assertValidCategories(categories, audits, null);
+      expect(invocation).toThrow(/references unknown tag/);
+    });
   });
 
   describe('.assertValidSettings', () => {

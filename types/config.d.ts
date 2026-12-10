@@ -86,6 +86,7 @@ declare namespace Config {
     weight: number;
     group?: string;
     acronym?: string;
+    tag?: string;
   }
 
   type Settings = ConfigSettings;
