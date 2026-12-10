@@ -206,42 +206,24 @@ Array [
             {ts: 310, duration: 80, url: 'https://example.com/app.js', eventName: 'EvaluateScript'},
           ],
         },
+        // The sibling EventDispatch has no URL of its own, so its scripting time is attributed
+        // to site.css. The stylesheet should still be excluded despite having >0ms of JS time.
+        {
+          ts: 500,
+          duration: 100,
+          children: [
+            {
+              ts: 510,
+              duration: 70,
+              url: undefined,
+              eventName: 'ParseAuthorStyleSheet',
+              data: {styleSheetUrl: 'https://example.com/site.css'},
+            },
+            {ts: 585, duration: 5, url: undefined, eventName: 'EventDispatch'},
+          ],
+        },
       ],
     });
-    // Also add a ParseAuthorStyleSheet task (with a sibling EventDispatch) to ensure CSS URLs
-    // are excluded from bootup-time without being dumped into Unattributable.
-    trace.traceEvents.push(
-      {
-        name: 'RunTask',
-        ts: 500 * 1000,
-        dur: 100 * 1000,
-        pid: 1111,
-        tid: 222,
-        ph: 'X',
-        cat: 'disabled-by-default-devtools.timeline',
-        args: {},
-      },
-      {
-        name: 'ParseAuthorStyleSheet',
-        ts: 510 * 1000,
-        dur: 70 * 1000,
-        pid: 1111,
-        tid: 222,
-        ph: 'X',
-        cat: 'blink,devtools.timeline',
-        args: {data: {styleSheetUrl: 'https://example.com/site.css'}},
-      },
-      {
-        name: 'EventDispatch',
-        ts: 585 * 1000,
-        dur: 5 * 1000,
-        pid: 1111,
-        tid: 222,
-        ph: 'X',
-        cat: 'devtools.timeline',
-        args: {data: {type: 'load'}},
-      }
-    );
 
     const devtoolsLog = networkRecordsToDevtoolsLog([
       {url: 'https://example.com/', resourceType: 'Document'},
@@ -261,8 +243,7 @@ Array [
       SourceMaps: [],
       HostDPR: 1,
     };
-    const settings = JSON.parse(JSON.stringify(defaultSettings));
-    settings.throttlingMethod = 'devtools';
+    const settings = {...defaultSettings, throttlingMethod: 'devtools'};
     const context = {options: auditOptions, settings, computedCache: new Map()};
 
     const output = await BootupTime.audit(artifacts, context);
