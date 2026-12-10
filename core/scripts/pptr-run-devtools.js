@@ -97,14 +97,23 @@ async function evaluateInSession(session, fn, deps) {
  * @param {puppeteer.CDPSession} session
  * @param {() => (R|Promise<R>)} fn
  * @param {Function[]} [deps]
+ * @param {number} [timeoutMs]
  * @return {Promise<R>}
  */
-async function waitForFunction(session, fn, deps) {
+async function waitForFunction(session, fn, deps, timeoutMs = 30_000) {
+  const deadline = Date.now() + timeoutMs;
   let iterations = 0;
   while (true) {
     try {
       return await evaluateInSession(session, fn, deps);
     } catch (err) {
+      // A closed session will never recover, so fail immediately instead of looping forever.
+      if (session.detached || (err instanceof Error && err.name === 'TargetCloseError')) {
+        throw err;
+      }
+      if (Date.now() >= deadline) {
+        throw new Error(`Timed out waiting for function after ${timeoutMs}ms`, {cause: err});
+      }
       // Random transient errors are common when first booting up.
       // Only surface errors if this fails 10 times in a row (~5s)
       if (iterations > 10) {
@@ -329,6 +338,8 @@ async function testUrlFromDevtools(url, options = {}) {
 
   /** @type {puppeteer.CDPSession|undefined} */
   let inspectorSession;
+  /** @type {string[]} */
+  const logs = [];
 
   try {
     if ((await browser.version()).startsWith('Headless')) {
@@ -342,8 +353,6 @@ async function testUrlFromDevtools(url, options = {}) {
     );
     inspectorSession = await inspectorTarget.createCDPSession();
 
-    /** @type {string[]} */
-    const logs = [];
     await installConsoleListener(inspectorSession, logs);
 
     page.on('dialog', dismissDialog);
@@ -362,17 +371,28 @@ async function testUrlFromDevtools(url, options = {}) {
 
     return {...result, logs};
   } catch (err) {
-    if (inspectorSession) {
-      const {data} = await inspectorSession.send('Page.captureScreenshot', {format: 'webp'});
-      const image = `data:image/webp;base64,${data}`;
-      throw new Error(
-        `Lighthouse in DevTool failed. DevTools screenshot:\n${image}`,
-        {cause: err}
-      );
+    if (logs.length) {
+      console.error('DevTools console logs before failure:\n' + logs.join(''));
+    }
+    if (inspectorSession && !inspectorSession.detached) {
+      let image;
+      try {
+        const {data} = await inspectorSession.send('Page.captureScreenshot', {format: 'webp'});
+        image = `data:image/webp;base64,${data}`;
+      } catch {
+        // Ignore screenshot errors (e.g. session closed) so we don't mask the original error.
+      }
+      if (image) {
+        throw new Error(
+          `Lighthouse in DevTool failed. DevTools screenshot:\n${image}`,
+          {cause: err}
+        );
+      }
     }
     throw err;
   } finally {
-    await browser.close();
+    await browser.close().catch(() => {});
+    chrome.kill();
   }
 }
 
