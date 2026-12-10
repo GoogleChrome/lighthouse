@@ -168,8 +168,10 @@ function assertValidCategories(categories, audits, groups) {
         throw new Error(`${auditRef.id} references unknown group ${auditRef.group}`);
       }
 
-      if (auditRef.tag && (!groups || !groups[auditRef.tag])) {
-        throw new Error(`${auditRef.id} references unknown tag ${auditRef.tag}`);
+      for (const tag of auditRef.tags || []) {
+        if (!groups || !groups[tag]) {
+          throw new Error(`${auditRef.id} references unknown tag ${tag}`);
+        }
       }
     });
   });
