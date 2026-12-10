@@ -756,4 +756,104 @@ describe('CategoryRenderer', () => {
       }
     });
   });
+
+  describe('audit tags (pills and filter)', () => {
+    /**
+     * @param {string} id
+     * @param {{score?: number, group?: string, tags?: string[]}} opts
+     */
+    const makeAuditRef = (id, {score = 0, group, tags}) => ({
+      id,
+      weight: 1,
+      group,
+      tags,
+      result: {id, title: '', description: '', scoreDisplayMode: 'binary', score, warnings: []},
+    });
+    const groupDefinitions = {
+      'severity-high': {title: 'High'},
+      'severity-low': {title: 'Low'},
+      'topic-a': {title: 'Topic A', description: 'About topic A'},
+      'topic-b': {title: 'Topic B'},
+      'topic-unused': {title: 'Topic unused'},
+    };
+    const category = {
+      id: 'test',
+      title: 'Test',
+      score: 0,
+      auditRefs: [
+        makeAuditRef('audit-1', {group: 'severity-high', tags: ['topic-a']}),
+        makeAuditRef('audit-2', {group: 'severity-low', tags: ['topic-b', 'topic-a']}),
+        makeAuditRef('audit-3', {group: 'severity-low'}),
+        makeAuditRef('audit-4', {score: 1, tags: ['topic-a', 'not-a-group']}),
+        makeAuditRef('audit-5', {score: 1, tags: ['topic-unused']}),
+      ],
+    };
+
+    it('renders a pill for each known tag, in groupDefinitions order', () => {
+      const categoryDOM = renderer.render(category, groupDefinitions);
+
+      /** @param {string} id */
+      const getPills = id => {
+        const pillEls = categoryDOM.querySelectorAll(`#${id} .lh-audit__adorn`);
+        return [...pillEls].map(el => ({text: el.textContent, title: el.title}));
+      };
+      expect(getPills('audit-1')).toEqual([{text: 'Topic A', title: 'About topic A'}]);
+      expect(getPills('audit-2')).toEqual([
+        {text: 'Topic A', title: 'About topic A'},
+        {text: 'Topic B', title: ''},
+      ]);
+      expect(getPills('audit-3')).toEqual([]);
+      expect(getPills('audit-4')).toEqual([{text: 'Topic A', title: 'About topic A'}]);
+    });
+
+    it('does not render a filter when no failing audits are tagged', () => {
+      const untaggedCategory = {
+        ...category,
+        auditRefs: category.auditRefs.map(ref => ({...ref, tags: undefined})),
+      };
+      const categoryDOM = renderer.render(untaggedCategory, groupDefinitions);
+      expect(categoryDOM.querySelector('.lh-metricfilter')).toBeNull();
+    });
+
+    it('renders a tag filter that filters failing and passed audits', () => {
+      const categoryDOM = renderer.render(category, groupDefinitions);
+
+      const filterEl = categoryDOM.querySelector('.lh-metricfilter');
+      assert.ok(filterEl);
+      const labels = [...filterEl.querySelectorAll('.lh-metricfilter__label')];
+      // Only tags of failing audits, in groupDefinitions order.
+      expect(labels.map(el => el.textContent)).toEqual(['All', 'Topic A', 'Topic B']);
+
+      /** @param {string} label */
+      const selectFilter = label => {
+        const labelEl = labels.find(el => el.textContent === label);
+        const radioEl = filterEl.querySelector(`#${labelEl.htmlFor}`);
+        radioEl.checked = true;
+        radioEl.dispatchEvent(new categoryDOM.ownerDocument.defaultView.Event('input'));
+      };
+      const getHiddenAuditIds = () =>
+        [...categoryDOM.querySelectorAll('.lh-audit')].filter(el => el.hidden).map(el => el.id);
+      /** @param {string} groupId */
+      const isGroupHidden = groupId =>
+        categoryDOM.querySelector(`.lh-audit-group--${groupId}`).hidden;
+
+      selectFilter('Topic A');
+      assert.ok(categoryDOM.classList.contains('lh-category--filtered'));
+      // audit-2 has both tags, so it shows for either.
+      expect(getHiddenAuditIds()).toEqual(['audit-3', 'audit-5']);
+      assert.equal(isGroupHidden('severity-high'), false);
+      assert.equal(isGroupHidden('severity-low'), false);
+
+      selectFilter('Topic B');
+      expect(getHiddenAuditIds()).toEqual(['audit-1', 'audit-3', 'audit-4', 'audit-5']);
+      assert.equal(isGroupHidden('severity-high'), true);
+      assert.equal(isGroupHidden('severity-low'), false);
+
+      selectFilter('All');
+      assert.equal(categoryDOM.classList.contains('lh-category--filtered'), false);
+      expect(getHiddenAuditIds()).toEqual([]);
+      assert.equal(isGroupHidden('severity-high'), false);
+      assert.equal(isGroupHidden('severity-low'), false);
+    });
+  });
 });
