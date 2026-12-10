@@ -167,6 +167,10 @@ function assertValidCategories(categories, audits, groups) {
       if (auditRef.group && (!groups || !groups[auditRef.group])) {
         throw new Error(`${auditRef.id} references unknown group ${auditRef.group}`);
       }
+
+      if (auditRef.tag && (!groups || !groups[auditRef.tag])) {
+        throw new Error(`${auditRef.id} references unknown tag ${auditRef.tag}`);
+      }
     });
   });
 }

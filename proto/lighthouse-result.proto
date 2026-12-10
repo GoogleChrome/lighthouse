@@ -404,6 +404,10 @@ message LhrCategory {
 
     // Any audit IDs closely relevant to this one.
     repeated string relevant_audits = 5;
+
+    // Optional secondary grouping (e.g. subject matter), shown as a pill and used
+    // for filtering. Matches a key of `category_groups`.
+    string tag = 6;
   }
 
   // References to all the audit members and their weight in this category.

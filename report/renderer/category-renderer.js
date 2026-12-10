@@ -556,7 +556,33 @@ export class CategoryRenderer {
       });
     }
 
-    const numFailingAudits = clumps.get('failed')?.length;
+    const failedAudits = clumps.get('failed') || [];
+    const numFailingAudits = failedAudits.length;
+
+    // Audit tags reference keys of groupDefinitions. Rendered audit elements use the audit id.
+    /** @type {Map<string, string>} */
+    const tagByAuditId = new Map();
+    for (const auditRef of category.auditRefs) {
+      if (!auditRef.tag || !groupDefinitions[auditRef.tag]) continue;
+      tagByAuditId.set(auditRef.id, auditRef.tag);
+    }
+
+    // Render a tag filter if any failing audits are tagged.
+    const failingTags = new Set(failedAudits.map(auditRef => tagByAuditId.get(auditRef.id)));
+    const filterableTags = Object.keys(groupDefinitions).filter(id => failingTags.has(id));
+    if (filterableTags.length) {
+      const filterChoices = filterableTags.map(id => ({
+        id,
+        label: groupDefinitions[id].title,
+        title: groupDefinitions[id].description,
+      }));
+      this.renderAuditFilter(filterChoices, element, selectedTag => {
+        for (const auditEl of element.querySelectorAll('div.lh-audit')) {
+          auditEl.hidden = selectedTag !== 'All' && tagByAuditId.get(auditEl.id) !== selectedTag;
+        }
+      });
+    }
+
     // Render each clump.
     for (const [clumpId, auditRefs] of clumps) {
       if (auditRefs.length === 0) continue;
@@ -578,6 +604,16 @@ export class CategoryRenderer {
         openByDefault,
       });
       element.append(clumpElem);
+    }
+
+    // Add a pill for each tagged audit.
+    for (const auditEl of element.querySelectorAll('div.lh-audit')) {
+      const tag = tagByAuditId.get(auditEl.id);
+      if (!tag) continue;
+      const descEl = this.dom.find('.lh-audit__description', auditEl);
+      const adornEl = this.dom.createChildOf(descEl, 'span', 'lh-audit__adorn');
+      adornEl.title = groupDefinitions[tag].description || '';
+      adornEl.textContent = groupDefinitions[tag].title;
     }
 
     return element;
