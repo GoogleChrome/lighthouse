@@ -582,4 +582,60 @@ export class CategoryRenderer {
 
     return element;
   }
+
+  /**
+   * Render a filter bar to filter the audits in a category. The first choice should be 'All'.
+   * Filtering audit elements is done by `onFilterChange`; afterwards, any audit groups (and
+   * clumps) whose audits are all hidden are hidden too.
+   * @param {Array<{id: string, label: string, title?: string}>} filterChoices
+   * @param {HTMLElement} categoryEl
+   * @param {(id: string) => void} onFilterChange
+   */
+  renderAuditFilter(filterChoices, categoryEl, onFilterChange) {
+    const filterEl = this.dom.createElement('div', 'lh-metricfilter');
+    const textEl = this.dom.createChildOf(filterEl, 'span', 'lh-metricfilter__text');
+    textEl.textContent = Globals.strings.showRelevantAudits;
+
+    // Form labels need to reference unique IDs, but multiple reports rendered in the same DOM (eg PSI)
+    // would mean ID conflict.  To address this, we 'scope' these radio inputs with a unique suffix.
+    const uniqSuffix = Globals.getUniqueSuffix();
+    for (const choice of filterChoices) {
+      const elemId = `auditfilter-${choice.id}-${uniqSuffix}`;
+      const radioEl = this.dom.createChildOf(filterEl, 'input', 'lh-metricfilter__radio');
+      radioEl.type = 'radio';
+      radioEl.name = `auditfilter-${uniqSuffix}`;
+      radioEl.id = elemId;
+
+      const labelEl = this.dom.createChildOf(filterEl, 'label', 'lh-metricfilter__label');
+      labelEl.htmlFor = elemId;
+      labelEl.title = choice.title || '';
+      labelEl.textContent = choice.label;
+
+      if (choice.id === 'All') {
+        radioEl.checked = true;
+        labelEl.classList.add('lh-metricfilter__label--active');
+      }
+
+      radioEl.addEventListener('input', _ => {
+        for (const elem of filterEl.querySelectorAll('label.lh-metricfilter__label')) {
+          elem.classList.toggle('lh-metricfilter__label--active', elem.htmlFor === elemId);
+        }
+        categoryEl.classList.toggle('lh-category--filtered', choice.id !== 'All');
+
+        onFilterChange(choice.id);
+
+        // Hide groups/clumps if all child audits are also hidden.
+        const groupEls = categoryEl.querySelectorAll('div.lh-audit-group, details.lh-audit-group');
+        for (const groupEl of groupEls) {
+          groupEl.hidden = false;
+          const childEls = Array.from(groupEl.querySelectorAll('div.lh-audit'));
+          const areAllHidden =
+            Boolean(childEls.length) && childEls.every(auditEl => auditEl.hidden);
+          groupEl.hidden = areAllHidden;
+        }
+      });
+    }
+
+    categoryEl.append(filterEl);
+  }
 }
