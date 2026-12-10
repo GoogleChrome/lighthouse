@@ -609,4 +609,40 @@ describe('CategoryRenderer', () => {
     const auditEls = [...categoryDOM.querySelectorAll('.lh-audit')];
     expect(auditEls.map(el => el.id)).toEqual(['audit-2', 'audit-3', 'audit-1']);
   });
+
+  it('renders groups in groupDefinitions order, regardless of audit weight', () => {
+    /** @param {string} id @param {number} weight @param {string=} group */
+    const makeAuditRef = (id, weight, group) => ({
+      id,
+      weight,
+      group,
+      result: {id, title: '', description: '', scoreDisplayMode: 'binary', score: 0, warnings: []},
+    });
+    const category = {
+      id: 'test',
+      title: 'Test',
+      score: 0,
+      auditRefs: [
+        makeAuditRef('audit-1', 0, 'group-a'),
+        makeAuditRef('audit-2', 10, 'group-b'),
+        makeAuditRef('audit-3', 1),
+      ],
+    };
+    const groupDefinitions = {
+      'group-a': {title: 'Group A'},
+      'group-b': {title: 'Group B'},
+    };
+    const categoryDOM = renderer.render(category, groupDefinitions);
+
+    const failedClump = categoryDOM.querySelector('.lh-clump--failed');
+    const children = [...failedClump.children].map(el => {
+      if (el.matches('.lh-audit')) return el.id;
+      return [...el.classList].find(c => c.startsWith('lh-audit-group--'));
+    });
+    expect(children).toEqual([
+      'audit-3',
+      'lh-audit-group--group-a',
+      'lh-audit-group--group-b',
+    ]);
+  });
 });

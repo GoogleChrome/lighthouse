@@ -250,10 +250,16 @@ export class CategoryRenderer {
       grouped.set(groupId, groupAuditRefs);
     }
 
+    // Groups render in the order they are defined in groupDefinitions, with notAGroup first.
+    const groupDefKeys = Object.keys(groupDefinitions);
+    /** @param {string} groupId */
+    const rank = groupId => groupId === notAGroup ? -1 : groupDefKeys.indexOf(groupId);
+    const sortedGroups = [...grouped].sort(([a], [b]) => rank(a) - rank(b));
+
     /** @type {Array<Element>} */
     const auditElements = [];
 
-    for (const [groupId, groupAuditRefs] of grouped) {
+    for (const [groupId, groupAuditRefs] of sortedGroups) {
       if (groupId === notAGroup) {
         // Push not-grouped audits individually.
         for (const auditRef of groupAuditRefs) {
