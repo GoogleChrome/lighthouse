@@ -371,4 +371,76 @@ Object {
     expect(mainNode?.unusedBytes).toBe(mainContent.length);
     expect(oopifNode?.unusedBytes).toBeUndefined();
   });
+
+  it('matches OOPIF JsUsage entries keyed by frameId:scriptId', async () => {
+    const context = {computedCache: new Map(), settings: {}};
+    const mainUrl = 'https://example.com/';
+    const mainScriptUrl = 'https://example.com/main.js';
+    const oopifScriptUrl = 'https://other.example.com/iframe.js';
+    const mainContent = 'console.log("main");';
+    const oopifContent = 'console.log("oopif script with different length");';
+
+    const trace = createTraceWithScripts({
+      frameUrl: mainUrl,
+      networkRecords: [
+        generateRecord(mainUrl, 100, 'Document'),
+        generateRecord(mainScriptUrl, mainContent.length, 'Script'),
+        generateRecord(oopifScriptUrl, oopifContent.length, 'Script'),
+      ],
+      childFrames: [{frame: 'OOPIF_FRAME'}],
+      scripts: [
+        {
+          scriptId: '1',
+          url: mainScriptUrl,
+          content: mainContent,
+          frame: ROOT_FRAME,
+          isolate: MAIN_ISOLATE,
+        },
+        {
+          scriptId: '1',
+          url: oopifScriptUrl,
+          content: oopifContent,
+          frame: 'OOPIF_FRAME',
+          isolate: '99999',
+        },
+      ],
+    });
+
+    const artifacts = {
+      Trace: trace,
+      JsUsage: {
+        '1': {
+          scriptId: '1',
+          functions: [{
+            functionName: '',
+            isBlockCoverage: true,
+            ranges: [{startOffset: 0, endOffset: mainContent.length, count: 0}],
+          }],
+        },
+        'OOPIF_FRAME:1': {
+          scriptId: 'OOPIF_FRAME:1',
+          functions: [{
+            functionName: '',
+            isBlockCoverage: true,
+            ranges: [
+              {startOffset: 0, endOffset: oopifContent.length, count: 1},
+              {startOffset: 10, endOffset: 30, count: 0},
+            ],
+          }],
+        },
+      },
+      SourceMaps: [],
+      HostDPR: 1,
+    };
+
+    const results = await ScriptTreemapData.audit(artifacts, context);
+    if (!results.details || results.details.type !== 'treemap-data') {
+      throw new Error('should not happen.');
+    }
+
+    const mainNode = results.details.nodes.find(n => n.name === mainScriptUrl);
+    const oopifNode = results.details.nodes.find(n => n.name === oopifScriptUrl);
+    expect(mainNode?.unusedBytes).toBe(mainContent.length);
+    expect(oopifNode?.unusedBytes).toBe(20);
+  });
 });
