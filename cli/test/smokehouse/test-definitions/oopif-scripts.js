@@ -78,6 +78,27 @@ const expectations = {
           },
         },
       },
+      'script-treemap-data': {
+        details: {
+          nodes: {
+            _includes: [
+              {name: 'http://localhost:10200/simple-script.js', resourceBytes: 20, unusedBytes: 0},
+              {name: 'http://localhost:10200/oopif-simple-page.html', resourceBytes: 679, unusedBytes: '>0'},
+              {name: 'http://localhost:10200/simple-worker.js', resourceBytes: 93},
+              {name: 'http://localhost:10200/simple-worker.mjs', resourceBytes: 84},
+              {name: 'http://localhost:10200/simple-script.js?esm', resourceBytes: 20},
+              {name: 'http://localhost:10200/simple-script.js?importScripts', resourceBytes: 20},
+              {name: 'http://localhost:10503/simple-script.js', resourceBytes: 20, unusedBytes: 0},
+              {name: 'http://localhost:10503/oopif-simple-page.html', resourceBytes: 679, unusedBytes: '>0'},
+              {name: 'http://localhost:10503/simple-worker.js', resourceBytes: 93},
+              {name: 'http://localhost:10503/simple-worker.mjs', resourceBytes: 84},
+              {name: 'http://localhost:10503/simple-script.js?esm', resourceBytes: 20},
+              {name: 'http://localhost:10503/simple-script.js?importScripts', resourceBytes: 20},
+            ],
+            _excludes: [{}],
+          },
+        },
+      },
     },
   },
   artifacts: {
