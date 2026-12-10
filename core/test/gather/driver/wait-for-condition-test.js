@@ -8,6 +8,7 @@ import {EventEmitter} from 'events';
 
 import log from '../../../lib/lighthouse-logger.js';
 import * as wait from '../../../gather/driver/wait-for-condition.js';
+import {LighthouseError} from '../../../lib/lh-error.js';
 import {
   makePromiseInspectable,
   flushAllTimersAndMicrotasks,
@@ -62,7 +63,12 @@ describe('waitForFullyLoaded()', () => {
   let options;
 
   beforeEach(() => {
-    session = {sendCommand: fnAny().mockResolvedValue(), setNextProtocolTimeout: fnAny()};
+    session = {
+      sendCommand: fnAny().mockResolvedValue(),
+      sendCommandAndIgnore: fnAny().mockResolvedValue(),
+      setNextProtocolTimeout: fnAny(),
+      onCrashPromise: fnAny().mockReturnValue(new Promise(() => {})),
+    };
     networkMonitor = {getInflightRequests: fnAny().mockReturnValue([])};
 
     const overrides = {
@@ -227,6 +233,32 @@ describe('waitForFullyLoaded()', () => {
     ]);
 
     expect(await loadPromise).toMatchObject({timedOut: true});
+  });
+
+  it('should throw PAGE_HUNG when timed out and page is hung', async () => {
+    options._waitForTestOverrides.waitForLoadEvent = createMockWaitForFn();
+    options._waitForTestOverrides.waitForNetworkIdle = createMockWaitForFn();
+    options._waitForTestOverrides.waitForCPUIdle = createMockWaitForFn();
+    session.sendCommand.mockRejectedValue(
+      new LighthouseError(LighthouseError.errors.PROTOCOL_TIMEOUT, {
+        protocolMethod: 'Runtime.evaluate',
+      })
+    );
+
+    const loadPromise = makePromiseInspectable(wait.waitForFullyLoaded(
+      session,
+      networkMonitor,
+      {...options, maxWaitForLoadedMs: 60000}
+    ));
+
+    options._waitForTestOverrides.waitForLoadEvent.mockResolve();
+    options._waitForTestOverrides.waitForNetworkIdle.mockResolve();
+    await flushAllTimersAndMicrotasks();
+
+    timers.advanceTimersByTime(60001);
+    await flushAllTimersAndMicrotasks();
+    expect(loadPromise).toBeDone();
+    await expect(loadPromise).rejects.toMatchObject({code: 'PAGE_HUNG'});
   });
 
   it('should cleanup listeners even when waits reject', async () => {
@@ -816,5 +848,68 @@ describe('waitForFullyLoaded() continuous critical network idle', () => {
     waitForCPUIdle.mockResolve();
     await flushMicrotasks();
     expect(loadPromise).toBeDone();
+  });
+});
+
+describe('throwIfPageHung()', () => {
+  let session;
+
+  beforeEach(() => {
+    session = createMockSession();
+  });
+
+  function mockPingTimeout() {
+    session.sendCommand.mockResponse('Runtime.evaluate', () =>
+      Promise.reject(new LighthouseError(LighthouseError.errors.PROTOCOL_TIMEOUT, {
+        protocolMethod: 'Runtime.evaluate',
+      }))
+    );
+  }
+
+  it('resolves without killing JS when Runtime.evaluate ping succeeds', async () => {
+    session.sendCommand.mockResponse('Runtime.evaluate', {
+      result: {type: 'string', value: 'ping'},
+    });
+
+    await wait.throwIfPageHung(session.asSession());
+    expect(session.setNextProtocolTimeout).toHaveBeenCalledWith(1000);
+    expect(session.sendCommand.findInvocation('Runtime.evaluate')).toEqual({
+      expression: '"ping"',
+      returnByValue: true,
+    });
+    expect(session.sendCommand).not.toHaveBeenCalledWith(
+      'Emulation.setScriptExecutionDisabled',
+      expect.anything()
+    );
+    expect(session.sendCommand).not.toHaveBeenCalledWith('Runtime.terminateExecution');
+  });
+
+  it('kills JS and throws PAGE_HUNG with cause when Runtime.evaluate ping times out', async () => {
+    const cause = new Error('original timeout');
+    mockPingTimeout();
+
+    await expect(wait.throwIfPageHung(session.asSession(), cause)).rejects.toMatchObject({
+      code: 'PAGE_HUNG',
+      cause,
+    });
+    expect(session.sendCommand.findInvocation('Emulation.setScriptExecutionDisabled')).toEqual({
+      value: true,
+    });
+    expect(session.sendCommand).toHaveBeenCalledWith('Runtime.terminateExecution');
+  });
+
+  it('rethrows TARGET_CRASHED when Runtime.evaluate rejects with TARGET_CRASHED', async () => {
+    const crashError = new LighthouseError(LighthouseError.errors.TARGET_CRASHED);
+    session.sendCommand.mockResponse('Runtime.evaluate', () => Promise.reject(crashError));
+
+    await expect(wait.throwIfPageHung(session.asSession())).rejects.toBe(crashError);
+  });
+
+  it('rethrows TARGET_CRASHED when onCrashPromise rejected after PROTOCOL_TIMEOUT', async () => {
+    const crashError = new LighthouseError(LighthouseError.errors.TARGET_CRASHED);
+    session.onCrashPromise.mockReturnValue(Promise.reject(crashError));
+    mockPingTimeout();
+
+    await expect(wait.throwIfPageHung(session.asSession())).rejects.toBe(crashError);
   });
 });

@@ -25,7 +25,21 @@
 /** @typedef {LH.Gatherer.Context<LH.Gatherer.DependencyKey>['dependencies']} Dependencies */
 
 import log from '../lib/lighthouse-logger.js';
+import {LighthouseError} from '../lib/lh-error.js';
 import {Sentry} from '../lib/sentry.js';
+import {throwIfPageHung} from './driver/wait-for-condition.js';
+
+/** Errors that mean the page can no longer be gathered from, so remaining gatherers are skipped. */
+const FATAL_GATHER_ERROR_CODES = new Set(['PAGE_HUNG', 'TARGET_CRASHED']);
+
+/**
+ * @param {unknown} err
+ * @return {boolean}
+ */
+function mightBePageHang(err) {
+  if (err instanceof LighthouseError) return err.code === 'PROTOCOL_TIMEOUT';
+  return /** @type {any} */ (err)?.protocolError === 'Execution was terminated';
+}
 
 /**
  *
@@ -119,8 +133,16 @@ async function collectPhaseArtifacts(options) {
   const priorPhase = phaseToPriorPhase[phase];
   const priorPhaseArtifacts = (priorPhase && artifactState[priorPhase]) || {};
   const isFinalPhase = phase === 'getArtifact';
+  /** @type {Promise<any> | undefined} */
+  let fatalGatherErrorPromise;
 
   for (const artifactDefn of artifactDefinitions) {
+    if (fatalGatherErrorPromise) {
+      // Reuse the already-handled rejection rather than creating new (unhandled) ones.
+      artifactState[phase][artifactDefn.id] = fatalGatherErrorPromise;
+      continue;
+    }
+
     log.verbose(`artifacts:${phase}`, artifactDefn.id);
     const gatherer = artifactDefn.gatherer.instance;
     const auditIds = getAuditIdsForArtifact(artifactDefn, options);
@@ -139,25 +161,34 @@ async function collectPhaseArtifacts(options) {
         log.time(status);
       }
 
-      const artifact = await gatherer[phase]({
-        gatherMode,
-        driver,
-        page,
-        baseArtifacts,
-        dependencies,
-        computedCache,
-        settings,
-        __internalAuditIds: auditIds,
-      });
-
-      if (isFinalPhase) {
-        log.timeEnd(status);
+      try {
+        return await gatherer[phase]({
+          gatherMode,
+          driver,
+          page,
+          baseArtifacts,
+          dependencies,
+          computedCache,
+          settings,
+          __internalAuditIds: auditIds,
+        });
+      } catch (err) {
+        if (isFinalPhase && mightBePageHang(err)) {
+          log.warn(artifactDefn.id, 'Gatherer timed out. Checking if page is hung...');
+          await throwIfPageHung(driver.defaultSession, err);
+        }
+        throw err;
+      } finally {
+        if (isFinalPhase) log.timeEnd(status);
       }
-
-      return artifact;
     });
 
     await artifactPromise.catch((err) => {
+      if (isFinalPhase && err instanceof LighthouseError &&
+          FATAL_GATHER_ERROR_CODES.has(err.code)) {
+        baseArtifacts.LighthouseRunWarnings.push(err.friendlyMessage);
+        fatalGatherErrorPromise = artifactPromise;
+      }
       Sentry.captureException(err, {
         tags: {gatherer: artifactDefn.id, phase},
         level: 'error',
