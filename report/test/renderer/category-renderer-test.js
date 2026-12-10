@@ -344,7 +344,7 @@ describe('CategoryRenderer', () => {
       // All the group names in the config.
       const groupNames = Array.from(
         new Set(auditRefs.map(ref => ref.group))).filter(n => Boolean(n) && n !== 'hidden');
-      assert.ok(groupNames.length > 5, `not enough groups found in category for test`);
+      assert.ok(groupNames.length >= 4, `not enough groups found in category for test`);
 
       // All the group roots in the DOM.
       const failedGroupElems = Array.from(
@@ -416,7 +416,7 @@ describe('CategoryRenderer', () => {
         ref.result.scoreDisplayMode = 'binary';
       });
       const categoryGroupIds = new Set(category.auditRefs.filter(a => a.group).map(a => a.group));
-      assert.ok(categoryGroupIds.size > 6); // Ensure there's something to test.
+      assert.ok(categoryGroupIds.size >= 4); // Ensure there's something to test.
 
       const categoryElem = renderer.render(categoryClone, sampleResults.categoryGroups);
 
@@ -855,5 +855,25 @@ describe('CategoryRenderer', () => {
       assert.equal(isGroupHidden('severity-high'), false);
       assert.equal(isGroupHidden('severity-low'), false);
     });
+  });
+
+  it('renders a11y severity groups in severity order, even with weight-0 audits', () => {
+    const category = JSON.parse(JSON.stringify(sampleResults.categories.accessibility));
+    for (const ref of category.auditRefs) {
+      if (ref.id === 'frame-title-unique' || ref.id === 'heading-order') {
+        ref.result.score = 0;
+        ref.result.scoreDisplayMode = 'binary';
+      } else if (ref.result.scoreDisplayMode === 'binary') {
+        ref.result.score = 1;
+      }
+    }
+    const categoryDOM = renderer.render(category, sampleResults.categoryGroups);
+    const failedGroups = [...categoryDOM.querySelectorAll('.lh-clump--failed > .lh-audit-group')];
+    const groupClasses = failedGroups.map(el =>
+      [...el.classList].find(c => c.startsWith('lh-audit-group--')));
+    expect(groupClasses).toEqual([
+      'lh-audit-group--a11y-serious',
+      'lh-audit-group--a11y-moderate',
+    ]);
   });
 });
