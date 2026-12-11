@@ -47,6 +47,26 @@ describe('TraceEngineResult', () => {
       assert('formattedDefault' in object.foo);
       assert.equal(object.foo.formattedDefault, 'a.b:3');
     });
+
+    it('skips walking trace event objects', () => {
+      const traceEvent = {
+        ph: 'X',
+        ts: 12345,
+        args: {nested: {i18nId: 'should.not.localize'}},
+      };
+      /** @type {{label: LH.IcuMessage | {i18nId: string}, relatedEvents: unknown[]}} */
+      const object = {
+        label: {i18nId: 'a.b'},
+        relatedEvents: [traceEvent],
+      };
+      TraceEngineResult.localizeObject(
+        id => ({i18nId: id, formattedDefault: `localized:${id}`}),
+        object
+      );
+      assert('formattedDefault' in object.label);
+      assert.equal(object.label.formattedDefault, 'localized:a.b');
+      assert.equal('formattedDefault' in traceEvent.args.nested, false);
+    });
   });
 
   describe('compute_', () => {
