@@ -99,6 +99,10 @@ An object containing the results of the audits, keyed by their name.
 ```
 
 
+### `resource-summary` request counts
+
+The `resource-summary` audit groups network requests by resource type and excludes non-network protocols such as `blob:` and `data:`. The `network-requests` audit can still list those requests. As a result, their media or other resource counts can differ even when both audits describe the same page load.
+
 ## `configSettings`
 
 An object containing information about the configuration used by Lighthouse.
