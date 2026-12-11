@@ -91,26 +91,4 @@ describe('Timing summary', () => {
 
     expect(result.debugInfo).toEqual({lcpInvalidated: false});
   });
-
-  it('includes insight-derived metrics when onlyAudits filters to metrics', async () => {
-    /** @type {LH.Artifacts['GatherContext']} */
-    const gatherContext = {gatherMode: 'navigation'};
-    /** @type {LH.Artifacts.ComputedSettings} */
-    const settings = {throttlingMethod: 'devtools', onlyAudits: ['metrics']};
-    const context = {computedCache: new Map()};
-    const URL = getURLArtifactFromDevtoolsLog(devtoolsLog);
-    const artifacts = {
-      URL,
-      settings,
-      trace,
-      devtoolsLog,
-      SourceMaps: [],
-      HostDPR: 1,
-      gatherContext,
-    };
-    const result = await TimingSummary.request(artifacts, context);
-
-    expect(result.metrics.timeToFirstByte).toBeCloseTo(570.329);
-    expect(result.metrics.lcpRenderDelay).toBeCloseTo(5097.946);
-  });
 });

@@ -89,14 +89,13 @@ describe('TraceEngineResult', () => {
       assert.equal(TraceEngineResult.shouldComputeInsights(settings), false);
     });
 
-    it('returns true when onlyAudits includes an insight audit', () => {
-      settings.onlyCategories = ['accessibility'];
-      settings.onlyAudits = ['lcp-breakdown-insight'];
-      assert.equal(TraceEngineResult.shouldComputeInsights(settings), true);
-    });
-
-    it('returns true when onlyAudits includes non-insight audits that read insights', () => {
-      for (const auditId of ['server-response-time', 'layout-shifts', 'metrics']) {
+    it('returns true when onlyAudits includes an insight or insight-consuming audit', () => {
+      for (const auditId of [
+        'lcp-breakdown-insight',
+        'server-response-time',
+        'layout-shifts',
+        'metrics',
+      ]) {
         settings.onlyCategories = ['accessibility'];
         settings.onlyAudits = [auditId];
         assert.equal(TraceEngineResult.shouldComputeInsights(settings), true, auditId);

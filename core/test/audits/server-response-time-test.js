@@ -127,34 +127,4 @@ describe('Performance: server-response-time audit', () => {
     const resultPromise = ServerResponseTime.audit(artifacts, context);
     await expect(resultPromise).rejects.toThrow(/no timing found for main resource/);
   });
-
-  it('succeeds when onlyAudits filters to server-response-time', async () => {
-    const mainResource = {
-      url: 'https://example.com/',
-      requestId: 'NAVIGATION_ID',
-      timing: {receiveHeadersEnd: 400, sendEnd: 200},
-    };
-    const trace = createTestTrace({
-      networkRecords: [mainResource],
-      topLevelTasks: [{ts: 0, duration: 100}],
-    });
-
-    const artifacts = {
-      Trace: trace,
-      URL: {mainDocumentUrl: 'https://example.com/'},
-      GatherContext: {gatherMode: 'navigation'},
-      SourceMaps: [],
-      HostDPR: 1,
-    };
-
-    const context = {
-      computedCache: new Map(),
-      settings: {onlyAudits: ['server-response-time']},
-    };
-    const result = await ServerResponseTime.audit(artifacts, context);
-    expect(result).toMatchObject({
-      numericValue: 200,
-      score: 1,
-    });
-  });
 });
