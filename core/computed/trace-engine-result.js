@@ -143,6 +143,16 @@ class TraceEngineResult {
      * @param {Set<object>} seen
      */
     function recursiveReplaceLocalizableStrings(obj, cb, seen) {
+      if (!obj || typeof obj !== 'object') {
+        return;
+      }
+
+      // Trace events (and synthetic events) never contain DevToolsIcuMessage objects.
+      // Skipping them avoids walking thousands of event objects referenced by insights.
+      if ('ph' in obj && 'ts' in obj) {
+        return;
+      }
+
       if (seen.has(obj)) {
         return;
       }
