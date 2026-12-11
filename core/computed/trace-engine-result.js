@@ -15,6 +15,30 @@ import SDK from '../lib/cdt/SDK.js';
 import * as LH from '../../types/lh.js';
 
 /**
+ * DevTools-only trace handlers that are not used by Lighthouse, its Insights,
+ * Lantern, or any transitive handler dependency. Omitting them avoids running
+ * their `handleEvent` / `finalize` hooks on every trace event.
+ */
+const UNUSED_TRACE_HANDLERS = new Set([
+  'AnimationFrames',
+  'ExtensionTraceData',
+  'Frames',
+  'GPU',
+  'Invalidations',
+  'LargestTextPaint',
+  'LayerTree',
+  'Memory',
+  'PageFrames',
+]);
+
+/** @type {typeof TraceEngine.TraceHandlers} */
+const LIGHTHOUSE_TRACE_HANDLERS = /** @type {typeof TraceEngine.TraceHandlers} */ (
+  Object.fromEntries(
+    Object.entries(TraceEngine.TraceHandlers).filter(([name]) => !UNUSED_TRACE_HANDLERS.has(name))
+  )
+);
+
+/**
  * @fileoverview Processes trace with the shared trace engine.
  */
 class TraceEngineResult {
@@ -28,7 +52,7 @@ class TraceEngineResult {
   static async runTraceEngine(_traceEvents, settings, SourceMaps, HostDPR) {
     const config = TraceEngine.Types.Configuration.defaults();
     config.enableSoftNavigation = false;
-    const processor = new TraceEngine.TraceProcessor(TraceEngine.TraceHandlers, config);
+    const processor = new TraceEngine.TraceProcessor(LIGHTHOUSE_TRACE_HANDLERS, config);
     const traceEvents =
       /** @type {import('@paulirish/trace_engine').Types.Events.Event[]} */ (_traceEvents);
 

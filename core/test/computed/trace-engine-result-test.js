@@ -125,6 +125,10 @@ describe('TraceEngineResult', () => {
       it('parses', async () => {
         assert.ok(result.insights);
         assert.ok(result.data);
+        assert.equal('ExtensionTraceData' in result.data, false);
+        assert.equal('Frames' in result.data, false);
+        assert.equal('GPU' in result.data, false);
+        assert.equal('Memory' in result.data, false);
       });
 
 
