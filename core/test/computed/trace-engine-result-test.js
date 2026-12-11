@@ -69,7 +69,44 @@ describe('TraceEngineResult', () => {
     });
   });
 
+  describe('shouldComputeInsights', () => {
+    it('returns true by default', () => {
+      assert.equal(TraceEngineResult.shouldComputeInsights(settings), true);
+    });
+
+    it('returns false when onlyCategories excludes performance', () => {
+      settings.onlyCategories = ['accessibility', 'seo'];
+      assert.equal(TraceEngineResult.shouldComputeInsights(settings), false);
+    });
+
+    it('returns true when onlyCategories includes performance', () => {
+      settings.onlyCategories = ['performance'];
+      assert.equal(TraceEngineResult.shouldComputeInsights(settings), true);
+    });
+
+    it('returns false when onlyAudits has no insight audits', () => {
+      settings.onlyAudits = ['largest-contentful-paint', 'layout-shifts'];
+      assert.equal(TraceEngineResult.shouldComputeInsights(settings), false);
+    });
+
+    it('returns true when onlyAudits includes an insight audit', () => {
+      settings.onlyCategories = ['accessibility'];
+      settings.onlyAudits = ['lcp-breakdown-insight'];
+      assert.equal(TraceEngineResult.shouldComputeInsights(settings), true);
+    });
+  });
+
   describe('compute_', () => {
+    it('returns empty insights when insight audits are excluded', async () => {
+      settings.onlyAudits = ['largest-contentful-paint'];
+      const result = await TraceEngineResult.request(
+        {trace: basicTrace, SourceMaps: [], HostDPR: 1, settings},
+        context
+      );
+      assert.ok(result.data);
+      assert.equal(result.insights.size, 0);
+    });
+
     it('works on a basic trace', async () => {
       const result = await TraceEngineResult.request(
         {trace: basicTrace, SourceMaps: [], HostDPR: 1, settings},

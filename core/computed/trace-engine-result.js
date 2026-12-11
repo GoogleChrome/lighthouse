@@ -43,6 +43,25 @@ const LIGHTHOUSE_TRACE_HANDLERS = /** @type {typeof TraceEngine.TraceHandlers} *
  */
 class TraceEngineResult {
   /**
+   * Returns false when the run configuration explicitly excludes all Performance
+   * insight audits (e.g. `onlyCategories` without `performance` and no `-insight`
+   * audits in `onlyAudits`).
+   *
+   * @param {Partial<LH.Artifacts.ComputedSettings>} settings
+   * @return {boolean}
+   */
+  static shouldComputeInsights(settings) {
+    const {onlyCategories, onlyAudits} = settings;
+    if (!onlyCategories && !onlyAudits) {
+      return true;
+    }
+
+    const includesPerformanceCategory = Boolean(onlyCategories?.includes('performance'));
+    const includesInsightAudit = Boolean(onlyAudits?.some(id => id.endsWith('-insight')));
+    return includesPerformanceCategory || includesInsightAudit;
+  }
+
+  /**
    * @param {LH.TraceEvent[]} _traceEvents
    * @param {Partial<LH.Artifacts.ComputedSettings>} settings
    * @param {LH.Artifacts['SourceMaps']} SourceMaps
@@ -68,6 +87,8 @@ class TraceEngineResult {
       lanternSettings.precomputedLanternData = settings.precomputedLanternData;
     }
 
+    const skipInsights = !TraceEngineResult.shouldComputeInsights(settings);
+
     // SyntheticEventsManager must be initialized prior to processor.parse().
     TraceEngine.Helpers.SyntheticEvents.SyntheticEventsManager.createAndActivate(traceEvents);
 
@@ -84,6 +105,10 @@ class TraceEngineResult {
       },
       lanternSettings,
       metadata: {hostDPR: HostDPR},
+      // TODO: Add `skipInsights?: boolean` to `@paulirish/trace_engine`'s ParseOptions so
+      // `#computeInsights` is skipped upstream as well when no insight audits are requested.
+      // @ts-expect-error - pending upstream `skipInsights` option in @paulirish/trace_engine.
+      skipInsights,
       async resolveSourceMap(params) {
         const sourceMap = SourceMaps.find(sm => sm.scriptId === params.scriptId);
         if (!sourceMap || !sourceMap.map) {
@@ -96,8 +121,11 @@ class TraceEngineResult {
       },
     });
     if (!processor.data) throw new Error('No data');
-    if (!processor.insights) throw new Error('No insights');
     const data = processor.data;
+    if (skipInsights) {
+      return {data, insights: new Map()};
+    }
+    if (!processor.insights) throw new Error('No insights');
     const insights = processor.insights;
     this.localizeInsights(insights);
 
