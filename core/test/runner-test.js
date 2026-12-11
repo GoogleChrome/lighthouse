@@ -940,6 +940,60 @@ describe('Runner', () => {
       expect(lhr.runtimeError.code).toEqual(NO_FCP.code);
       expect(lhr.runtimeError.message).toMatch(/did not paint any content.*\(NO_FCP\)/);
     });
+
+    it('attributes a gatherer PROTOCOL_TIMEOUT on a hung page to PAGE_HUNG', async () => {
+      class HungGatherer extends Gatherer {
+        meta = {
+          supportedModes: ['navigation'],
+        };
+
+        getArtifact() {
+          throw new LighthouseError(LighthouseError.errors.PROTOCOL_TIMEOUT, {
+            protocolMethod: 'Runtime.evaluate',
+          });
+        }
+      }
+
+      class HungAudit extends Audit {
+        static get meta() {
+          return {
+            id: 'test-audit',
+            title: 'A test audit',
+            failureTitle: 'A test audit',
+            description: 'An audit for testing',
+            requiredArtifacts: ['HungGatherer'],
+          };
+        }
+        static audit() {
+          throw new Error('Should not get here');
+        }
+      }
+
+      driverMock.defaultSession.sendCommand.mockResponse('Runtime.evaluate', () =>
+        Promise.reject(new LighthouseError(LighthouseError.errors.PROTOCOL_TIMEOUT, {
+          protocolMethod: 'Runtime.evaluate',
+        }))
+      );
+
+      const config = {
+        artifacts: [
+          {id: 'HungGatherer', gatherer: HungGatherer},
+        ],
+        audits: [HungAudit],
+      };
+
+      const {resolvedConfig} = await initializeConfig('navigation', config);
+      const {lhr} = await runGatherAndAudit(createGatherFn('https://example.com/'),
+        {resolvedConfig, driverMock, computedCache: new Map()});
+
+      expect(lhr.audits['test-audit'].scoreDisplayMode).toEqual('error');
+      expect(lhr.audits['test-audit'].errorMessage).toEqual(expect.stringContaining('PAGE_HUNG'));
+      expect(lhr.runtimeError?.code).toEqual('PAGE_HUNG');
+      expect(lhr.runtimeError?.message).toMatch(/stopped responding/);
+      expect(lhr.runWarnings).toEqual([
+        expect.stringMatching(/stopped responding/),
+      ]);
+    });
   });
 
   it('localized errors thrown in gather fn', async () => {
@@ -1004,5 +1058,47 @@ describe('Runner', () => {
       {resolvedConfig, computedCache: new Map()}
     );
     assert.strictEqual(withArd.lhr.environment.credits['ard'], '0.91 (03063a3)');
+  });
+
+  it('redacts extraHeaders values in LHR and reports without mutating settings', async () => {
+    const baseArtifacts = assetSaver.loadArtifacts(
+      moduleDir + '/fixtures/artifacts/empty-artifacts/'
+    );
+    const {resolvedConfig} = await initializeConfig('navigation', {
+      audits: [],
+      settings: {
+        output: ['json', 'html'],
+        extraHeaders: {
+          'Authorization': 'Bearer super-secret-token',
+          'Cookie': 'session=secret-cookie',
+          'X-Custom-Key': 'custom-secret',
+        },
+      },
+    });
+
+    const {lhr, report} = await Runner.audit(baseArtifacts, {
+      resolvedConfig,
+      computedCache: new Map(),
+    });
+
+    expect(lhr.configSettings.extraHeaders).toEqual({
+      'Authorization': '[REDACTED]',
+      'Cookie': '[REDACTED]',
+      'X-Custom-Key': '[REDACTED]',
+    });
+
+    // Ensure the original settings object was not mutated.
+    expect(resolvedConfig.settings.extraHeaders).toEqual({
+      'Authorization': 'Bearer super-secret-token',
+      'Cookie': 'session=secret-cookie',
+      'X-Custom-Key': 'custom-secret',
+    });
+
+    // Ensure secrets do not appear in JSON or HTML report outputs.
+    for (const reportStr of report) {
+      expect(reportStr).not.toContain('super-secret-token');
+      expect(reportStr).not.toContain('secret-cookie');
+      expect(reportStr).not.toContain('custom-secret');
+    }
   });
 });

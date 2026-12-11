@@ -9,9 +9,9 @@ import * as idbKeyval from 'idb-keyval';
 import {DragAndDrop} from './drag-and-drop.js';
 import {GithubApi} from './github-api.js';
 import {PSIApi} from './psi-api';
-import {ViewerUIFeatures} from './viewer-ui-features.js';
 import {DOM} from '../../../report/renderer/dom.js';
-import {ReportRenderer} from '../../../report/renderer/report-renderer.js';
+import {renderReport} from '../../../report/renderer/api.js';
+import {SwapLocaleFeature} from '../../../report/renderer/swap-locale-feature.js';
 import {TextEncoding} from '../../../report/renderer/text-encoding.js';
 import {renderFlowReport} from '../../../flow-report/api';
 
@@ -193,9 +193,11 @@ export class LighthouseReportViewer {
 
   /**
    * @param {LH.Result} json
-   * @param {HTMLElement} rootEl
+   * @param {HTMLElement} container
+   * @param {(json: LH.Result) => Promise<string|undefined>} [saveGistCallback]
+   * @return {HTMLElement|undefined}
    */
-  _renderLhr(json, rootEl) {
+  _renderLhr(json, container, saveGistCallback) {
     // Allow users to view the runnerResult
     if ('lhr' in json) {
       const runnerResult = /** @type {{lhr: LH.Result}} */ (/** @type {unknown} */ (json));
@@ -221,24 +223,52 @@ export class LighthouseReportViewer {
       return;
     }
 
-    rootEl.classList.add('lh-root', 'lh-vars');
-    const reportDom = new DOM(document, rootEl);
-    const renderer = new ReportRenderer(reportDom);
-
-    renderer.renderReport(json, rootEl, {
+    const rootEl = renderReport(json, {
       occupyEntireViewport: true,
-    });
-
-    const features = new ViewerUIFeatures(reportDom, {
-      saveGist: this._onSaveJson,
-      refresh: newLhr => {
-        this._replaceReportHtml(newLhr);
-      },
+      onSaveGist: saveGistCallback,
       getStandaloneReportHTML() {
         return ReportGenerator.generateReportHtml(json);
       },
     });
-    features.initFeatures(json);
+    container.append(rootEl);
+
+    this._enableSwapLocale(json, rootEl);
+    return rootEl;
+  }
+
+  /**
+   * @param {LH.Result} lhr
+   * @param {HTMLElement} rootEl
+   */
+  _enableSwapLocale(lhr, rootEl) {
+    if (!lhr.i18n?.icuMessagePaths) return;
+
+    const reportDom = new DOM(document, rootEl);
+    const swapLocales = new SwapLocaleFeature(reportDom, {
+      onLocaleSelected: async locale => {
+        const response = await fetch(`./locales/${locale}.json`);
+        const lhlMessages = await response.json();
+        const i18nModule = await this._getI18nModule();
+        if (!lhlMessages) throw new Error(`could not fetch data for locale: ${locale}`);
+
+        i18nModule.format.registerLocaleData(locale, lhlMessages);
+        const newLhr = i18nModule.swapLocale(lhr, locale).lhr;
+        this._replaceReportHtml(newLhr);
+      },
+    });
+
+    this._getI18nModule().then(i18nModule => {
+      const locales = /** @type {LH.Locale[]} */ (i18nModule.format.getCanonicalLocales());
+      swapLocales.enable(lhr, locales);
+    }).catch(err => console.error(err)); // eslint-disable-line no-console
+  }
+
+  /**
+   * The i18n module is only needed for swap-locale-feature.js, and is ~30KB,
+   * so it is lazily loaded.
+   */
+  _getI18nModule() {
+    return import('../../../shared/localization/i18n-module.js');
   }
 
   /**
@@ -272,8 +302,6 @@ export class LighthouseReportViewer {
 
     // Reset container content.
     container.textContent = '';
-    const rootEl = dom.createElement('div');
-    container.append(rootEl);
 
     // Only give gist-saving callback if current report isn't from a gist.
     let saveGistCallback;
@@ -282,16 +310,19 @@ export class LighthouseReportViewer {
     }
 
     try {
+      let rootEl;
       if (this._isFlowReport(json)) {
+        rootEl = dom.createElement('div');
+        container.append(rootEl);
         this._renderFlowResult(json, rootEl, saveGistCallback);
         if (window.gtag) window.gtag('event', 'report', {type: 'flow-report'});
       } else {
-        this._renderLhr(json, rootEl);
+        rootEl = this._renderLhr(json, container, saveGistCallback);
         if (window.gtag) window.gtag('event', 'report', {type: 'report'});
       }
 
       // Restore the dark mode state.
-      if (wasDark !== null) {
+      if (wasDark !== null && rootEl) {
         rootEl.classList.toggle('lh-dark', wasDark);
       }
 

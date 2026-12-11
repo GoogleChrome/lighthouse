@@ -110,6 +110,7 @@ jobs:
 
     - run: yarn install --frozen-lockfile --network-timeout 1000000
     - run: yarn build-report
+    - run: yarn i18n:collect-strings
 
     - run: yarn unit-cli
     - run: yarn diff:sample-json

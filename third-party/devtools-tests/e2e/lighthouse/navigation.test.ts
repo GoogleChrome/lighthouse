@@ -88,7 +88,7 @@ describe('Navigation', function() {
       // 1 refresh after auditing to reset state
       assert.strictEqual(numNavigations, 5);
 
-      assert.strictEqual(lhr.lighthouseVersion, '13.7.0');
+      assert.strictEqual(lhr.lighthouseVersion, '13.8.0');
       assert.match(lhr.finalUrl, /^https:\/\/localhost:[0-9]+\/test\/e2e\/resources\/lighthouse\/hello.html/);
 
       assert.strictEqual(lhr.configSettings.throttlingMethod, 'simulate');
@@ -115,7 +115,7 @@ describe('Navigation', function() {
 
       const {auditResults, erroredAudits, failedAudits} =
           getAuditsBreakdown(lhr, ['max-potential-fid', 'render-blocking-insight']);
-      assert.lengthOf(auditResults, 155);
+      assert.lengthOf(auditResults, 156);
       assert.deepEqual(erroredAudits, []);
       assert.deepEqual(failedAudits.map(audit => audit.id), [
         'document-title',
@@ -209,7 +209,7 @@ describe('Navigation', function() {
       ];
 
       const {auditResults, erroredAudits, failedAudits} = getAuditsBreakdown(lhr, flakyAudits);
-      assert.lengthOf(auditResults, 155);
+      assert.lengthOf(auditResults, 156);
       assert.deepEqual(erroredAudits, []);
       assert.deepEqual(failedAudits.map(audit => audit.id), [
         'document-title',
@@ -240,7 +240,7 @@ describe('Navigation', function() {
 
       const {lhr} = await waitForResult(devToolsPage, inspectedPage);
 
-      assert.strictEqual(lhr.lighthouseVersion, '13.7.0');
+      assert.strictEqual(lhr.lighthouseVersion, '13.8.0');
     } catch (e) {
       console.error(consoleLog.join('\n'));
       throw e;
@@ -278,7 +278,7 @@ describe('Navigation', function() {
          const {erroredAudits} = getAuditsBreakdown(lhr);
          assert.deepEqual(erroredAudits, []);
 
-         assert.strictEqual(lhr.lighthouseVersion, '13.7.0');
+         assert.strictEqual(lhr.lighthouseVersion, '13.8.0');
        } catch (e) {
          console.error(consoleLog.join('\n'));
          throw e;

@@ -38,11 +38,17 @@ const DEFAULT_NETWORK_QUIET_THRESHOLD = 5000;
 // Controls how long to wait between longtasks before determining the CPU is idle, off by default
 const DEFAULT_CPU_QUIET_THRESHOLD = 0;
 
-/** @typedef {{waitUntil: Array<'fcp'|'load'|'navigated'>, signal?: AbortSignal} & Partial<LH.Config.Settings>} NavigationOptions */
+/** @typedef {{waitUntil: Array<'fcp'|'load'|'navigated'>, signal?: AbortSignal, criticalNetworkQuietThresholdMs?: number} & Partial<LH.Config.Settings>} NavigationOptions */
 
 /** @param {NavigationOptions} options */
 function resolveWaitForFullyLoadedOptions(options) {
-  let {pauseAfterFcpMs, pauseAfterLoadMs, networkQuietThresholdMs, cpuQuietThresholdMs} = options;
+  let {
+    pauseAfterFcpMs,
+    pauseAfterLoadMs,
+    networkQuietThresholdMs,
+    criticalNetworkQuietThresholdMs,
+    cpuQuietThresholdMs,
+  } = options;
   let maxWaitMs = options.maxWaitForLoad;
   let maxFCPMs = options.maxWaitForFcp;
 
@@ -57,10 +63,26 @@ function resolveWaitForFullyLoadedOptions(options) {
 
   if (!options.waitUntil.includes('fcp')) maxFCPMs = undefined;
 
+  const isObservedThrottling = Boolean(
+    options.throttlingMethod && options.throttlingMethod !== 'simulate'
+  );
+  if (
+    typeof criticalNetworkQuietThresholdMs !== 'number' &&
+    isObservedThrottling &&
+    networkQuietThresholdMs === constants.nonSimulatedSettingsOverrides.networkQuietThresholdMs
+  ) {
+    // Observed throttling raises networkQuietThresholdMs to 5250ms for TTI's network-2-idle
+    // window, but critical network idle only needs the 1000ms default so periodic High-priority
+    // beacons don't reset a 5250ms timer. Leave explicit custom networkQuietThresholdMs values
+    // untouched.
+    criticalNetworkQuietThresholdMs = constants.defaultSettings.networkQuietThresholdMs;
+  }
+
   return {
     pauseAfterFcpMs,
     pauseAfterLoadMs,
     networkQuietThresholdMs,
+    criticalNetworkQuietThresholdMs,
     cpuQuietThresholdMs,
     maxWaitForLoadedMs: maxWaitMs,
     maxWaitForFcpMs: maxFCPMs,
@@ -204,4 +226,4 @@ function getNavigationWarnings(navigation) {
   return warnings;
 }
 
-export {gotoURL, getNavigationWarnings, UIStrings};
+export {gotoURL, getNavigationWarnings, resolveWaitForFullyLoadedOptions, UIStrings};

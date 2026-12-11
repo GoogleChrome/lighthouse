@@ -77,15 +77,4 @@ const exclusions = {
   ],
 };
 
-for (const array of Object.values(exclusions)) {
-  // https://github.com/GoogleChrome/lighthouse/issues/14271
-  array.push('lantern-idle-callback-short');
-  // glitch is gone.
-  array.push('issues-mixed-content');
-  // works most of the time, but since it uses a live site it can be flaky
-  array.push('trusted-types-directive-present');
-  // https://csp.withgoogle.com/docs/index.html is down
-  array.push('origin-isolation-coop-present');
-}
-
 export default exclusions;

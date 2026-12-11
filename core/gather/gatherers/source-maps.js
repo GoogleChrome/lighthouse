@@ -58,10 +58,33 @@ class SourceMaps extends BaseGatherer {
 
   /**
    * @param {LH.Gatherer.Driver} driver
+   * @param {string} rawSourceMapUrl
+   * @param {boolean} isSourceMapADataUri
+   * @return {Promise<LH.Artifacts.RawSourceMap>}
+   */
+  async _fetchAndValidateMap(driver, rawSourceMapUrl, isSourceMapADataUri) {
+    const map = isSourceMapADataUri ?
+        this.parseSourceMapFromDataUrl(rawSourceMapUrl) :
+        await this.fetchSourceMap(driver, rawSourceMapUrl);
+
+    if (typeof map.version !== 'number') throw new Error('Map has no numeric `version` field');
+    if (!Array.isArray(map.sources)) throw new Error('Map has no `sources` list');
+    if (typeof map.mappings !== 'string') throw new Error('Map has no `mappings` field');
+
+    if (map.sections) {
+      map.sections = map.sections.filter(section => section.map);
+    }
+
+    return map;
+  }
+
+  /**
+   * @param {LH.Gatherer.Driver} driver
    * @param {LH.Artifacts.Script} script
+   * @param {Map<string, Promise<LH.Artifacts.RawSourceMap>>} mapCache
    * @return {Promise<LH.Artifacts.SourceMap>}
    */
-  async _retrieveMapFromScript(driver, script) {
+  async _retrieveMapFromScript(driver, script, mapCache) {
     if (!script.sourceMapURL) {
       throw new Error('precondition failed: event.sourceMapURL should exist');
     }
@@ -86,17 +109,12 @@ class SourceMaps extends BaseGatherer {
     const sourceMapUrl = isSourceMapADataUri ? undefined : rawSourceMapUrl;
 
     try {
-      const map = isSourceMapADataUri ?
-          this.parseSourceMapFromDataUrl(rawSourceMapUrl) :
-          await this.fetchSourceMap(driver, rawSourceMapUrl);
-
-      if (typeof map.version !== 'number') throw new Error('Map has no numeric `version` field');
-      if (!Array.isArray(map.sources)) throw new Error('Map has no `sources` list');
-      if (typeof map.mappings !== 'string') throw new Error('Map has no `mappings` field');
-
-      if (map.sections) {
-        map.sections = map.sections.filter(section => section.map);
+      let mapPromise = mapCache.get(rawSourceMapUrl);
+      if (!mapPromise) {
+        mapPromise = this._fetchAndValidateMap(driver, rawSourceMapUrl, isSourceMapADataUri);
+        mapCache.set(rawSourceMapUrl, mapPromise);
       }
+      const map = await mapPromise;
       return {
         scriptId: script.scriptId,
         scriptUrl,
@@ -118,9 +136,11 @@ class SourceMaps extends BaseGatherer {
    * @return {Promise<LH.Artifacts['SourceMaps']>}
    */
   async getArtifact(context) {
+    /** @type {Map<string, Promise<LH.Artifacts.RawSourceMap>>} */
+    const mapCache = new Map();
     const eventProcessPromises = context.dependencies.Scripts
       .filter(script => script.sourceMapURL)
-      .map(script => this._retrieveMapFromScript(context.driver, script));
+      .map(script => this._retrieveMapFromScript(context.driver, script, mapCache));
     return Promise.all(eventProcessPromises);
   }
 }

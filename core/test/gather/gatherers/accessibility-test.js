@@ -11,6 +11,7 @@ import puppeteer from 'puppeteer';
 import {getChromePath} from 'chrome-launcher';
 
 import AccessibilityGather from '../../../gather/gatherers/accessibility.js';
+import FrameTitleUnique from '../../../audits/accessibility/frame-title-unique.js';
 import {LH_ROOT} from '../../../../shared/root.js';
 import {axeSource} from '../../../../core/lib/axe.js';
 import {pageFunctions} from '../../../../core/lib/page-functions.js';
@@ -31,6 +32,15 @@ describe('Accessibility gatherer', () => {
     return accessibilityGather.getArtifact(mockContext.asContext()).then(
       _ => assert.ok(false),
       err => assert.ok(err.message.includes(error)));
+  });
+
+  it('passes the ids of the audits that need the artifact to the page', async () => {
+    const mockContext = createMockContext();
+    mockContext.driver._executionContext.evaluate.mockResolvedValue({});
+    const context = {...mockContext.asContext(), __internalAuditIds: ['image-alt']};
+    await accessibilityGather.getArtifact(context);
+    const options = mockContext.driver._executionContext.evaluate.mock.calls[0][1];
+    assert.deepStrictEqual(options.args, [['image-alt']]);
   });
 });
 
@@ -78,5 +88,80 @@ describe('a11y audits + aXe', () => {
 
     // 4. Compare. (Received from aXe, Expected is LH audits)
     expect(Array.from(axeRuleIds).sort()).toEqual(filenames.sort());
+  });
+
+  it('surfaces duplicate frame titles for manual review', async () => {
+    const page = await browser.newPage();
+    await page.setContent(`<!doctype html><title>Frames</title>
+      <iframe id="first" title="Preview"></iframe>
+      <iframe id="second" title="Preview"></iframe>`);
+    await page.evaluate(axeSource);
+    await page.evaluate(pageFunctions.getNodeDetails.toString());
+    await page.evaluate(AccessibilityGather.pageFns.runA11yChecks.toString());
+    await page.evaluate(AccessibilityGather.pageFns.createAxeRuleResultArtifact.toString());
+
+    const a11yArtifact = /** @type {LH.Artifacts['Accessibility']} */ (
+      await page.evaluate('runA11yChecks()')
+    );
+    const output = FrameTitleUnique.audit(
+      /** @type {LH.Artifacts} */ ({Accessibility: a11yArtifact})
+    );
+
+    expect(FrameTitleUnique.meta.scoreDisplayMode).toBe('informative');
+    const details = /** @type {LH.Audit.Details.Table} */ (output.details);
+    expect(details.items).toHaveLength(1);
+    expect(details.items[0].node).toMatchObject({selector: 'body > iframe#first'});
+
+    await page.$eval('#second', frame => frame.setAttribute('title', 'Other preview'));
+    const uniqueTitlesArtifact = /** @type {LH.Artifacts['Accessibility']} */ (
+      await page.evaluate('runA11yChecks()')
+    );
+    const uniqueTitlesOutput = FrameTitleUnique.audit(
+      /** @type {LH.Artifacts} */ ({Accessibility: uniqueTitlesArtifact})
+    );
+    expect(uniqueTitlesOutput.notApplicable).toBe(true);
+    await page.close();
+  });
+
+  /**
+   * @param {string[]=} auditIds
+   * @return {Promise<string[]>} the ids of the axe rules that ran
+   */
+  async function getRuleIdsThatRan(auditIds) {
+    const page = await browser.newPage();
+    await page.setContent(`<!doctype html><meta charset="utf8"><title>hi</title>valid.`);
+    await page.evaluate(axeSource);
+    await page.evaluate(pageFunctions.getNodeDetails.toString());
+    await page.evaluate(AccessibilityGather.pageFns.runA11yChecks.toString());
+    await page.evaluate(AccessibilityGather.pageFns.createAxeRuleResultArtifact.toString());
+
+    const a11yArtifact = /** @type {Record<string, Array<{id: string}> | undefined>} */ (
+      await page.evaluate(`runA11yChecks(${JSON.stringify(auditIds)})`)
+    );
+    await page.close();
+
+    const axeRuleIds = new Set();
+    for (const key of ['violations', 'incomplete', 'notApplicable', 'passes']) {
+      for (const result of a11yArtifact[key] || []) {
+        axeRuleIds.add(result.id);
+      }
+    }
+    return Array.from(axeRuleIds).sort();
+  }
+
+  it('only runs the rules of the audits that need the artifact', async () => {
+    const axeRuleIds = await getRuleIdsThatRan(['image-alt', 'document-title']);
+    expect(axeRuleIds).toEqual(['document-title', 'image-alt']);
+  });
+
+  it('runs every rule when an audit is not named after an axe rule', async () => {
+    const allRuleIds = await getRuleIdsThatRan();
+    expect(allRuleIds.length).toBeGreaterThan(2);
+    expect(await getRuleIdsThatRan(['image-alt', 'custom-plugin-audit'])).toEqual(allRuleIds);
+  });
+
+  it('runs every rule when no audit needs the artifact', async () => {
+    const allRuleIds = await getRuleIdsThatRan();
+    expect(await getRuleIdsThatRan([])).toEqual(allRuleIds);
   });
 });

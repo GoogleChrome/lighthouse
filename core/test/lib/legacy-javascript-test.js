@@ -96,6 +96,9 @@ describe('detectLegacyJavaScript', () => {
       'no(Object,{entries:r},{entries:function',
       'no(Array.prototype,{findLast:r},{findLast:function',
 
+      // whatwg-fetch
+      'throw new TypeError("Body not allowed for GET or HEAD requests")',
+
       // Class polyfills.
       // Currently not used. See create-polyfill-module-data.js
       // 'Object.defineProperty(window, \'WeakSet\', function() {})',
@@ -120,6 +123,7 @@ describe('detectLegacyJavaScript', () => {
       'var n=new Error(h.apply(void 0,[d].concat(f)));n.name="Invariant Violation";',
       'var b=typeof Map==="function"?new Map():void 0',
       'd.Promise=s;var y,g,v,b=function(n,o,t){if(function(t){if("function"!=typeof t)th',
+      'window.fetch = function() {}',
     ];
     const variants = createVariants(codeSnippets);
     const scripts = variants.map((code, i) => {
@@ -133,7 +137,7 @@ describe('detectLegacyJavaScript', () => {
     const map = {
       version: 3,
       sources: ['node_modules/blah/blah/es.string.repeat.js'],
-      mappings: 'blah',
+      mappings: '',
     };
     const script = {code: 'blah blah', map};
     const results = getResults([script]);
@@ -148,7 +152,7 @@ describe('detectLegacyJavaScript', () => {
     const map = {
       version: 3,
       sources: ['node_modules/blah/blah/es6.string.repeat.js'],
-      mappings: 'blah',
+      mappings: '',
     };
     const script = {
       code: 'some code;\nString.prototype.repeat = function() {}',
@@ -171,7 +175,7 @@ describe('detectLegacyJavaScript', () => {
         'node_modules/esnext.array.find-last/index.js',
         'node_modules/es.object.entries/index.js',
       ],
-      mappings: 'blah',
+      mappings: '',
     };
     const script = {
       code: '// blah blah blah',
@@ -187,6 +191,30 @@ describe('detectLegacyJavaScript', () => {
       {name: 'focus-visible'},
     ]);
     expect(results[0].estimatedByteSavings).toBe(36474);
+  });
+
+  it('detects fetch polyfill from source maps and code pattern', () => {
+    const whatwgMap = {
+      version: 3,
+      sources: ['node_modules/whatwg-fetch/dist/fetch.umd.js'],
+      mappings: '',
+    };
+    const isomorphicMap = {
+      version: 3,
+      sources: ['node_modules/isomorphic-fetch/fetch-npm-browserify.js'],
+      mappings: '',
+    };
+    const results = getResults([
+      {code: '// blah', map: whatwgMap},
+      {code: '// blah', map: isomorphicMap},
+      {code: 'throw new TypeError("Body not allowed for GET or HEAD requests")'},
+    ]);
+
+    expect(results).toHaveLength(3);
+    for (const result of results) {
+      expect(result.matches).toMatchObject([{name: 'fetch'}]);
+      expect(result.estimatedByteSavings).toBe(14009);
+    }
   });
 
   it('detects multiple es-shims polyfills on the same line', () => {

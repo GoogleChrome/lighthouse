@@ -31,7 +31,7 @@ const UIStrings = {
   diagnosticsGroupTitle: 'Diagnostics',
   /** Description of the diagnostics section of the Performance category. Within this section are audits with non-imperative titles that provide more detail on a web page's load performance characteristics. Within this section, the user may read the details and deduce additional actions they could take to improve performance. */
   diagnosticsGroupDescription: 'More information about the performance of your application. These numbers don\'t [directly affect](https://developer.chrome.com/docs/lighthouse/performance/performance-scoring/) the Performance score.',
-  /** Title of the Accessibility category of audits. This section contains audits focused on making web content accessible to all users. Also used as a label of a score gauge; try to limit to 20 characters. */
+  /** Title of the Accessibility category of audits. This section contains audits focused on making web content accessible to all users. Also used as a label of a score gauge; try to limit to 20 characters. Here "Accessibility" refers to usability for people with disabilities and assistive technology, not to the page being available. Use your locale's established accessibility terminology. */
   a11yCategoryTitle: 'Accessibility',
   /** Description of the Accessibility category. This is displayed at the top of a list of audits focused on making web content accessible to all users. No character length limits. 'improve the accessibility of your web app' and 'manual testing' become link texts to additional documentation. */
   a11yCategoryDescription: 'These checks highlight opportunities to [improve the accessibility of your web app](https://developer.chrome.com/docs/lighthouse/accessibility/). Automatic detection can only detect a subset of issues and does not guarantee the accessibility of your web app, so [manual testing](https://web.dev/articles/how-to-review) is also encouraged.',
@@ -110,9 +110,9 @@ const UIStrings = {
   webmcpGroupTitle: 'WebMCP',
   /** Description of the WebMCP group. */
   webmcpGroupDescription: 'Audits validating WebMCP integration.',
-  /** Title of the Agent Accessibility group of audits. */
+  /** Title of the Agent Accessibility group of audits. These audits check how well an AI agent can perceive and operate the site, using the same semantics that assistive technology relies on. Here "Accessibility" refers to that usability, not to the site being available. Use your locale's established accessibility terminology. */
   agentAccessibilityGroupTitle: 'Agent Accessibility',
-  /** Description of the Agent Accessibility group of audits. */
+  /** Description of the Agent Accessibility group of audits. Here "accessibility" refers to how well an AI agent can perceive and operate the site, not to the site being available. Use your locale's established accessibility terminology. */
   agentAccessibilityGroupDescription: 'These audits highlight best practices for improving the ' +
   'accessibility of the website for AI agents.',
   /** Title of the Agent Discoverability group of audits. */
@@ -238,6 +238,7 @@ const defaultConfig = {
     'accessibility/empty-heading',
     'accessibility/form-field-multiple-labels',
     'accessibility/frame-title',
+    'accessibility/frame-title-unique',
     'accessibility/heading-order',
     'accessibility/html-has-lang',
     'accessibility/html-lang-valid',
@@ -328,6 +329,7 @@ const defaultConfig = {
     'insights/third-parties-insight',
     'insights/viewport-insight',
   ],
+  // Groups render in the order they are defined here.
   groups: {
     'metrics': {
       title: str_(UIStrings.metricGroupTitle),
@@ -340,52 +342,55 @@ const defaultConfig = {
       title: str_(UIStrings.diagnosticsGroupTitle),
       description: str_(UIStrings.diagnosticsGroupDescription),
     },
-    'a11y-best-practices': {
-      title: str_(UIStrings.a11yBestPracticesGroupTitle),
-      description: str_(UIStrings.a11yBestPracticesGroupDescription),
-    },
-    'a11y-color-contrast': {
-      title: str_(UIStrings.a11yColorContrastGroupTitle),
-      description: str_(UIStrings.a11yColorContrastGroupDescription),
+    'a11y-aria': {
+      title: str_(UIStrings.a11yAriaGroupTitle),
+      description: str_(UIStrings.a11yAriaGroupDescription),
     },
     'a11y-names-labels': {
       title: str_(UIStrings.a11yNamesLabelsGroupTitle),
       description: str_(UIStrings.a11yNamesLabelsGroupDescription),
     },
-    'a11y-navigation': {
-      title: str_(UIStrings.a11yNavigationGroupTitle),
-      description: str_(UIStrings.a11yNavigationGroupDescription),
-    },
-    'a11y-aria': {
-      title: str_(UIStrings.a11yAriaGroupTitle),
-      description: str_(UIStrings.a11yAriaGroupDescription),
-    },
-    'a11y-language': {
-      title: str_(UIStrings.a11yLanguageGroupTitle),
-      description: str_(UIStrings.a11yLanguageGroupDescription),
+    'a11y-best-practices': {
+      title: str_(UIStrings.a11yBestPracticesGroupTitle),
+      description: str_(UIStrings.a11yBestPracticesGroupDescription),
     },
     'a11y-audio-video': {
       title: str_(UIStrings.a11yAudioVideoGroupTitle),
       description: str_(UIStrings.a11yAudioVideoGroupDescription),
     },
+    'a11y-navigation': {
+      title: str_(UIStrings.a11yNavigationGroupTitle),
+      description: str_(UIStrings.a11yNavigationGroupDescription),
+    },
+    'a11y-color-contrast': {
+      title: str_(UIStrings.a11yColorContrastGroupTitle),
+      description: str_(UIStrings.a11yColorContrastGroupDescription),
+    },
     'a11y-tables-lists': {
       title: str_(UIStrings.a11yTablesListsVideoGroupTitle),
       description: str_(UIStrings.a11yTablesListsVideoGroupDescription),
     },
-    'seo-mobile': {
-      title: str_(UIStrings.seoMobileGroupTitle),
-      description: str_(UIStrings.seoMobileGroupDescription),
-    },
-    'seo-content': {
-      title: str_(UIStrings.seoContentGroupTitle),
-      description: str_(UIStrings.seoContentGroupDescription),
+    'a11y-language': {
+      title: str_(UIStrings.a11yLanguageGroupTitle),
+      description: str_(UIStrings.a11yLanguageGroupDescription),
     },
     'seo-crawl': {
       title: str_(UIStrings.seoCrawlingGroupTitle),
       description: str_(UIStrings.seoCrawlingGroupDescription),
     },
+    'seo-content': {
+      title: str_(UIStrings.seoContentGroupTitle),
+      description: str_(UIStrings.seoContentGroupDescription),
+    },
+    'seo-mobile': {
+      title: str_(UIStrings.seoMobileGroupTitle),
+      description: str_(UIStrings.seoMobileGroupDescription),
+    },
     'best-practices-trust-safety': {
       title: str_(UIStrings.bestPracticesTrustSafetyGroupTitle),
+    },
+    'best-practices-general': {
+      title: str_(UIStrings.bestPracticesGeneralGroupTitle),
     },
     'best-practices-ux': {
       title: str_(UIStrings.bestPracticesUXGroupTitle),
@@ -393,16 +398,13 @@ const defaultConfig = {
     'best-practices-browser-compat': {
       title: str_(UIStrings.bestPracticesBrowserCompatGroupTitle),
     },
-    'best-practices-general': {
-      title: str_(UIStrings.bestPracticesGeneralGroupTitle),
+    'agent-accessibility': {
+      title: str_(UIStrings.agentAccessibilityGroupTitle),
+      description: str_(UIStrings.agentAccessibilityGroupDescription),
     },
     'webmcp': {
       title: str_(UIStrings.webmcpGroupTitle),
       description: str_(UIStrings.webmcpGroupDescription),
-    },
-    'agent-accessibility': {
-      title: str_(UIStrings.agentAccessibilityGroupTitle),
-      description: str_(UIStrings.agentAccessibilityGroupDescription),
     },
     'agent-discoverability': {
       title: str_(UIStrings.agentDiscoverabilityGroupTitle),
@@ -536,6 +538,7 @@ const defaultConfig = {
         {id: 'duplicate-id-aria', weight: 10, group: 'a11y-aria'}, // Critical, wcag2a
         {id: 'form-field-multiple-labels', weight: 3, group: 'a11y-names-labels'}, // Moderate, wcag2a
         {id: 'frame-title', weight: 7, group: 'a11y-names-labels'}, // Serious, wcag2a
+        {id: 'frame-title-unique', weight: 0, group: 'a11y-names-labels'}, // Serious, manual review
         {id: 'heading-order', weight: 3, group: 'a11y-navigation'}, // Moderate, best-practice
         {id: 'html-has-lang', weight: 7, group: 'a11y-language'}, // Serious, wcag2a
         {id: 'html-lang-valid', weight: 7, group: 'a11y-language'}, // Serious, wcag2a

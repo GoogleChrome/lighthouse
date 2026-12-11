@@ -83,8 +83,30 @@ class BFCache extends Audit {
     const failures = artifacts.BFCacheFailures;
     if (!failures.length) return {score: 1};
 
-    // TODO: Analyze more than one bf cache failure.
-    const {notRestoredReasonsTree} = failures[0];
+    /** @type {Record<LH.Crdp.Page.BackForwardCacheNotRestoredReasonType, Map<string, Set<string>>>} */
+    const combinedReasons = {
+      PageSupportNeeded: new Map(),
+      SupportPending: new Map(),
+      Circumstantial: new Map(),
+    };
+
+    for (const {notRestoredReasonsTree} of failures) {
+      for (const failureType of ORDERED_FAILURE_TYPES) {
+        const reasonsMap = notRestoredReasonsTree[failureType];
+        const combinedMap = combinedReasons[failureType];
+
+        for (const [reason, frameUrls] of Object.entries(reasonsMap)) {
+          let frameUrlSet = combinedMap.get(reason);
+          if (!frameUrlSet) {
+            frameUrlSet = new Set();
+            combinedMap.set(reason, frameUrlSet);
+          }
+          for (const frameUrl of frameUrls) {
+            frameUrlSet.add(frameUrl);
+          }
+        }
+      }
+    }
 
     let totalIssues = 0;
 
@@ -92,9 +114,8 @@ class BFCache extends Audit {
     const results = [];
 
     for (const failureType of ORDERED_FAILURE_TYPES) {
-      const reasonsMap = notRestoredReasonsTree[failureType];
-
-      for (const [reason, frameUrls] of Object.entries(reasonsMap)) {
+      for (const [reason, frameUrlSet] of combinedReasons[failureType]) {
+        const frameUrls = Array.from(frameUrlSet);
         totalIssues += frameUrls.length;
 
         results.push({

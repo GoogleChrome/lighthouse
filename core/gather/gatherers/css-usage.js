@@ -36,6 +36,7 @@ class CSSUsage extends BaseGatherer {
       if (el) window.getComputedStyle(el);
     }, {
       args: [],
+      useIsolation: true,
     });
 
     const {ruleUsage} = await session.sendCommand('CSS.stopRuleUsageTracking');

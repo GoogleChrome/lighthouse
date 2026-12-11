@@ -6,8 +6,7 @@
 
 import assert from 'assert/strict';
 
-import jsdom from 'jsdom';
-
+import {createJsdom} from '../test-env/jsdom-setup.js';
 import {pageFunctions} from '../../lib/page-functions.js';
 
 /* global document */
@@ -16,7 +15,7 @@ describe('Page Functions', () => {
   const url = 'http://www.example.com';
 
   before(async () => {
-    const {document, ShadowRoot, Node, HTMLElement} = new jsdom.JSDOM('', {url}).window;
+    const {document, ShadowRoot, Node, HTMLElement} = createJsdom('', {url}).window;
     global.ShadowRoot = ShadowRoot;
     global.Node = Node;
     global.HTMLElement = HTMLElement;
@@ -168,6 +167,24 @@ describe('Page Functions', () => {
       const snippet = pageFunctions.getOuterHTMLSnippet(elem, [], 150);
       assert.equal(snippet, `<div class="${truncatedValue}" id="${truncatedValue}" …>`
       );
+    });
+
+    it('preserves title attribute when autofill attributes are not present', () => {
+      const elem = document.createElement('iframe');
+      elem.id = 'preview';
+      elem.setAttribute('title', 'Preview');
+      assert.equal(
+        pageFunctions.getOuterHTMLSnippet(elem),
+        '<iframe id="preview" title="Preview">');
+    });
+
+    it('removes title and autofill attributes when autofill attributes are present', () => {
+      const elem = document.createElement('input');
+      elem.id = 'email';
+      elem.setAttribute('autofill-information', 'overall type: EMAIL_ADDRESS');
+      elem.setAttribute('autofill-prediction', 'EMAIL_ADDRESS');
+      elem.setAttribute('title', 'overall type: EMAIL_ADDRESS');
+      assert.equal(pageFunctions.getOuterHTMLSnippet(elem), '<input id="email">');
     });
   });
 

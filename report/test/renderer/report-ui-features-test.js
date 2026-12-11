@@ -6,10 +6,9 @@
 
 import assert from 'assert/strict';
 
-import jsdom from 'jsdom';
 import * as jestMock from 'jest-mock';
 
-import {createQuietConsole} from './jsdom-setup.js';
+import {createJsdom} from '../../../core/test/test-env/jsdom-setup.js';
 import {reportAssets} from '../../generator/report-assets.js';
 import {ReportUtils, UIStrings} from '../../renderer/report-utils.js';
 import {DOM} from '../../renderer/dom.js';
@@ -51,9 +50,7 @@ describe('ReportUIFeatures', () => {
       };
     };
 
-    const document = new jsdom.JSDOM(reportAssets.REPORT_TEMPLATE, {
-      virtualConsole: createQuietConsole(),
-    });
+    const document = createJsdom(reportAssets.REPORT_TEMPLATE);
     global.self = document.window;
     global.self.matchMedia = function() {
       return {
@@ -675,14 +672,41 @@ describe('ReportUIFeatures', () => {
       expect(getSaveEl().classList.contains('lh-hidden')).toBeTruthy();
 
       const getHtmlMock = jestMock.fn();
+      const onSaveFileOverride = jestMock.fn();
       container = render(sampleResults, {
         getStandaloneReportHTML: getHtmlMock,
+        onSaveFileOverride,
       });
       expect(getSaveEl().classList.contains('lh-hidden')).toBeFalsy();
 
       expect(getHtmlMock).not.toHaveBeenCalled();
       getSaveEl().click();
       expect(getHtmlMock).toHaveBeenCalled();
+      expect(onSaveFileOverride).toHaveBeenCalled();
+    });
+
+    it('save-gist option enabled if callback present and disabled on success', async () => {
+      let container = render(sampleResults);
+      const getSaveGistEl = () => dom.find('a[data-action="save-gist"]', container);
+      expect(getSaveGistEl().getAttribute('disabled')).toEqual('true');
+
+      const onSaveGist = jestMock.fn()
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce('gist-123');
+      container = render(sampleResults, {onSaveGist});
+      expect(getSaveGistEl().getAttribute('disabled')).toBeNull();
+
+      // Failed save keeps the menu item enabled.
+      getSaveGistEl().click();
+      await Promise.resolve();
+      expect(onSaveGist).toHaveBeenCalledTimes(1);
+      expect(getSaveGistEl().getAttribute('disabled')).toBeNull();
+
+      // Successful save disables the menu item.
+      getSaveGistEl().click();
+      await Promise.resolve();
+      expect(onSaveGist).toHaveBeenCalledTimes(2);
+      expect(getSaveGistEl().getAttribute('disabled')).toEqual('true');
     });
   });
 

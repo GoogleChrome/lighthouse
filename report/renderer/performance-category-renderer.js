@@ -336,7 +336,11 @@ export class PerformanceCategoryRenderer extends CategoryRenderer {
 
     // TODO: only add if there are opportunities & diagnostics rendered.
     if (filterableMetrics.length) {
-      this.renderMetricAuditFilter(filterableMetrics, element, refreshFilteredAudits);
+      const filterChoices = filterableMetrics.map(metric => {
+        const acronym = metric.acronym || metric.id;
+        return {id: acronym, label: acronym, title: metric.result.title};
+      });
+      this.renderAuditFilter(filterChoices, element, refreshFilteredAudits);
     }
 
     refreshFilteredAudits('All');
@@ -359,63 +363,5 @@ export class PerformanceCategoryRenderer extends CategoryRenderer {
     element.append(passedElem);
 
     return element;
-  }
-
-  /**
-   * Render the control to filter the audits by metric. The filtering is done at runtime by CSS only
-   * @param {LH.ReportResult.AuditRef[]} filterableMetrics
-   * @param {HTMLDivElement} categoryEl
-   * @param {(acronym: string) => void} onFilterChange
-   */
-  renderMetricAuditFilter(filterableMetrics, categoryEl, onFilterChange) {
-    const metricFilterEl = this.dom.createElement('div', 'lh-metricfilter');
-    const textEl = this.dom.createChildOf(metricFilterEl, 'span', 'lh-metricfilter__text');
-    textEl.textContent = Globals.strings.showRelevantAudits;
-
-    const filterChoices = [
-      /** @type {const} */ ({acronym: 'All', id: 'All'}),
-      ...filterableMetrics,
-    ];
-
-    // Form labels need to reference unique IDs, but multiple reports rendered in the same DOM (eg PSI)
-    // would mean ID conflict.  To address this, we 'scope' these radio inputs with a unique suffix.
-    const uniqSuffix = Globals.getUniqueSuffix();
-    for (const metric of filterChoices) {
-      const elemId = `metric-${metric.acronym}-${uniqSuffix}`;
-      const radioEl = this.dom.createChildOf(metricFilterEl, 'input', 'lh-metricfilter__radio');
-      radioEl.type = 'radio';
-      radioEl.name = `metricsfilter-${uniqSuffix}`;
-      radioEl.id = elemId;
-
-      const labelEl = this.dom.createChildOf(metricFilterEl, 'label', 'lh-metricfilter__label');
-      labelEl.htmlFor = elemId;
-      labelEl.title = 'result' in metric ? metric.result.title : '';
-      labelEl.textContent = metric.acronym || metric.id;
-
-      if (metric.acronym === 'All') {
-        radioEl.checked = true;
-        labelEl.classList.add('lh-metricfilter__label--active');
-      }
-      categoryEl.append(metricFilterEl);
-
-      // Toggle class/hidden state based on filter choice.
-      radioEl.addEventListener('input', _ => {
-        for (const elem of categoryEl.querySelectorAll('label.lh-metricfilter__label')) {
-          elem.classList.toggle('lh-metricfilter__label--active', elem.htmlFor === elemId);
-        }
-        categoryEl.classList.toggle('lh-category--filtered', metric.acronym !== 'All');
-
-        onFilterChange(metric.acronym || 'All');
-
-        // Hide groups/clumps if all child audits are also hidden.
-        const groupEls = categoryEl.querySelectorAll('div.lh-audit-group, details.lh-audit-group');
-        for (const groupEl of groupEls) {
-          groupEl.hidden = false;
-          const childEls = Array.from(groupEl.querySelectorAll('div.lh-audit'));
-          const areAllHidden = !!childEls.length && childEls.every(auditEl => auditEl.hidden);
-          groupEl.hidden = areAllHidden;
-        }
-      });
-    }
   }
 }

@@ -15,9 +15,52 @@ import SDK from '../lib/cdt/SDK.js';
 import * as LH from '../../types/lh.js';
 
 /**
+ * DevTools-only trace handlers that are not used by Lighthouse, its Insights,
+ * Lantern, or any transitive handler dependency. Omitting them avoids running
+ * their `handleEvent` / `finalize` hooks on every trace event.
+ */
+const UNUSED_TRACE_HANDLERS = new Set([
+  'AnimationFrames',
+  'ExtensionTraceData',
+  'Frames',
+  'GPU',
+  'Invalidations',
+  'LargestTextPaint',
+  'LayerTree',
+  'Memory',
+  'PageFrames',
+]);
+
+/** @type {typeof TraceEngine.TraceHandlers} */
+const LIGHTHOUSE_TRACE_HANDLERS = /** @type {typeof TraceEngine.TraceHandlers} */ (
+  Object.fromEntries(
+    Object.entries(TraceEngine.TraceHandlers).filter(([name]) => !UNUSED_TRACE_HANDLERS.has(name))
+  )
+);
+
+/**
  * @fileoverview Processes trace with the shared trace engine.
  */
 class TraceEngineResult {
+  /**
+   * Returns false when the run configuration explicitly excludes all Performance
+   * insight audits (e.g. `onlyCategories` without `performance` and no `-insight`
+   * audits in `onlyAudits`).
+   *
+   * @param {Partial<LH.Artifacts.ComputedSettings>} settings
+   * @return {boolean}
+   */
+  static shouldComputeInsights(settings) {
+    const {onlyCategories, onlyAudits} = settings;
+    if (!onlyCategories && !onlyAudits) {
+      return true;
+    }
+
+    const includesPerformanceCategory = Boolean(onlyCategories?.includes('performance'));
+    const includesInsightAudit = Boolean(onlyAudits?.some(id => id.endsWith('-insight')));
+    return includesPerformanceCategory || includesInsightAudit;
+  }
+
   /**
    * @param {LH.TraceEvent[]} _traceEvents
    * @param {Partial<LH.Artifacts.ComputedSettings>} settings
@@ -28,7 +71,7 @@ class TraceEngineResult {
   static async runTraceEngine(_traceEvents, settings, SourceMaps, HostDPR) {
     const config = TraceEngine.Types.Configuration.defaults();
     config.enableSoftNavigation = false;
-    const processor = new TraceEngine.TraceProcessor(TraceEngine.TraceHandlers, config);
+    const processor = new TraceEngine.TraceProcessor(LIGHTHOUSE_TRACE_HANDLERS, config);
     const traceEvents =
       /** @type {import('@paulirish/trace_engine').Types.Events.Event[]} */ (_traceEvents);
 
@@ -43,6 +86,8 @@ class TraceEngineResult {
     if (settings.precomputedLanternData) {
       lanternSettings.precomputedLanternData = settings.precomputedLanternData;
     }
+
+    const skipInsights = !TraceEngineResult.shouldComputeInsights(settings);
 
     // SyntheticEventsManager must be initialized prior to processor.parse().
     TraceEngine.Helpers.SyntheticEvents.SyntheticEventsManager.createAndActivate(traceEvents);
@@ -60,6 +105,10 @@ class TraceEngineResult {
       },
       lanternSettings,
       metadata: {hostDPR: HostDPR},
+      // TODO: Add `skipInsights?: boolean` to `@paulirish/trace_engine`'s ParseOptions so
+      // `#computeInsights` is skipped upstream as well when no insight audits are requested.
+      // @ts-expect-error - pending upstream `skipInsights` option in @paulirish/trace_engine.
+      skipInsights,
       async resolveSourceMap(params) {
         const sourceMap = SourceMaps.find(sm => sm.scriptId === params.scriptId);
         if (!sourceMap || !sourceMap.map) {
@@ -72,8 +121,11 @@ class TraceEngineResult {
       },
     });
     if (!processor.data) throw new Error('No data');
-    if (!processor.insights) throw new Error('No insights');
     const data = processor.data;
+    if (skipInsights) {
+      return {data, insights: new Map()};
+    }
+    if (!processor.insights) throw new Error('No insights');
     const insights = processor.insights;
     this.localizeInsights(insights);
 
@@ -143,6 +195,16 @@ class TraceEngineResult {
      * @param {Set<object>} seen
      */
     function recursiveReplaceLocalizableStrings(obj, cb, seen) {
+      if (!obj || typeof obj !== 'object') {
+        return;
+      }
+
+      // Trace events (and synthetic events) never contain DevToolsIcuMessage objects.
+      // Skipping them avoids walking thousands of event objects referenced by insights.
+      if ('ph' in obj && 'ts' in obj) {
+        return;
+      }
+
       if (seen.has(obj)) {
         return;
       }

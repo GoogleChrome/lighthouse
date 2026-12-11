@@ -226,6 +226,51 @@ describe('SourceMaps gatherer', () => {
     ]);
   });
 
+  it('deduplicates fetches for scripts sharing the same resolved source map url', async () => {
+    const mockContext = createMockContext();
+    const driver = mockContext.driver;
+
+    driver.fetcher.fetchResource.mockImplementation(async (sourceMapUrl) => {
+      expect(sourceMapUrl).toBe('http://www.example.com/bundle.js.map');
+      return {content: mapJson, status: 200};
+    });
+
+    const Scripts = /** @type {LH.Artifacts.Script[]} */ ([
+      {
+        scriptId: '1',
+        name: 'http://www.example.com/bundle.js',
+        sourceMapURL: 'bundle.js.map',
+      },
+      {
+        scriptId: '2',
+        name: 'http://www.example.com/bundle.js',
+        sourceMapURL: 'http://www.example.com/bundle.js.map',
+      },
+    ]);
+
+    const sourceMaps = new SourceMaps();
+    const artifact = await sourceMaps.getArtifact({
+      ...mockContext.asContext(),
+      dependencies: {Scripts},
+    });
+
+    expect(driver.fetcher.fetchResource).toHaveBeenCalledTimes(1);
+    expect(artifact).toEqual([
+      {
+        scriptId: '1',
+        scriptUrl: 'http://www.example.com/bundle.js',
+        sourceMapUrl: 'http://www.example.com/bundle.js.map',
+        map: JSON.parse(mapJson),
+      },
+      {
+        scriptId: '2',
+        scriptUrl: 'http://www.example.com/bundle.js',
+        sourceMapUrl: 'http://www.example.com/bundle.js.map',
+        map: JSON.parse(mapJson),
+      },
+    ]);
+  });
+
   it('generates an error message when parsing map fails', async () => {
     const mapsAndEvents = [
       {

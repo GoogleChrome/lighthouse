@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "No form fields have multiple labels"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Screen reader users rely on frame titles to understand their contents. Check that frames with the same title have the same purpose. [Learn more about unique frame titles](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Frames with the same title may have different purposes."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Frames with the same title have the same purpose."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Screen reader users rely on frame titles to describe the contents of frames. [Learn more about frame titles](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -648,7 +657,7 @@
     "message": "ARD manifest is valid"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "If your llms.txt file does not follow recommendations, large language models may not be able to understand how you want your website to be crawled or used for training. The [llms.txt](https://llmstxt.org/) file should be a Markdown file containing at least one H1 header. [Learn more about the llms.txt audit](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "An [llms.txt](https://llmstxt.org/) file gives large language models a Markdown summary of your site that they can use when answering questions. The file should contain at least one H1 header. [Learn more about the llms.txt audit](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Failed with HTTP status {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt does not follow recommendations"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Received an HTML page instead of the llms.txt file. The server may have returned a fallback page because the file is missing, or a CDN or bot protection may have served a challenge page instead."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "File is missing a required H1 header (e.g., \"# Title\")."
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Document"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Element not found (may have been removed)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

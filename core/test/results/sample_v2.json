@@ -1,5 +1,5 @@
 {
-  "lighthouseVersion": "13.7.0",
+  "lighthouseVersion": "13.8.0",
   "requestedUrl": "http://localhost:10200/dobetterweb/dbw_tester.html",
   "mainDocumentUrl": "http://localhost:10200/dobetterweb/dbw_tester.html",
   "finalDisplayedUrl": "http://localhost:10200/dobetterweb/dbw_tester.html",
@@ -1946,7 +1946,7 @@
     "resource-summary": {
       "id": "resource-summary",
       "title": "Resources Summary",
-      "description": "Aggregates all network requests and groups them by type",
+      "description": "Aggregates all network requests and groups them by type. The \"Third-party\" row overlaps with the others: its requests are also counted in their resource type rows and in \"Total\".",
       "score": 1,
       "scoreDisplayMode": "informative",
       "details": {
@@ -2542,8 +2542,6 @@
           {
             "name": "http://localhost:10200/dobetterweb/dbw_tester.html",
             "resourceBytes": 8414,
-            "encodedBytes": 8414,
-            "unusedBytes": 985,
             "children": [
               {
                 "name": "(inline) setTimeout(() =…",
@@ -2625,13 +2623,15 @@
                 "resourceBytes": 80,
                 "unusedBytes": 0
               }
-            ]
+            ],
+            "unusedBytes": 985,
+            "encodedBytes": 8420
           },
           {
             "name": "http://localhost:10200/dobetterweb/dbw_tester.js",
             "resourceBytes": 233,
-            "encodedBytes": 244,
-            "unusedBytes": 0
+            "unusedBytes": 0,
+            "encodedBytes": 244
           },
           {
             "name": "http://localhost:10200/dobetterweb/empty_module.js?delay=500",
@@ -2641,8 +2641,8 @@
           {
             "name": "http://localhost:10200/dobetterweb/third_party/aggressive-promise-polyfill.js",
             "resourceBytes": 166320,
-            "encodedBytes": 166334,
-            "unusedBytes": 94194
+            "unusedBytes": 94194,
+            "encodedBytes": 166334
           }
         ]
       }
@@ -3040,6 +3040,13 @@
       "id": "frame-title",
       "title": "`<frame>` or `<iframe>` elements have a title",
       "description": "Screen reader users rely on frame titles to describe the contents of frames. [Learn more about frame titles](https://dequeuniversity.com/rules/axe/4.14/frame-title).",
+      "score": null,
+      "scoreDisplayMode": "notApplicable"
+    },
+    "frame-title-unique": {
+      "id": "frame-title-unique",
+      "title": "Frames with the same title have the same purpose.",
+      "description": "Screen reader users rely on frame titles to understand their contents. Check that frames with the same title have the same purpose. [Learn more about unique frame titles](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique).",
       "score": null,
       "scoreDisplayMode": "notApplicable"
     },
@@ -4333,7 +4340,7 @@
     "baseline": {
       "id": "baseline",
       "title": "Baseline Features",
-      "description": "Lists web features used on the page and their Baseline status as of 2026-11-26. [Learn more about Baseline](https://developer.chrome.com/docs/lighthouse/best-practices/baseline-features).",
+      "description": "Lists web features used on the page and their Baseline status as of 2026-12-03. [Learn more about Baseline](https://developer.chrome.com/docs/lighthouse/best-practices/baseline-features).",
       "score": 1,
       "scoreDisplayMode": "informative",
       "details": {
@@ -4862,7 +4869,7 @@
     "llms-txt": {
       "id": "llms-txt",
       "title": "llms.txt does not follow recommendations",
-      "description": "If your llms.txt file does not follow recommendations, large language models may not be able to understand how you want your website to be crawled or used for training. The [llms.txt](https://llmstxt.org/) file should be a Markdown file containing at least one H1 header. [Learn more about the llms.txt audit](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt).",
+      "description": "An [llms.txt](https://llmstxt.org/) file gives large language models a Markdown summary of your site that they can use when answering questions. The file should contain at least one H1 header. [Learn more about the llms.txt audit](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt).",
       "score": 0,
       "scoreDisplayMode": "binary",
       "details": {
@@ -6225,7 +6232,7 @@
     "blockedUrlPatterns": null,
     "additionalTraceCategories": null,
     "extraHeaders": {
-      "Cookie": "monster=blue"
+      "Cookie": "[REDACTED]"
     },
     "precomputedLanternData": null,
     "onlyAudits": null,
@@ -6657,6 +6664,11 @@
         },
         {
           "id": "frame-title",
+          "weight": 0,
+          "group": "a11y-names-labels"
+        },
+        {
+          "id": "frame-title-unique",
           "weight": 0,
           "group": "a11y-names-labels"
         },
@@ -7124,52 +7136,55 @@
       "title": "Diagnostics",
       "description": "More information about the performance of your application. These numbers don't [directly affect](https://developer.chrome.com/docs/lighthouse/performance/performance-scoring/) the Performance score."
     },
-    "a11y-best-practices": {
-      "title": "Best practices",
-      "description": "These items highlight common accessibility best practices."
-    },
-    "a11y-color-contrast": {
-      "title": "Contrast",
-      "description": "These are opportunities to improve the legibility of your content."
+    "a11y-aria": {
+      "title": "ARIA",
+      "description": "These are opportunities to improve the usage of ARIA in your application which may enhance the experience for users of assistive technology, like a screen reader."
     },
     "a11y-names-labels": {
       "title": "Names and labels",
       "description": "These are opportunities to improve the semantics of the controls in your application. This may enhance the experience for users of assistive technology, like a screen reader."
     },
-    "a11y-navigation": {
-      "title": "Navigation",
-      "description": "These are opportunities to improve keyboard navigation in your application."
-    },
-    "a11y-aria": {
-      "title": "ARIA",
-      "description": "These are opportunities to improve the usage of ARIA in your application which may enhance the experience for users of assistive technology, like a screen reader."
-    },
-    "a11y-language": {
-      "title": "Internationalization and localization",
-      "description": "These are opportunities to improve the interpretation of your content by users in different locales."
+    "a11y-best-practices": {
+      "title": "Best practices",
+      "description": "These items highlight common accessibility best practices."
     },
     "a11y-audio-video": {
       "title": "Audio and video",
       "description": "These are opportunities to provide alternative content for audio and video. This may improve the experience for users with hearing or vision impairments."
     },
+    "a11y-navigation": {
+      "title": "Navigation",
+      "description": "These are opportunities to improve keyboard navigation in your application."
+    },
+    "a11y-color-contrast": {
+      "title": "Contrast",
+      "description": "These are opportunities to improve the legibility of your content."
+    },
     "a11y-tables-lists": {
       "title": "Tables and lists",
       "description": "These are opportunities to improve the experience of reading tabular or list data using assistive technology, like a screen reader."
     },
-    "seo-mobile": {
-      "title": "Mobile Friendly",
-      "description": "Make sure your pages are mobile friendly so users don’t have to pinch or zoom in order to read the content pages. [Learn how to make pages mobile-friendly](https://developers.google.com/search/mobile-sites/)."
-    },
-    "seo-content": {
-      "title": "Content Best Practices",
-      "description": "Format your HTML in a way that enables crawlers to better understand your app’s content."
+    "a11y-language": {
+      "title": "Internationalization and localization",
+      "description": "These are opportunities to improve the interpretation of your content by users in different locales."
     },
     "seo-crawl": {
       "title": "Crawling and Indexing",
       "description": "To appear in search results, crawlers need access to your app."
     },
+    "seo-content": {
+      "title": "Content Best Practices",
+      "description": "Format your HTML in a way that enables crawlers to better understand your app’s content."
+    },
+    "seo-mobile": {
+      "title": "Mobile Friendly",
+      "description": "Make sure your pages are mobile friendly so users don’t have to pinch or zoom in order to read the content pages. [Learn how to make pages mobile-friendly](https://developers.google.com/search/mobile-sites/)."
+    },
     "best-practices-trust-safety": {
       "title": "Trust and Safety"
+    },
+    "best-practices-general": {
+      "title": "General"
     },
     "best-practices-ux": {
       "title": "User Experience"
@@ -7177,16 +7192,13 @@
     "best-practices-browser-compat": {
       "title": "Browser Compatibility"
     },
-    "best-practices-general": {
-      "title": "General"
+    "agent-accessibility": {
+      "title": "Agent Accessibility",
+      "description": "These audits highlight best practices for improving the accessibility of the website for AI agents."
     },
     "webmcp": {
       "title": "WebMCP",
       "description": "Audits validating WebMCP integration."
-    },
-    "agent-accessibility": {
-      "title": "Agent Accessibility",
-      "description": "These audits highlight best practices for improving the accessibility of the website for AI agents."
     },
     "agent-discoverability": {
       "title": "Agent Discoverability",
@@ -8659,12 +8671,6 @@
       },
       {
         "startTime": 0,
-        "name": "lh:computed:TraceEngineResult:parse:AnimationFrames:finalize",
-        "duration": 100,
-        "entryType": "measure"
-      },
-      {
-        "startTime": 0,
         "name": "lh:computed:TraceEngineResult:parse:Animations:finalize",
         "duration": 100,
         "entryType": "measure"
@@ -8707,36 +8713,6 @@
       },
       {
         "startTime": 0,
-        "name": "lh:computed:TraceEngineResult:parse:UserTimings:finalize",
-        "duration": 100,
-        "entryType": "measure"
-      },
-      {
-        "startTime": 0,
-        "name": "lh:computed:TraceEngineResult:parse:ExtensionTraceData:finalize",
-        "duration": 100,
-        "entryType": "measure"
-      },
-      {
-        "startTime": 0,
-        "name": "lh:computed:TraceEngineResult:parse:LayerTree:finalize",
-        "duration": 100,
-        "entryType": "measure"
-      },
-      {
-        "startTime": 0,
-        "name": "lh:computed:TraceEngineResult:parse:Frames:finalize",
-        "duration": 100,
-        "entryType": "measure"
-      },
-      {
-        "startTime": 0,
-        "name": "lh:computed:TraceEngineResult:parse:GPU:finalize",
-        "duration": 100,
-        "entryType": "measure"
-      },
-      {
-        "startTime": 0,
         "name": "lh:computed:TraceEngineResult:parse:ImagePainting:finalize",
         "duration": 100,
         "entryType": "measure"
@@ -8744,12 +8720,6 @@
       {
         "startTime": 0,
         "name": "lh:computed:TraceEngineResult:parse:Initiators:finalize",
-        "duration": 100,
-        "entryType": "measure"
-      },
-      {
-        "startTime": 0,
-        "name": "lh:computed:TraceEngineResult:parse:Invalidations:finalize",
         "duration": 100,
         "entryType": "measure"
       },
@@ -8767,12 +8737,6 @@
       },
       {
         "startTime": 0,
-        "name": "lh:computed:TraceEngineResult:parse:LargestTextPaint:finalize",
-        "duration": 100,
-        "entryType": "measure"
-      },
-      {
-        "startTime": 0,
         "name": "lh:computed:TraceEngineResult:parse:Screenshots:finalize",
         "duration": 100,
         "entryType": "measure"
@@ -8780,18 +8744,6 @@
       {
         "startTime": 0,
         "name": "lh:computed:TraceEngineResult:parse:LayoutShifts:finalize",
-        "duration": 100,
-        "entryType": "measure"
-      },
-      {
-        "startTime": 0,
-        "name": "lh:computed:TraceEngineResult:parse:Memory:finalize",
-        "duration": 100,
-        "entryType": "measure"
-      },
-      {
-        "startTime": 0,
-        "name": "lh:computed:TraceEngineResult:parse:PageFrames:finalize",
         "duration": 100,
         "entryType": "measure"
       },
@@ -8810,6 +8762,12 @@
       {
         "startTime": 0,
         "name": "lh:computed:TraceEngineResult:parse:UserInteractions:finalize",
+        "duration": 100,
+        "entryType": "measure"
+      },
+      {
+        "startTime": 0,
+        "name": "lh:computed:TraceEngineResult:parse:UserTimings:finalize",
         "duration": 100,
         "entryType": "measure"
       },
@@ -9343,12 +9301,6 @@
       },
       {
         "startTime": 0,
-        "name": "lh:computed:ModuleDuplication",
-        "duration": 100,
-        "entryType": "measure"
-      },
-      {
-        "startTime": 0,
         "name": "lh:computed:UnusedJavascriptSummary",
         "duration": 100,
         "entryType": "measure"
@@ -9650,6 +9602,12 @@
       {
         "startTime": 0,
         "name": "lh:audit:frame-title",
+        "duration": 100,
+        "entryType": "measure"
+      },
+      {
+        "startTime": 0,
+        "name": "lh:audit:frame-title-unique",
         "duration": 100,
         "entryType": "measure"
       },
@@ -11021,6 +10979,12 @@
       "core/audits/accessibility/frame-title.js | description": [
         "audits[frame-title].description"
       ],
+      "core/audits/accessibility/frame-title-unique.js | title": [
+        "audits[frame-title-unique].title"
+      ],
+      "core/audits/accessibility/frame-title-unique.js | description": [
+        "audits[frame-title-unique].description"
+      ],
       "core/audits/accessibility/heading-order.js | title": [
         "audits[heading-order].title"
       ],
@@ -11355,7 +11319,7 @@
       "core/audits/baseline.js | description": [
         {
           "values": {
-            "date": "2026-11-26"
+            "date": "2026-12-03"
           },
           "path": "audits.baseline.description"
         }
@@ -11839,17 +11803,11 @@
       "core/config/default-config.js | diagnosticsGroupDescription": [
         "categoryGroups.diagnostics.description"
       ],
-      "core/config/default-config.js | a11yBestPracticesGroupTitle": [
-        "categoryGroups[a11y-best-practices].title"
+      "core/config/default-config.js | a11yAriaGroupTitle": [
+        "categoryGroups[a11y-aria].title"
       ],
-      "core/config/default-config.js | a11yBestPracticesGroupDescription": [
-        "categoryGroups[a11y-best-practices].description"
-      ],
-      "core/config/default-config.js | a11yColorContrastGroupTitle": [
-        "categoryGroups[a11y-color-contrast].title"
-      ],
-      "core/config/default-config.js | a11yColorContrastGroupDescription": [
-        "categoryGroups[a11y-color-contrast].description"
+      "core/config/default-config.js | a11yAriaGroupDescription": [
+        "categoryGroups[a11y-aria].description"
       ],
       "core/config/default-config.js | a11yNamesLabelsGroupTitle": [
         "categoryGroups[a11y-names-labels].title"
@@ -11857,23 +11815,11 @@
       "core/config/default-config.js | a11yNamesLabelsGroupDescription": [
         "categoryGroups[a11y-names-labels].description"
       ],
-      "core/config/default-config.js | a11yNavigationGroupTitle": [
-        "categoryGroups[a11y-navigation].title"
+      "core/config/default-config.js | a11yBestPracticesGroupTitle": [
+        "categoryGroups[a11y-best-practices].title"
       ],
-      "core/config/default-config.js | a11yNavigationGroupDescription": [
-        "categoryGroups[a11y-navigation].description"
-      ],
-      "core/config/default-config.js | a11yAriaGroupTitle": [
-        "categoryGroups[a11y-aria].title"
-      ],
-      "core/config/default-config.js | a11yAriaGroupDescription": [
-        "categoryGroups[a11y-aria].description"
-      ],
-      "core/config/default-config.js | a11yLanguageGroupTitle": [
-        "categoryGroups[a11y-language].title"
-      ],
-      "core/config/default-config.js | a11yLanguageGroupDescription": [
-        "categoryGroups[a11y-language].description"
+      "core/config/default-config.js | a11yBestPracticesGroupDescription": [
+        "categoryGroups[a11y-best-practices].description"
       ],
       "core/config/default-config.js | a11yAudioVideoGroupTitle": [
         "categoryGroups[a11y-audio-video].title"
@@ -11881,23 +11827,29 @@
       "core/config/default-config.js | a11yAudioVideoGroupDescription": [
         "categoryGroups[a11y-audio-video].description"
       ],
+      "core/config/default-config.js | a11yNavigationGroupTitle": [
+        "categoryGroups[a11y-navigation].title"
+      ],
+      "core/config/default-config.js | a11yNavigationGroupDescription": [
+        "categoryGroups[a11y-navigation].description"
+      ],
+      "core/config/default-config.js | a11yColorContrastGroupTitle": [
+        "categoryGroups[a11y-color-contrast].title"
+      ],
+      "core/config/default-config.js | a11yColorContrastGroupDescription": [
+        "categoryGroups[a11y-color-contrast].description"
+      ],
       "core/config/default-config.js | a11yTablesListsVideoGroupTitle": [
         "categoryGroups[a11y-tables-lists].title"
       ],
       "core/config/default-config.js | a11yTablesListsVideoGroupDescription": [
         "categoryGroups[a11y-tables-lists].description"
       ],
-      "core/config/default-config.js | seoMobileGroupTitle": [
-        "categoryGroups[seo-mobile].title"
+      "core/config/default-config.js | a11yLanguageGroupTitle": [
+        "categoryGroups[a11y-language].title"
       ],
-      "core/config/default-config.js | seoMobileGroupDescription": [
-        "categoryGroups[seo-mobile].description"
-      ],
-      "core/config/default-config.js | seoContentGroupTitle": [
-        "categoryGroups[seo-content].title"
-      ],
-      "core/config/default-config.js | seoContentGroupDescription": [
-        "categoryGroups[seo-content].description"
+      "core/config/default-config.js | a11yLanguageGroupDescription": [
+        "categoryGroups[a11y-language].description"
       ],
       "core/config/default-config.js | seoCrawlingGroupTitle": [
         "categoryGroups[seo-crawl].title"
@@ -11905,8 +11857,23 @@
       "core/config/default-config.js | seoCrawlingGroupDescription": [
         "categoryGroups[seo-crawl].description"
       ],
+      "core/config/default-config.js | seoContentGroupTitle": [
+        "categoryGroups[seo-content].title"
+      ],
+      "core/config/default-config.js | seoContentGroupDescription": [
+        "categoryGroups[seo-content].description"
+      ],
+      "core/config/default-config.js | seoMobileGroupTitle": [
+        "categoryGroups[seo-mobile].title"
+      ],
+      "core/config/default-config.js | seoMobileGroupDescription": [
+        "categoryGroups[seo-mobile].description"
+      ],
       "core/config/default-config.js | bestPracticesTrustSafetyGroupTitle": [
         "categoryGroups[best-practices-trust-safety].title"
+      ],
+      "core/config/default-config.js | bestPracticesGeneralGroupTitle": [
+        "categoryGroups[best-practices-general].title"
       ],
       "core/config/default-config.js | bestPracticesUXGroupTitle": [
         "categoryGroups[best-practices-ux].title"
@@ -11914,20 +11881,17 @@
       "core/config/default-config.js | bestPracticesBrowserCompatGroupTitle": [
         "categoryGroups[best-practices-browser-compat].title"
       ],
-      "core/config/default-config.js | bestPracticesGeneralGroupTitle": [
-        "categoryGroups[best-practices-general].title"
+      "core/config/default-config.js | agentAccessibilityGroupTitle": [
+        "categoryGroups[agent-accessibility].title"
+      ],
+      "core/config/default-config.js | agentAccessibilityGroupDescription": [
+        "categoryGroups[agent-accessibility].description"
       ],
       "core/config/default-config.js | webmcpGroupTitle": [
         "categoryGroups.webmcp.title"
       ],
       "core/config/default-config.js | webmcpGroupDescription": [
         "categoryGroups.webmcp.description"
-      ],
-      "core/config/default-config.js | agentAccessibilityGroupTitle": [
-        "categoryGroups[agent-accessibility].title"
-      ],
-      "core/config/default-config.js | agentAccessibilityGroupDescription": [
-        "categoryGroups[agent-accessibility].description"
       ],
       "core/config/default-config.js | agentDiscoverabilityGroupTitle": [
         "categoryGroups[agent-discoverability].title"

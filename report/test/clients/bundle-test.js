@@ -6,10 +6,9 @@
 
 import fs from 'fs';
 
-import jsdom from 'jsdom';
 import * as jestMock from 'jest-mock';
 
-import {createQuietConsole} from '../renderer/jsdom-setup.js';
+import {createJsdom} from '../../../core/test/test-env/jsdom-setup.js';
 import * as lighthouseRenderer from '../../clients/bundle.js';
 import {LH_ROOT} from '../../../shared/root.js';
 
@@ -22,7 +21,7 @@ describe('lighthouseRenderer bundle', () => {
   before(() => {
     global.console.warn = jestMock.fn();
 
-    const {window} = new jsdom.JSDOM(undefined, {virtualConsole: createQuietConsole()});
+    const {window} = createJsdom();
     document = window.document;
 
     global.window = global.self = window;

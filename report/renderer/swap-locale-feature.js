@@ -9,32 +9,29 @@
  */
 
 /** @typedef {import('./dom.js').DOM} DOM */
-/** @typedef {import('./report-ui-features').ReportUIFeatures} ReportUIFeatures */
 
 export class SwapLocaleFeature {
   /**
-   * @param {ReportUIFeatures} reportUIFeatures
    * @param {DOM} dom
    * @param {{onLocaleSelected: (localeModuleName: LH.Locale) => Promise<void>}} callbacks
-   *        Specifiy the URL where the i18n module script can be found, and the URLS for the locale JSON files.
    */
-  constructor(reportUIFeatures, dom, callbacks) {
-    this._reportUIFeatures = reportUIFeatures;
+  constructor(dom, callbacks) {
     this._dom = dom;
     this._localeSelectedCallback = callbacks.onLocaleSelected;
   }
 
   /**
+   * @param {LH.Result} lhr
    * @param {Array<LH.Locale>} locales
    */
-  enable(locales) {
-    if (!this._reportUIFeatures.json.i18n.icuMessagePaths) {
+  enable(lhr, locales) {
+    if (!lhr.i18n?.icuMessagePaths) {
       throw new Error('missing icuMessagePaths');
     }
 
     this._dom.find('.lh-tools-locale', this._dom.rootEl).classList.remove('lh-hidden');
 
-    const currentLocale = this._reportUIFeatures.json.configSettings.locale;
+    const currentLocale = lhr.configSettings.locale;
 
     const containerEl = this._dom.find('.lh-tools-locale__selector-wrapper', this._dom.rootEl);
     containerEl.removeAttribute('aria-hidden');

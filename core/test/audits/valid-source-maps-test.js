@@ -204,6 +204,40 @@ describe('Valid source maps audit', () => {
     expect(auditResult.score).toEqual(0);
   });
 
+  it('deduplicates scripts sharing a network record', async () => {
+    const artifacts = {
+      URL: {finalDisplayedUrl: 'https://example.com'},
+      Scripts: [
+        {scriptId: '1', url: 'https://example.com/script1.min.js', content: largeBundle.content},
+        {scriptId: '2', url: 'https://example.com/script1.min.js', content: largeBundle.content},
+      ].map(createScript),
+      SourceMaps: [
+        {
+          scriptId: '1',
+          scriptUrl: 'https://example.com/script1.min.js',
+          sourceMapUrl: 'https://example.com/script1.min.js.map',
+          map: largeBundle.map,
+        },
+        {
+          scriptId: '2',
+          scriptUrl: 'https://example.com/script1.min.js',
+          sourceMapUrl: 'https://example.com/script1.min.js.map',
+          map: largeBundle.map,
+        },
+      ],
+      DevtoolsLog: networkRecordsToDevtoolsLog([
+        {url: 'https://example.com'},
+        {url: 'https://example.com/script1.min.js'},
+      ]),
+    };
+
+    const context = {settings: {}, computedCache: new Map()};
+    const auditResult = await ValidSourceMaps.audit(artifacts, context);
+    expect(auditResult.score).toEqual(1);
+    expect(auditResult.details.items).toHaveLength(1);
+    expect(auditResult.details.items[0].scriptUrl).toEqual('https://example.com/script1.min.js');
+  });
+
   it('does not consider unrecognized third-party entities as first-party', async () => {
     const artifacts = {
       URL: {finalDisplayedUrl: 'https://example.com'},

@@ -267,6 +267,8 @@ const data = [
   {name: 'focus-visible', modules: ['focus-visible']},
   // Must pass a value to Error ctor to see this property.
   {name: 'Error.prototype.cause', modules: ['es.error.cause']},
+  // Not in core-js; detected via whatwg-fetch pattern and source maps.
+  {name: 'fetch', modules: ['whatwg-fetch', 'isomorphic-fetch']},
 ];
 
 for (const polyfillModuleName of polyfillsNotNeededForBaseline.list) {
