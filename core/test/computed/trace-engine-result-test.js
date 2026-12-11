@@ -85,7 +85,7 @@ describe('TraceEngineResult', () => {
     });
 
     it('returns false when onlyAudits has no insight audits', () => {
-      settings.onlyAudits = ['largest-contentful-paint', 'layout-shifts'];
+      settings.onlyAudits = ['largest-contentful-paint'];
       assert.equal(TraceEngineResult.shouldComputeInsights(settings), false);
     });
 
@@ -93,6 +93,14 @@ describe('TraceEngineResult', () => {
       settings.onlyCategories = ['accessibility'];
       settings.onlyAudits = ['lcp-breakdown-insight'];
       assert.equal(TraceEngineResult.shouldComputeInsights(settings), true);
+    });
+
+    it('returns true when onlyAudits includes non-insight audits that read insights', () => {
+      for (const auditId of ['server-response-time', 'layout-shifts', 'metrics']) {
+        settings.onlyCategories = ['accessibility'];
+        settings.onlyAudits = [auditId];
+        assert.equal(TraceEngineResult.shouldComputeInsights(settings), true, auditId);
+      }
     });
   });
 
