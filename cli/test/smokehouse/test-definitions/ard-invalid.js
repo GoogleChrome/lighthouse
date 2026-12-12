@@ -40,7 +40,7 @@ const expectations = {
             },
             {
               element: 'Invalid Service',
-              issue: /Identifier 'invalid-urn-format' does not match RFC 8141 URN pattern/,
+              issue: /Identifier 'invalid-urn-format' does not match the URN pattern/,
               severity: 'Error',
             },
             {

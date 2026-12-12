@@ -399,6 +399,75 @@ describe('Sized images audit', () => {
       expect(result.metricSavings).toEqual({CLS: 0});
     });
 
+    it('fails when an image has percentage height attribute', async () => {
+      const result = await runAudit({
+        attributeWidth: '100',
+        attributeHeight: '100%',
+        cssEffectiveRules: {
+          width: null,
+          height: null,
+        },
+      });
+      expect(result.score).toEqual(0);
+      expect(result.metricSavings).toEqual({CLS: 0});
+    });
+
+    it('fails when an image has percentage css height', async () => {
+      const result = await runAudit({
+        attributeWidth: '',
+        attributeHeight: '',
+        cssEffectiveRules: {
+          width: '100px',
+          height: '100%',
+        },
+      });
+      expect(result.score).toEqual(0);
+      expect(result.metricSavings).toEqual({CLS: 0});
+    });
+
+    it('fails when an image has percentage in css height math function', async () => {
+      for (const height of ['calc(100% - 20px)', 'min(100%, 300px)']) {
+        const result = await runAudit({
+          attributeWidth: '',
+          attributeHeight: '',
+          cssEffectiveRules: {
+            width: '100px',
+            height,
+          },
+        });
+        expect(result.score).toEqual(0);
+        expect(result.metricSavings).toEqual({CLS: 0});
+      }
+    });
+
+    it('fails when an image has percentage css height and explicit aspect-ratio', async () => {
+      const result = await runAudit({
+        attributeWidth: '',
+        attributeHeight: '',
+        cssEffectiveRules: {
+          width: null,
+          height: '100%',
+          aspectRatio: '16 / 9',
+        },
+      });
+      expect(result.score).toEqual(0);
+      expect(result.metricSavings).toEqual({CLS: 0});
+    });
+
+    it('passes when an image has percentage css width and explicit aspect-ratio', async () => {
+      const result = await runAudit({
+        attributeWidth: '',
+        attributeHeight: '',
+        cssEffectiveRules: {
+          width: '100%',
+          height: null,
+          aspectRatio: '16 / 9',
+        },
+      });
+      expect(result.score).toEqual(1);
+      expect(result.metricSavings).toEqual({CLS: 0});
+    });
+
     it('fails when an image has non-explicit css width', async () => {
       const result = await runAudit({
         attributeWidth: '',

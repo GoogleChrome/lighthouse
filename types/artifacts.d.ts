@@ -137,7 +137,7 @@ export interface GathererArtifacts extends PublicGathererArtifacts {
   /** Information on fetching and the content of the /robots.txt file. */
   RobotsTxt: { status: number | null, content: string | null, errorMessage?: string };
   /** Information on fetching and the content of the /llm.txt file. */
-  LlmsTxt: { status: number | null, content: string | null, errorMessage?: string };
+  LlmsTxt: { status: number | null, content: string | null, headers?: Record<string, string> | null, errorMessage?: string };
   /** Information on discovering, fetching, and the content of the Agentic Resource Discovery (ARD) manifest. */
   AgentResourceDiscovery: {
     status: number | null;
@@ -404,6 +404,12 @@ declare namespace Artifacts {
     onclick: string
     id: string
     attributeNames: Array<string>
+    /**
+     * Event listeners attached to the anchor element.
+     * Set to `undefined` if listener collection was skipped (for anchors with a `role`, `name`,
+     * `id`, `href`, or href-associated attribute, which `crawlable-anchors` evaluates without
+     * inspecting listeners).
+     */
     listeners?: Array<{
       type: Crdp.DOMDebugger.EventListener['type']
     }>
@@ -532,10 +538,16 @@ declare namespace Artifacts {
 
   type MeasureEntry = LHResult.MeasureEntry;
 
+  type ComputedSettings = Util.ImmutableObject<
+    Pick<Config.Settings, 'throttlingMethod'> &
+    Partial<Omit<Config.Settings, 'throttling'>> &
+    {throttling?: Partial<Config.Settings['throttling']>}
+  >;
+
   interface MetricComputationDataInput {
     devtoolsLog: DevtoolsLog;
     trace: Trace;
-    settings: Audit.Context['settings'];
+    settings: ComputedSettings;
     gatherContext: Artifacts['GatherContext'];
     simulator: Gatherer.Simulation.Simulator | null;
     URL: Artifacts['URL'];
@@ -637,6 +649,8 @@ declare namespace Artifacts {
     domContentLoadedEvt?: TraceEvent;
     /** Whether LCP was invalidated without a new candidate. */
     lcpInvalidated: boolean;
+    /** The URL of the main-frame LCP image from LargestImagePaint::Candidate, if LCP was an image. */
+    lcpImageUrl?: string;
   }
 
   /** Information on a tech stack (e.g. a JS library) used by the page. */

@@ -143,6 +143,25 @@ const UIStrings = {
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
 
+/**
+ * @param {string} text
+ * @return {boolean}
+ */
+function isFullUrl(text) {
+  // Reject internal whitespace (new URL() strips \t/\n/\r and encodes spaces in paths)
+  // and scheme-only forms without // (e.g. "http:foo").
+  if (/\s/.test(text) || !/^https?:\/\//i.test(text)) {
+    return false;
+  }
+
+  try {
+    const url = new URL(text);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 class LinkText extends Audit {
   /**
    * @return {LH.Audit.Meta}
@@ -177,8 +196,13 @@ class LinkText extends Audit {
           return false;
         }
 
-        const searchTerm = link.text.trim().toLowerCase();
-        if (searchTerm) {
+        const trimmedText = link.text.trim();
+        if (trimmedText) {
+          if (isFullUrl(trimmedText)) {
+            return true;
+          }
+
+          const searchTerm = trimmedText.toLowerCase();
           // Use language if detected, otherwise look at everything.
           if (link.textLang) {
             const lang = link.textLang.split('-')[0];

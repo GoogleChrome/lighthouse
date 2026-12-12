@@ -6,9 +6,7 @@
 
 import assert from 'assert/strict';
 
-import jsdom from 'jsdom';
-
-import {createQuietConsole} from './jsdom-setup.js';
+import {createJsdom} from '../../../core/test/test-env/jsdom-setup.js';
 import {ReportUtils} from '../../renderer/report-utils.js';
 import {I18nFormatter} from '../../renderer/i18n-formatter.js';
 import {DOM} from '../../renderer/dom.js';
@@ -30,7 +28,7 @@ describe('CategoryRenderer', () => {
       reportJson: null,
     });
 
-    const window = new jsdom.JSDOM(undefined, {virtualConsole: createQuietConsole()}).window;
+    const {window} = createJsdom();
     const document = window.document;
     global.HTMLElement = window.HTMLElement;
 
@@ -610,5 +608,152 @@ describe('CategoryRenderer', () => {
 
     const auditEls = [...categoryDOM.querySelectorAll('.lh-audit')];
     expect(auditEls.map(el => el.id)).toEqual(['audit-2', 'audit-3', 'audit-1']);
+  });
+
+  it('renders groups in groupDefinitions order, regardless of audit weight', () => {
+    /** @param {string} id @param {number} weight @param {string=} group */
+    const makeAuditRef = (id, weight, group) => ({
+      id,
+      weight,
+      group,
+      result: {id, title: '', description: '', scoreDisplayMode: 'binary', score: 0, warnings: []},
+    });
+    const category = {
+      id: 'test',
+      title: 'Test',
+      score: 0,
+      auditRefs: [
+        makeAuditRef('audit-1', 0, 'group-a'),
+        makeAuditRef('audit-2', 10, 'group-b'),
+        makeAuditRef('audit-3', 1),
+      ],
+    };
+    const groupDefinitions = {
+      'group-a': {title: 'Group A'},
+      'group-b': {title: 'Group B'},
+    };
+    const categoryDOM = renderer.render(category, groupDefinitions);
+
+    const failedClump = categoryDOM.querySelector('.lh-clump--failed');
+    const children = [...failedClump.children].map(el => {
+      if (el.matches('.lh-audit')) return el.id;
+      return [...el.classList].find(c => c.startsWith('lh-audit-group--'));
+    });
+    expect(children).toEqual([
+      'audit-3',
+      'lh-audit-group--group-a',
+      'lh-audit-group--group-b',
+    ]);
+  });
+
+  describe('renderAuditFilter', () => {
+    /** @param {string} id @param {{score?: number, group?: string}} opts */
+    const makeAuditRef = (id, {score = 0, group} = {}) => ({
+      id,
+      weight: 1,
+      group,
+      result: {id, title: '', description: '', scoreDisplayMode: 'binary', score, warnings: []},
+    });
+    const category = {
+      id: 'test',
+      title: 'Test',
+      score: 0,
+      auditRefs: [
+        makeAuditRef('audit-a1', {group: 'group-1'}),
+        makeAuditRef('audit-b1', {group: 'group-1'}),
+        makeAuditRef('audit-b2', {group: 'group-2'}),
+        makeAuditRef('audit-b3', {score: 1}),
+      ],
+    };
+    const groupDefinitions = {
+      'group-1': {title: 'Group 1'},
+      'group-2': {title: 'Group 2'},
+    };
+
+    /** @type {HTMLElement} */
+    let categoryEl;
+    /** @type {string[]} */
+    let filterChanges;
+
+    beforeEach(() => {
+      categoryEl = renderer.render(category, groupDefinitions);
+      filterChanges = [];
+      const filterChoices = [
+        {id: 'a', label: 'A', title: 'Filter A'},
+        {id: 'b', label: 'B'},
+      ];
+      renderer.renderAuditFilter(filterChoices, categoryEl, id => {
+        filterChanges.push(id);
+        for (const auditEl of categoryEl.querySelectorAll('div.lh-audit')) {
+          auditEl.hidden = id !== 'All' && !auditEl.id.startsWith(`audit-${id}`);
+        }
+      });
+    });
+
+    /** @param {string} label */
+    function selectFilter(label) {
+      const labelEl = [...categoryEl.querySelectorAll('.lh-metricfilter__label')]
+        .find(el => el.textContent === label);
+      const radioEl = categoryEl.querySelector(`#${labelEl.htmlFor}`);
+      radioEl.checked = true;
+      radioEl.dispatchEvent(new categoryEl.ownerDocument.defaultView.Event('input'));
+    }
+
+    function getActiveLabels() {
+      return [...categoryEl.querySelectorAll('.lh-metricfilter__label--active')]
+        .map(el => el.textContent);
+    }
+
+    /** @param {string} selector */
+    function isHidden(selector) {
+      return categoryEl.querySelector(selector).hidden;
+    }
+
+    function isPassedClumpHidden() {
+      // The clump class is on an inner element; its `.lh-audit-group` wrapper is what's hidden.
+      return categoryEl.querySelector('.lh-clump--passed').closest('.lh-audit-group').hidden;
+    }
+
+    it('renders an All choice first, then the provided choices', () => {
+      const labelEls = [...categoryEl.querySelectorAll('.lh-metricfilter__label')];
+      expect(labelEls.map(el => el.textContent)).toEqual(['All', 'A', 'B']);
+      expect(labelEls.map(el => el.title)).toEqual(['', 'Filter A', '']);
+
+      const radioEls = [...categoryEl.querySelectorAll('.lh-metricfilter__radio')];
+      expect(radioEls.map(el => el.checked)).toEqual([true, false, false]);
+      expect(getActiveLabels()).toEqual(['All']);
+      assert.equal(categoryEl.classList.contains('lh-category--filtered'), false);
+    });
+
+    it('updates the active label and filtered class when a choice is selected', () => {
+      selectFilter('A');
+      expect(filterChanges).toEqual(['a']);
+      expect(getActiveLabels()).toEqual(['A']);
+      assert.ok(categoryEl.classList.contains('lh-category--filtered'));
+
+      selectFilter('All');
+      expect(filterChanges).toEqual(['a', 'All']);
+      expect(getActiveLabels()).toEqual(['All']);
+      assert.equal(categoryEl.classList.contains('lh-category--filtered'), false);
+    });
+
+    it('hides audit groups and clumps whose audits are all hidden', () => {
+      selectFilter('A');
+      assert.equal(isHidden('#audit-a1'), false);
+      assert.equal(isHidden('.lh-audit-group--group-1'), false);
+      assert.equal(isHidden('.lh-audit-group--group-2'), true);
+      assert.equal(isPassedClumpHidden(), true);
+
+      selectFilter('B');
+      assert.equal(isHidden('#audit-a1'), true);
+      assert.equal(isHidden('.lh-audit-group--group-1'), false);
+      assert.equal(isHidden('.lh-audit-group--group-2'), false);
+      assert.equal(isPassedClumpHidden(), false);
+
+      selectFilter('All');
+      for (const el of categoryEl.querySelectorAll('.lh-audit, .lh-audit-group')) {
+        assert.equal(el.hidden, false);
+      }
+    });
   });
 });

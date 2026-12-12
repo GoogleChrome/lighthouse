@@ -4,8 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import log from 'lighthouse-logger';
-
+import log from '../../lib/lighthouse-logger.js';
 import * as constants from '../../config/constants.js';
 import {pageFunctions} from '../../lib/page-functions.js';
 import * as i18n from '../../lib/i18n/i18n.js';
@@ -53,6 +52,7 @@ async function getBenchmarkIndex(executionContext) {
   log.time(status);
   const indexVal = await executionContext.evaluate(pageFunctions.computeBenchmarkIndex, {
     args: [],
+    useIsolation: true,
   });
   log.timeEnd(status);
   return indexVal;
@@ -69,6 +69,7 @@ async function getDevicePixelRatio(executionContext) {
   // eslint-disable-next-line no-undef
   const indexVal = await executionContext.evaluate(() => devicePixelRatio, {
     args: [],
+    useIsolation: true,
   });
   log.timeEnd(status);
   return indexVal;

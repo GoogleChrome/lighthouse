@@ -9,29 +9,23 @@
 const PUNCTUATOR_REGEX = /(return|case|else|{|\(|\[|\.\.\.|;|,|<|>|<=|>=|==|!=|===|!==|\+|-|\*|%|\*\*|\+\+|--|<<|>>|>>>|&|\||\^|!|~|&&|\|\||\?|:|=|\+=|-=|\*=|%=|\*\*=|<<=|>>=|>>>=|&=|\|=|\^=|=>|\/|\/=|\})$/;
 
 /**
- * Look backwards from `startPosition` in `content` for an ECMAScript punctuator.
+ * Look backwards from `lastTokenEnd` in `content` for an ECMAScript punctuator.
  * This is used to differentiate a RegExp from a divide statement.
  * If a punctuator immediately precedes a lone `/`, the `/` must be the start of a RegExp.
  *
  * @param {string} content
- * @param {number} startPosition
+ * @param {number} lastTokenEnd
  */
-function hasPunctuatorBefore(content, startPosition) {
-  for (let i = startPosition; i > 0; i--) {
-    const char = content[i - 1];
-    // Skip over any ending whitespace
-    if (char === ' ' || char === '\n' || char === '\t') continue;
-
-    // Try to grab at least 6 characters so we can check for `return`
-    const sliceStart = Math.max(0, i - 6);
-    const precedingCharacters = content.slice(sliceStart, i);
-    // Check if it's a punctuator
-    return PUNCTUATOR_REGEX.test(precedingCharacters);
-  }
-
+function hasPunctuatorBefore(content, lastTokenEnd) {
   // The beginning of the content counts too for our purposes.
   // i.e. a script can't start with a divide symbol
-  return true;
+  if (lastTokenEnd === 0) return true;
+
+  // Try to grab at least 6 characters so we can check for `return`
+  const sliceStart = Math.max(0, lastTokenEnd - 6);
+  const precedingCharacters = content.slice(sliceStart, lastTokenEnd);
+  // Check if it's a punctuator
+  return PUNCTUATOR_REGEX.test(precedingCharacters);
 }
 
 
@@ -42,6 +36,7 @@ function hasPunctuatorBefore(content, startPosition) {
  */
 function computeTokenLength(content, features) {
   let totalTokenLength = 0;
+  let lastTokenEnd = 0;
   let isInSinglelineComment = false;
   let isInMultilineComment = false;
   let isInLicenseComment = false;
@@ -59,11 +54,8 @@ function computeTokenLength(content, features) {
   for (let i = 0; i < content.length; i++) {
     const char = content[i];
 
-    const isWhitespace = char === ' ' || char === '\n' || char === '\t';
-    const isAStringOpenChar = char === `'` || char === '"' || char === '`';
-
     if (isInSinglelineComment) {
-      if (char === '\n') {
+      if (char === '\n' || char === '\r') {
         // End the comment when you hit a newline
         isInSinglelineComment = false;
       }
@@ -98,6 +90,8 @@ function computeTokenLength(content, features) {
         isInString = false;
         // console.log(i, 'exiting string', stringOpenChar)
       }
+
+      lastTokenEnd = i + 1;
     } else if (isInRegex) {
       // Regex characters count
       totalTokenLength++;
@@ -117,6 +111,8 @@ function computeTokenLength(content, features) {
         isInRegex = false;
         // console.log(i, 'leaving regex', char)
       }
+
+      lastTokenEnd = i + 1;
     } else {
       // We're not in any particular token mode, look for the start of different
       if (char === '/' && content[i + 1] === '*') {
@@ -135,15 +131,17 @@ function computeTokenLength(content, features) {
         isInLicenseComment = false;
         // Skip over the second '/' character since we've already processed it
         i++;
-      } else if (char === '/' && features.regex && hasPunctuatorBefore(content, i)) {
+      } else if (char === '/' && features.regex && hasPunctuatorBefore(content, lastTokenEnd)) {
         // Start the regex
         isInRegex = true;
         // Regex characters count
         totalTokenLength++;
+        lastTokenEnd = i + 1;
       } else if (char === '{' && templateLiteralDepth.length) {
         // Start normal code brace if inside a template literal
         templateLiteralDepth.push('normalBrace');
         totalTokenLength++;
+        lastTokenEnd = i + 1;
       } else if (char === '}' && templateLiteralDepth.length) {
         // End one template literal if closing brace is for a template literal
         if (templateLiteralDepth[templateLiteralDepth.length - 1] === 'templateBrace') {
@@ -152,16 +150,22 @@ function computeTokenLength(content, features) {
         }
         templateLiteralDepth.pop();
         totalTokenLength++;
-      } else if (isAStringOpenChar) {
+        lastTokenEnd = i + 1;
+      } else if (char === `'` || char === '"' || char === '`') {
         // Start the string
         isInString = true;
         // Save the open character for later so we know when to close it
         stringOpenChar = char;
         // String characters count
         totalTokenLength++;
-      } else if (!isWhitespace) {
+        lastTokenEnd = i + 1;
+      } else if (
+        char > ' ' ||
+        (char !== ' ' && char !== '\n' && char !== '\r' && char !== '\t')
+      ) {
         // All non-whitespace characters count
         totalTokenLength++;
+        lastTokenEnd = i + 1;
       }
     }
   }

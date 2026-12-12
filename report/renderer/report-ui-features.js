@@ -118,6 +118,12 @@ export class ReportUIFeatures {
       this._dom.find('a[data-action="save-html"]', this._dom.rootEl).classList.remove('lh-hidden');
     }
 
+    if (this._topbar && !this._opts.onSaveGist) {
+      const saveGistItem =
+        this._dom.find('.lh-tools__dropdown a[data-action="save-gist"]', this._dom.rootEl);
+      saveGistItem.setAttribute('disabled', 'true');
+    }
+
     // Fill in all i18n data.
     for (const node of this._dom.findAll('[data-i18n]', this._dom.rootEl)) {
       // These strings are guaranteed to (at least) have a default English string in UIStrings,
@@ -172,11 +178,19 @@ export class ReportUIFeatures {
   }
 
   /**
-   * Save json as a gist. Unimplemented in base UI features.
+   * Saves the report as a gist and disables the save menu option only on success.
    */
-  saveAsGist() {
-    // TODO ?
-    throw new Error('Cannot save as gist from base report');
+  async saveAsGist() {
+    if (!this._opts.onSaveGist) {
+      throw new Error('Cannot save this report as a gist');
+    }
+
+    const gistId = await this._opts.onSaveGist(this.json);
+    if (gistId) {
+      const saveGistItem =
+        this._dom.find('.lh-tools__dropdown a[data-action="save-gist"]', this._dom.rootEl);
+      saveGistItem.setAttribute('disabled', 'true');
+    }
   }
 
   _enableFireworks() {

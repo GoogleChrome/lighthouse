@@ -105,9 +105,32 @@ async function main() {
     polyfillDependenciesEncoded[name] = modules.map(module => allModules.indexOf(module));
   }
 
-  // For now, hardcode non-corejs polyfills.
+  // For now, hardcode non-corejs polyfills that don't have a variant.
   moduleSizes.push(3000);
   polyfillDependenciesEncoded['focus-visible'] = [moduleSizes.length - 1];
+
+  const fetchBundlePath =
+    `${VARIANT_DIR}/non-core-js-only-polyfill/fetch/main.bundle.browserify.min.js`;
+  const fetchBundleContents = fs.readFileSync(fetchBundlePath, 'utf-8');
+  const fetchBundleMap = JSON.parse(fs.readFileSync(fetchBundlePath + '.map', 'utf-8'));
+  /** @type {Pick<LH.Artifacts, 'Scripts'|'SourceMaps'>} */
+  const fetchArtifacts = {
+    // @ts-expect-error don't need most properties on Script.
+    Scripts: [{scriptId: '', url: '', content: fetchBundleContents}],
+    SourceMaps: [{scriptId: '', scriptUrl: '', map: fetchBundleMap}],
+  };
+  const fetchBundles = await JSBundles.compute_(fetchArtifacts);
+  if ('errorMessage' in fetchBundles[0].sizes) {
+    throw new Error(fetchBundles[0].sizes.errorMessage);
+  }
+  const fetchFileSizes = fetchBundles[0].sizes.files;
+  const fetchSize = sum(
+    Object.keys(fetchFileSizes)
+      .filter(s => s.startsWith('node_modules'))
+      .map(s => fetchFileSizes[s])
+  );
+  moduleSizes.push(fetchSize);
+  polyfillDependenciesEncoded['fetch'] = [moduleSizes.length - 1];
 
   const maxSize = sum(moduleSizes);
 

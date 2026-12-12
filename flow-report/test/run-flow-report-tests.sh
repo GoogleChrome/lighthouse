@@ -6,7 +6,7 @@
 # SPDX-License-Identifier: Apache-2.0
 ##
 
-set -eux
+set -eu
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 LH_ROOT="$SCRIPT_DIR/../.."

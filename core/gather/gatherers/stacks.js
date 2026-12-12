@@ -13,8 +13,7 @@
 import fs from 'fs';
 import {createRequire} from 'module';
 
-import log from 'lighthouse-logger';
-
+import log from '../../lib/lighthouse-logger.js';
 import BaseGatherer from '../base-gatherer.js';
 
 
@@ -103,6 +102,7 @@ class Stacks extends BaseGatherer {
 
     const jsLibraries = await executionContext.evaluate(detectLibraries, {
       args: [],
+      useIsolation: false,
       deps: [libDetectorSource],
     });
 

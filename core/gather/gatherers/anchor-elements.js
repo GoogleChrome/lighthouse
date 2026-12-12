@@ -10,6 +10,18 @@ import BaseGatherer from '../base-gatherer.js';
 import {pageFunctions} from '../../lib/page-functions.js';
 import {resolveDevtoolsNodePathToObjectId} from '../driver/dom.js';
 
+const EVENT_LISTENERS_CONCURRENCY = 16;
+
+const HREF_ASSOCIATED_ATTRIBUTES = [
+  'target',
+  'download',
+  'ping',
+  'rel',
+  'hreflang',
+  'type',
+  'referrerpolicy',
+];
+
 /**
  * Function that is stringified and run in the page to collect anchor elements.
  * Additional complexity is introduced because anchors can be HTML or SVG elements.
@@ -115,6 +127,19 @@ function collectAnchorElements() {
 }
 
 /**
+ * Only `crawlable-anchors` consumes `AnchorElement.listeners`, and only when an anchor has no
+ * `role`, `name`, `id`, `href`, or href-associated attribute. Skip CDP listener inspection for
+ * anchors that `crawlable-anchors` evaluates without inspecting `listeners`.
+ * @param {LH.Artifacts.AnchorElement} anchor
+ * @return {boolean}
+ */
+function needsEventListeners(anchor) {
+  if (anchor.role.trim() || anchor.name?.trim() || anchor.id) return false;
+  return !anchor.attributeNames.includes('href') &&
+    HREF_ASSOCIATED_ATTRIBUTES.every(attr => !anchor.attributeNames.includes(attr));
+}
+
+/**
  * @param {LH.Gatherer.ProtocolSession} session
  * @param {string} devtoolsNodePath
  * @return {Promise<Array<{type: string}>>}
@@ -151,25 +176,43 @@ class AnchorElements extends BaseGatherer {
         pageFunctions.getNodeDetails,
       ],
     });
+
+    const anchorsNeedingListeners = anchors.filter(needsEventListeners);
+    if (anchorsNeedingListeners.length === 0) {
+      return anchors;
+    }
+
     await session.sendCommand('DOM.enable');
+    try {
+      // DOM.getDocument is necessary for pushNodeByPathToFrontend to properly retrieve nodeIds
+      // if the `DOM` domain was enabled before this gatherer, invoke it to be safe.
+      await session.sendCommand('DOM.getDocument', {depth: -1, pierce: true});
 
-    // DOM.getDocument is necessary for pushNodesByBackendIdsToFrontend to properly retrieve nodeIds if the `DOM` domain was enabled before this gatherer, invoke it to be safe.
-    await session.sendCommand('DOM.getDocument', {depth: -1, pierce: true});
+      let nextIndex = 0;
+      /** @type {unknown} */
+      let firstError;
+      const workerCount = Math.min(EVENT_LISTENERS_CONCURRENCY, anchorsNeedingListeners.length);
 
-    const anchorsWithEventListeners = anchors.map( anchor => {
-      return getEventListeners(session, anchor.node.devtoolsNodePath).then(listeners => {
-        return {
-          ...anchor,
-          listeners,
-        };
-      });
-    });
+      const worker = async () => {
+        while (!firstError && nextIndex < anchorsNeedingListeners.length) {
+          const anchor = anchorsNeedingListeners[nextIndex++];
+          try {
+            anchor.listeners = await getEventListeners(session, anchor.node.devtoolsNodePath);
+          } catch (err) {
+            firstError ??= err;
+          }
+        }
+      };
 
+      await Promise.all(Array.from({length: workerCount}, worker));
+      if (firstError) throw firstError;
+    } finally {
+      await session.sendCommandAndIgnore('DOM.disable');
+    }
 
-    const result = await Promise.all(anchorsWithEventListeners);
-    await session.sendCommand('DOM.disable');
-    return result;
+    return anchors;
   }
 }
 
 export default AnchorElements;
+export {HREF_ASSOCIATED_ATTRIBUTES};

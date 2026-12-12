@@ -6,9 +6,7 @@
 
 import assert from 'assert/strict';
 
-import jsdom from 'jsdom';
-
-import {createQuietConsole} from './jsdom-setup.js';
+import {createJsdom} from '../../../core/test/test-env/jsdom-setup.js';
 import {ReportUtils} from '../../renderer/report-utils.js';
 import {I18nFormatter} from '../../renderer/i18n-formatter.js';
 import {DOM} from '../../renderer/dom.js';
@@ -31,7 +29,7 @@ describe('PerfCategoryRenderer', () => {
       reportJson: null,
     });
 
-    const window = new jsdom.JSDOM(undefined, {virtualConsole: createQuietConsole()}).window;
+    const {window} = createJsdom();
     const document = window.document;
     global.HTMLElement = window.HTMLElement;
     global.CustomEvent = window.CustomEvent;
@@ -149,6 +147,8 @@ describe('PerfCategoryRenderer', () => {
     assert.strictEqual(disclamerUrl.hostname, 'developer.chrome.com');
     const calcLink = disclaimerEl.querySelector('a.lh-calclink');
     assert.ok(calcLink, 'disclaimer contains scorecalc link');
+    assert.strictEqual(calcLink.target, '_blank');
+    assert.strictEqual(calcLink.rel, 'noopener');
     assert.strictEqual(new URL(calcLink.href).hostname, 'googlechrome.github.io');
   });
 

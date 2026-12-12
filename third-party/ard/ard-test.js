@@ -76,7 +76,7 @@ describe('ARD Schema validation (ported from ard-spec)', () => {
     expect(tester.warnings).toEqual([]);
   });
 
-  it('warns, but does not fail, when root contains deprecated collections (ADR-0003)', () => {
+  it('warns, but does not fail, when root contains deprecated collections', () => {
     const manifest = {
       specVersion: '1.0',
       collections: [],
@@ -88,7 +88,9 @@ describe('ARD Schema validation (ported from ard-spec)', () => {
     expect(tester.warnings).toEqual([
       {
         element: 'Root',
-        message: expect.stringContaining('Found \'collections\' at root'),
+        message: 'Found \'collections\' at root. Top-level collections were removed; ARD ' +
+          'ignores unrecognized top-level members, so this does not invalidate the manifest, ' +
+          'but hierarchies should be modeled inside \'entries\'.',
       },
     ]);
   });
@@ -130,14 +132,61 @@ describe('ARD Schema validation (ported from ard-spec)', () => {
     });
   });
 
-  it('fails with Error when entry is missing identifier or has invalid RFC 8141 URN', () => {
+  it('fails with Error when entry is missing identifier or has an invalid URN', () => {
     tester.validate_manifest(JSON.stringify({entries: [entry({identifier: undefined})]}), 'test');
     expect(has(tester.errors, 'Missing required \'identifier\'')).toEqual(true);
 
     tester = new ConformanceTester();
     tester.validate_manifest(
       JSON.stringify({entries: [entry({identifier: 'http://not-a-urn'})]}), 'test');
-    expect(has(tester.errors, 'does not match RFC 8141 URN pattern')).toEqual(true);
+    expect(tester.errors).toContainEqual({
+      element: 'Web Search API',
+      message: 'Identifier \'http://not-a-urn\' does not match the URN pattern ' +
+        '\'urn:air:<publisher>:<name>[:<kind>]\'.',
+    });
+  });
+
+  // Cases from upstream conformance/tests/test_urn_identifiers.py (ADR-0011).
+  describe('identifier grammar urn:air:<publisher>:<name>[:<kind>]', () => {
+    for (const identifier of [
+      'urn:air:example.com:weather-server',
+      'urn:air:example.com:engineering/code-review',
+      'urn:air:example.com:engineering/code-review:skill',
+      'urn:air:example.com:engineering.code-review:skill',
+      'urn:air:example.com:finance/trading/trader',
+      'urn:air:agents.example.com:tax_agent',
+      'urn:air:example.com:caf%C3%A9',
+    ]) {
+      it(`accepts ${identifier}`, () => {
+        const passed = tester.validate_manifest(
+          JSON.stringify({entries: [entry({identifier})]}), 'test');
+        expect(tester.errors).toEqual([]);
+        expect(passed).toEqual(true);
+      });
+    }
+
+    for (const identifier of [
+      'urn:air:example.com',
+      'urn:air:example.com:',
+      'urn:air:example.com:finance:trading:trader',
+      'urn:air:example.com:code-review::future-value',
+      'urn:air:example.com:code review',
+      'urn:air:example.com:code-review#skill',
+      'urn:air:example.com:code-review?=x',
+      'urn:air:exa_mple.com:code-review',
+      'urn:ai:example.com:code-review',
+    ]) {
+      it(`rejects ${identifier}`, () => {
+        tester.validate_manifest(JSON.stringify({entries: [entry({identifier})]}), 'test');
+        expect(has(tester.errors,
+          `Identifier '${identifier}' does not match the URN pattern`)).toEqual(true);
+        // The schema's own pattern uses the same grammar.
+        expect(tester.errors).toContainEqual({
+          element: 'Web Search API',
+          message: expect.stringMatching(/^ArdEntry validation failed: .* at path 'identifier'$/),
+        });
+      });
+    }
   });
 
   it('fails with Error when entry is missing displayName or type', () => {
@@ -163,6 +212,10 @@ describe('ARD Schema validation (ported from ard-spec)', () => {
       for (const type of [
         'application/ai-catalog+json',
         'APPLICATION/AI-Catalog+JSON',
+        'application/agent-skills+json',
+        'application/agent-skills+md',
+        'application/agent-plugins+zip',
+        'application/agent-plugins+gzip',
         'text/markdown; profile="urn:air:agent-skills"',
         'text/markdown;profile="urn:air:agent-skills"',
       ]) {

@@ -152,9 +152,26 @@ function getTestFiles() {
 }
 
 /**
- * @param {{numberFailures: number}} params
+ * @typedef RetriedTest
+ * @property {string} file
+ * @property {string} title
+ * @property {number} attempt
+ * @property {number} maxRetries
+ * @property {string} error
  */
-function exit({numberFailures}) {
+
+/**
+ * @param {{numberFailures: number, retriedTests: RetriedTest[]}} params
+ */
+function exit({numberFailures, retriedTests}) {
+  if (retriedTests.length) {
+    console.log(`\nRetried tests (${retriedTests.length}):`);
+    for (const {file, title, attempt, maxRetries, error} of retriedTests) {
+      console.log(`  [${attempt}/${maxRetries}] ${file} > ${title}: ${error.split('\n')[0]}`);
+    }
+    console.log('');
+  }
+
   if (!numberFailures) {
     console.log('Tests passed');
     process.exit(0);
@@ -235,9 +252,25 @@ async function runMocha(tests, mochaArgs) {
   mocha.files = [];
 
   let failingTestCount = 0;
+  /** @type {RetriedTest[]} */
+  const retriedTests = [];
   if (parsableTests.length) {
     try {
-      failingTestCount = await new Promise(resolve => mocha.run(resolve));
+      failingTestCount = await new Promise(resolve => {
+        const runner = mocha.run(resolve);
+        runner.on(Mocha.Runner.constants.EVENT_TEST_RETRY, (test, err) => {
+          const file = test.file ? path.relative(LH_ROOT, test.file) : '(unknown file)';
+          const title = test.fullTitle();
+          const attempt = test.currentRetry() + 1;
+          const maxRetries = test.retries();
+          const error = err?.message || String(err);
+          const firstLine = error.split('\n')[0];
+          console.warn(
+            `Retrying test (${attempt}/${maxRetries}): ${file} > ${title}\n  ${firstLine}`
+          );
+          retriedTests.push({file, title, attempt, maxRetries, error: firstLine});
+        });
+      });
     } catch (err) {
       // Something awful happened, and maybe no tests ran at all.
       const errorMessage = `Mocha failed to run: ${err}`;
@@ -255,7 +288,7 @@ async function runMocha(tests, mochaArgs) {
     fs.writeFileSync(notRunnableTestsFile, JSON.stringify(notRunnableTests, null, 2));
   }
 
-  return failingTestCount + notRunnableTests.length;
+  return {numberFailures: failingTestCount + notRunnableTests.length, retriedTests};
 }
 
 async function main() {
@@ -277,15 +310,17 @@ async function main() {
 
   mochaGlobalSetup();
   let numberFailures = 0;
+  /** @type {RetriedTest[]} */
+  let retriedTests = [];
   try {
     if (testsToRun.length) {
-      numberFailures = await runMocha(testsToRun, mochaArgs);
+      ({numberFailures, retriedTests} = await runMocha(testsToRun, mochaArgs));
     }
   } finally {
     mochaGlobalTeardown();
   }
 
-  exit({numberFailures});
+  exit({numberFailures, retriedTests});
 }
 
 await main();

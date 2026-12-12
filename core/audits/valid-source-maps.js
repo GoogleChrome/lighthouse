@@ -5,7 +5,9 @@
 
 import {Audit} from './audit.js';
 import {EntityClassification} from '../computed/entity-classification.js';
+import {NetworkRecords} from '../computed/network-records.js';
 import * as i18n from '../lib/i18n/i18n.js';
+import {getRequestForScript, isInline} from '../lib/script-helpers.js';
 import {Util} from '../../shared/util.js';
 import UrlUtils from '../lib/url-utils.js';
 
@@ -71,15 +73,26 @@ class ValidSourceMaps extends Audit {
   static async audit(artifacts, context) {
     const {SourceMaps} = artifacts;
     const devtoolsLog = artifacts.DevtoolsLog;
+    const networkRecords = await NetworkRecords.request(devtoolsLog, context);
     const classifiedEntities = await EntityClassification.request(
       {URL: artifacts.URL, devtoolsLog}, context);
 
     /** @type {Set<string>} */
     const isMissingMapForLargeFirstPartyScriptUrl = new Set();
+    /** @type {Set<LH.Artifacts.NetworkRequest>} */
+    const seenNetworkRecords = new Set();
 
     let missingMapsForLargeFirstPartyFile = false;
     const results = [];
     for (const script of artifacts.Scripts) {
+      const networkRecord = isInline(script) ?
+        undefined :
+        getRequestForScript(networkRecords, script);
+      if (networkRecord) {
+        if (seenNetworkRecords.has(networkRecord)) continue;
+        seenNetworkRecords.add(networkRecord);
+      }
+
       const sourceMap = SourceMaps.find(m => m.scriptId === script.scriptId);
       const errors = [];
       const isLargeFirstParty = this.isLargeFirstPartyJS(script, classifiedEntities);

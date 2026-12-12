@@ -42,6 +42,7 @@ describe('network recorder', function() {
     assert.equal(mainDocument.redirectSource, redirectC);
     assert.equal(mainDocument.redirectDestination, undefined);
 
+    assert.ok(mainDocument.redirects);
     const redirectURLs = mainDocument.redirects.map(request => request.url);
     assert.deepStrictEqual(redirectURLs, [redirectA.url, redirectB.url, redirectC.url]);
 
@@ -85,6 +86,7 @@ describe('network recorder', function() {
     assert.equal(iframeDocument.redirectSource, iframeRedirectB);
     assert.equal(iframeDocument.redirectDestination, undefined);
 
+    assert.ok(iframeDocument.redirects);
     const redirectURLs = iframeDocument.redirects.map(request => request.url);
     assert.deepStrictEqual(redirectURLs, [iframeRedirectA.url, iframeRedirectB.url]);
 
@@ -96,8 +98,10 @@ describe('network recorder', function() {
 
 
   it('recordsFromLogs ignores records with an invalid URL', function() {
+    /** @type {LH.DevtoolsLog} */
     const logs = [
       { // valid request
+        'targetType': 'page',
         'method': 'Network.requestWillBeSent',
         'params': {
           'requestId': '1',
@@ -115,6 +119,7 @@ describe('network recorder', function() {
             },
             'mixedContentType': 'none',
             'initialPriority': 'VeryHigh',
+            'referrerPolicy': 'no-referrer-when-downgrade',
           },
           'timestamp': 107988.912007,
           'wallTime': 1466620735.21187,
@@ -122,9 +127,12 @@ describe('network recorder', function() {
             'type': 'other',
           },
           'type': 'Document',
+          'hasUserGesture': false,
+          'redirectHasExtraInfo': false,
         },
       },
       { // invalid request
+        'targetType': 'page',
         'method': 'Network.requestWillBeSent',
         'params': {
           'requestId': '2',
@@ -149,6 +157,7 @@ describe('network recorder', function() {
           'type': 'Font',
           'frameId': '1',
           'hasUserGesture': false,
+          'redirectHasExtraInfo': false,
         },
       },
     ];
@@ -161,12 +170,15 @@ describe('network recorder', function() {
     const inputRecords = [{url: 'http://example.com', networkRequestTime: 1, networkEndTime: 2}];
     const devtoolsLogs = networkRecordsToDevtoolsLog(inputRecords);
     const responseReceived = devtoolsLogs.find(item => item.method === 'Network.responseReceived');
+    assert.ok(responseReceived);
+    // @ts-expect-error - testing incomplete timing object
     responseReceived.params.response.timing = {requestTime: 0, receiveHeadersEnd: -1};
     const records = NetworkRecorder.recordsFromLogs(devtoolsLogs);
     expect(records).toMatchObject([{url: 'http://example.com', networkRequestTime: 1, networkEndTime: 2}]);
   });
 
   describe('Lightrider', () => {
+    /** @type {NetworkRequest[]} */
     let records;
     before(() => {
       global.isLightrider = true;
@@ -188,6 +200,7 @@ describe('network recorder', function() {
 
     it('should use respect X-Original-Content-Encoding', () => {
       const record = records.find(r => r.url === 'https://www.paulirish.com/javascripts/modernizr-2.0.js');
+      assert.ok(record);
       expect(NetworkRequest.isContentEncoded(record)).toBe(true);
     });
 
@@ -542,6 +555,7 @@ describe('network recorder', function() {
   it('should discard failed initiators', () => {
     const url = 'https://redirecty.test/';
     const frameId = 'MAIN_FRAME';
+    /** @type {LH.Crdp.Network.Initiator} */
     const redirectInitiator = {
       type: 'script',
       stack: {
@@ -662,5 +676,153 @@ describe('network recorder', function() {
     expect(initiator1.initiatorRequest).toBe(undefined);
     expect(initiator2.initiatorRequest).toBe(undefined);
     expect(initiated.initiatorRequest).toBe(undefined);
+  });
+
+  describe('detached targets and frames', () => {
+    function getInflightDevtoolsLog() {
+      const devtoolsLog = networkRecordsToDevtoolsLog([
+        {requestId: '1', url: 'http://example.com', frameId: 'main', sessionId: 'root'},
+        {requestId: '2', url: 'http://iframe.com', frameId: 'child', sessionId: 'root'},
+        {
+          requestId: '3',
+          url: 'http://iframe.com/style.css',
+          frameId: 'child',
+          sessionId: 'oopif',
+          sessionTargetType: 'iframe',
+        },
+      ]);
+      // Never finish the requests of the child frame.
+      return devtoolsLog.filter(entry => {
+        return entry.method !== 'Network.loadingFinished' || entry.params.requestId === '1';
+      });
+    }
+
+    it('should finish inflight requests of a detached target', () => {
+      const devtoolsLog = getInflightDevtoolsLog();
+      devtoolsLog.push({
+        method: 'Target.detachedFromTarget',
+        params: {sessionId: 'oopif'},
+        targetType: 'page',
+        sessionId: 'root',
+      });
+
+      const records = NetworkRecorder.recordsFromLogs(devtoolsLog);
+      expect(records).toMatchObject([
+        {url: 'http://example.com', finished: true, failed: false},
+        {url: 'http://iframe.com', finished: false, failed: false},
+        {
+          url: 'http://iframe.com/style.css',
+          finished: true,
+          failed: true,
+          localizedFailDescription: 'net::ERR_ABORTED',
+        },
+      ]);
+      expect(records[2].networkEndTime).toBeGreaterThanOrEqual(records[2].networkRequestTime);
+    });
+
+    it('should finish an inflight redirect of a detached target', () => {
+      const devtoolsLog = networkRecordsToDevtoolsLog([
+        {requestId: '1', url: 'http://example.com', frameId: 'main', sessionId: 'root'},
+        {
+          requestId: '2',
+          url: 'http://worker.com/a',
+          sessionId: 'worker',
+          sessionTargetType: 'worker',
+        },
+        {
+          requestId: '2:redirect',
+          url: 'http://worker.com/b',
+          sessionId: 'worker',
+          sessionTargetType: 'worker',
+        },
+      ]).filter(entry => {
+        // The redirect destination never gets a response before the worker goes away.
+        return entry.sessionId !== 'worker' || entry.method === 'Network.requestWillBeSent';
+      });
+      devtoolsLog.push({
+        method: 'Target.detachedFromTarget',
+        params: {sessionId: 'worker'},
+        targetType: 'page',
+        sessionId: 'root',
+      });
+
+      const records = NetworkRecorder.recordsFromLogs(devtoolsLog);
+      expect(records).toMatchObject([
+        {url: 'http://example.com', finished: true, failed: false},
+        {url: 'http://worker.com/a', finished: true, failed: false},
+        {
+          url: 'http://worker.com/b',
+          finished: true,
+          failed: true,
+          sessionId: 'worker',
+          sessionTargetType: 'worker',
+        },
+      ]);
+    });
+
+    it('should finish inflight requests of a removed frame', () => {
+      const devtoolsLog = getInflightDevtoolsLog();
+      devtoolsLog.push({
+        method: 'Page.frameDetached',
+        params: {frameId: 'child', reason: 'remove'},
+        targetType: 'page',
+        sessionId: 'root',
+      });
+
+      const records = NetworkRecorder.recordsFromLogs(devtoolsLog);
+      expect(records).toMatchObject([
+        {url: 'http://example.com', finished: true, failed: false},
+        {url: 'http://iframe.com', finished: true, failed: true},
+        {url: 'http://iframe.com/style.css', finished: true, failed: true},
+      ]);
+    });
+
+    it('should not finish inflight requests of a swapped frame', () => {
+      const devtoolsLog = getInflightDevtoolsLog();
+      devtoolsLog.push({
+        method: 'Page.frameDetached',
+        params: {frameId: 'child', reason: 'swap'},
+        targetType: 'page',
+        sessionId: 'root',
+      });
+
+      const records = NetworkRecorder.recordsFromLogs(devtoolsLog);
+      expect(records).toMatchObject([
+        {url: 'http://example.com', finished: true},
+        {url: 'http://iframe.com', finished: false},
+        {url: 'http://iframe.com/style.css', finished: false},
+      ]);
+    });
+
+    it('should emit requestfinished for detached requests', () => {
+      const recorder = new NetworkRecorder();
+      /** @type {string[]} */
+      const finishedUrls = [];
+      recorder.on('requestfinished', request => finishedUrls.push(request.url));
+
+      for (const message of getInflightDevtoolsLog()) recorder.dispatch(message);
+      expect(finishedUrls).toEqual(['http://example.com']);
+
+      recorder.dispatch({
+        method: 'Target.detachedFromTarget',
+        params: {sessionId: 'oopif'},
+        targetType: 'page',
+        sessionId: 'root',
+      });
+      expect(finishedUrls).toEqual(['http://example.com', 'http://iframe.com/style.css']);
+
+      // Already finished, should not be emitted again.
+      recorder.dispatch({
+        method: 'Page.frameDetached',
+        params: {frameId: 'child', reason: 'remove'},
+        targetType: 'page',
+        sessionId: 'root',
+      });
+      expect(finishedUrls).toEqual([
+        'http://example.com',
+        'http://iframe.com/style.css',
+        'http://iframe.com',
+      ]);
+    });
   });
 });

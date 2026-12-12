@@ -70,10 +70,22 @@ fi
 
 echo "downloading $url"
 
-mkdir -p .tmp-download && cd .tmp-download
-curl "$url" -Lo chrome.zip && unzip -q chrome.zip && rm chrome.zip
+mkdir -p .tmp-download
+cd .tmp-download
+curl "$url" -Lo chrome.zip
+if command -v unzip >/dev/null 2>&1; then
+  unzip -q chrome.zip
+elif [ "$machine" == "MinGw" ]; then
+  # Git for Windows 2.56.1.windows.2+ dropped unzip.exe; use Windows's built-in bsdtar.
+  "$(cygpath -u "${SYSTEMROOT:-C:\\Windows}\\System32\\tar.exe")" -xf chrome.zip
+else
+  echo "unzip is required to extract chrome.zip"
+  exit 1
+fi
+rm chrome.zip
 mv * "$chrome_out"
-cd - && rm -rf .tmp-download
+cd -
+rm -rf .tmp-download
 
 echo "OUTPUT DIR: $chrome_out"
 ls "$chrome_out"

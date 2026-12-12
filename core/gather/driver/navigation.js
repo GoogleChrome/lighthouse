@@ -4,8 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import log from 'lighthouse-logger';
-
+import log from '../../lib/lighthouse-logger.js';
 import {waitForFullyLoaded, waitForFrameNavigated, waitForUserToContinue} from './wait-for-condition.js';
 import * as constants from '../../config/constants.js';
 import * as i18n from '../../lib/i18n/i18n.js';
@@ -43,7 +42,7 @@ const DEFAULT_CPU_QUIET_THRESHOLD = 0;
 // same-document navigation it triggered will not be followed by a cross-document navigation.
 const SOFT_NAVIGATION_GRACE_PERIOD_MS = 3000;
 
-/** @typedef {{waitUntil: Array<'fcp'|'load'|'navigated'>, signal?: AbortSignal} & Partial<LH.Config.Settings>} NavigationOptions */
+/** @typedef {{waitUntil: Array<'fcp'|'load'|'navigated'>, signal?: AbortSignal, criticalNetworkQuietThresholdMs?: number} & Partial<LH.Config.Settings>} NavigationOptions */
 
 /**
  * @typedef SoftNavigationWatcher
@@ -55,7 +54,13 @@ const SOFT_NAVIGATION_GRACE_PERIOD_MS = 3000;
 
 /** @param {NavigationOptions} options */
 function resolveWaitForFullyLoadedOptions(options) {
-  let {pauseAfterFcpMs, pauseAfterLoadMs, networkQuietThresholdMs, cpuQuietThresholdMs} = options;
+  let {
+    pauseAfterFcpMs,
+    pauseAfterLoadMs,
+    networkQuietThresholdMs,
+    criticalNetworkQuietThresholdMs,
+    cpuQuietThresholdMs,
+  } = options;
   let maxWaitMs = options.maxWaitForLoad;
   let maxFCPMs = options.maxWaitForFcp;
 
@@ -70,10 +75,26 @@ function resolveWaitForFullyLoadedOptions(options) {
 
   if (!options.waitUntil.includes('fcp')) maxFCPMs = undefined;
 
+  const isObservedThrottling = Boolean(
+    options.throttlingMethod && options.throttlingMethod !== 'simulate'
+  );
+  if (
+    typeof criticalNetworkQuietThresholdMs !== 'number' &&
+    isObservedThrottling &&
+    networkQuietThresholdMs === constants.nonSimulatedSettingsOverrides.networkQuietThresholdMs
+  ) {
+    // Observed throttling raises networkQuietThresholdMs to 5250ms for TTI's network-2-idle
+    // window, but critical network idle only needs the 1000ms default so periodic High-priority
+    // beacons don't reset a 5250ms timer. Leave explicit custom networkQuietThresholdMs values
+    // untouched.
+    criticalNetworkQuietThresholdMs = constants.defaultSettings.networkQuietThresholdMs;
+  }
+
   return {
     pauseAfterFcpMs,
     pauseAfterLoadMs,
     networkQuietThresholdMs,
+    criticalNetworkQuietThresholdMs,
     cpuQuietThresholdMs,
     maxWaitForLoadedMs: maxWaitMs,
     maxWaitForFcpMs: maxFCPMs,
@@ -319,4 +340,4 @@ function getNavigationWarnings(navigation) {
   return warnings;
 }
 
-export {gotoURL, getNavigationWarnings, UIStrings};
+export {gotoURL, getNavigationWarnings, resolveWaitForFullyLoadedOptions, UIStrings};

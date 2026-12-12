@@ -40,10 +40,11 @@ await lighthouse('https://example.com/', {port: 9222}, config);
 | extends | <code>string&#124;undefined</code> |
 | settings | <code>Object&#124;undefined</code> |
 | artifacts | <code>Object[]</code> |
-| audits | <code>string[]</code> |
+| audits | <code>(string&#124;Object)[]</code> |
 | categories | <code>Object&#124;undefined</code> |
 | groups | <code>Object&#124;undefined</code> |
-| plugins | <code>string[]</code> | Includes plugins and their audits. Refer to the [plugin documentation](https://github.com/GoogleChrome/lighthouse/blob/master/docs/plugins.md) for details.|
+| plugins | <code>string[]</code> | Includes plugins and their audits. Refer to the [plugin documentation](./plugins.md) for details.|
+| locales | <code>Object&#124;undefined</code> | Provides custom or overridden locale translations. |
 
 ### `extends: "lighthouse:default"|undefined`
 
@@ -96,8 +97,9 @@ The list of artifacts to collect on a single Lighthouse run. This property is re
 | -- | -- | -- |
 | id | `string` | Unique identifier for this artifact. This is how the artifact is referenced in audits. |
 | gatherer | `string` | Gatherer used to produce this artifact. Does not need to be unique within the `artifacts` list. |
+| alwaysGather | `boolean` (optional) | If `true`, the artifact will always be collected (provided it supports the gather mode) even if no active audit requires it. |
 
-### `audits: string[]`
+### `audits: (string|Object)[]`
 
 The audits property controls which audits to run and include with your Lighthouse report. See [more examples](#more-examples) to see how to add custom audits to your config.
 
@@ -110,6 +112,21 @@ The audits property controls which audits to run and include with your Lighthous
   ]
 }
 ```
+
+#### Audit options
+
+To configure an audit, use an object with its `path` and an `options` object instead of a path string. For example, this config changes the number of screenshot thumbnails while keeping the other default audits:
+
+```js
+export default {
+  extends: 'lighthouse:default',
+  audits: [
+    {path: 'screenshot-thumbnails', options: {numberOfThumbnails: 10}},
+  ],
+};
+```
+
+When extending a config, options for entries with the same `path` are merged. The audit receives these values through `context.options`, overriding its `defaultOptions`. Supported options depend on the audit; check its implementation for the options it reads.
 
 ### `categories: Object|undefined`
 
@@ -138,7 +155,7 @@ The categories property controls how to score and organize the audit results in 
 | -- | -- | -- |
 | title | `string` | The display name of the category. |
 | description | `string` | The displayed description of the category. |
-| supportedModes | `string[]` (optional, [user flows](https://github.com/GoogleChrome/lighthouse/blob/master/docs/user-flows.md)) | The modes supported by the category. Category will support all modes if this is not provided. |
+| supportedModes | `string[]` (optional, [user flows](./user-flows.md)) | The modes supported by the category. Category will support all modes if this is not provided. |
 | auditRefs | `Object[]` | The audits to include in the category. |
 | auditRefs[$i].id | `string` | The ID of the audit to include. |
 | auditRefs[$i].weight | `number` | The weight of the audit in the scoring of the category. |
@@ -167,6 +184,40 @@ The groups property controls how to visually group audits within a category. For
     },
   }
 }
+```
+
+### `locales: Object|undefined`
+
+The `locales` property provides custom translations for custom audits, categories, and groups (or overrides for built-in Lighthouse translations). Strings authored with `i18n.createIcuMessageFn(fileId, UIStrings)` are looked up by `<fileId> | <key>`.
+
+#### Example
+```js
+import {i18n} from 'lighthouse';
+
+const UIStrings = {
+  categoryTitle: 'My Custom Category',
+};
+const str_ = i18n.createIcuMessageFn('custom-config.js', UIStrings);
+
+export default {
+  extends: 'lighthouse:default',
+  categories: {
+    custom: {
+      title: str_(UIStrings.categoryTitle),
+      auditRefs: [{id: 'my-custom-audit', weight: 1}],
+    },
+  },
+  locales: {
+    es: {
+      'custom-config.js | categoryTitle': {
+        message: 'Mi categoría personalizada',
+      },
+      'my-custom-audit.js | title': {
+        message: 'Título de mi auditoría',
+      },
+    },
+  },
+};
 ```
 
 ## Config Extension
