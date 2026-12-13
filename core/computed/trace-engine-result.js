@@ -39,13 +39,23 @@ const LIGHTHOUSE_TRACE_HANDLERS = /** @type {typeof TraceEngine.TraceHandlers} *
 );
 
 /**
+ * Non-`-insight` audits that consume `TraceEngineResult.insights` (directly,
+ * via `NavigationInsights`, via `TimingSummary`, or via `TraceElements` trace-engine nodes).
+ */
+const INSIGHT_CONSUMER_AUDITS = new Set([
+  'layout-shifts',
+  'metrics',
+  'server-response-time',
+]);
+
+/**
  * @fileoverview Processes trace with the shared trace engine.
  */
 class TraceEngineResult {
   /**
-   * Returns false when the run configuration explicitly excludes all Performance
-   * insight audits (e.g. `onlyCategories` without `performance` and no `-insight`
-   * audits in `onlyAudits`).
+   * Returns false when the run configuration explicitly excludes all audits that
+   * consume insights (e.g. `onlyCategories` without `performance` and no `-insight`
+   * or insight-consuming audits in `onlyAudits`).
    *
    * @param {Partial<LH.Artifacts.ComputedSettings>} settings
    * @return {boolean}
@@ -57,7 +67,9 @@ class TraceEngineResult {
     }
 
     const includesPerformanceCategory = Boolean(onlyCategories?.includes('performance'));
-    const includesInsightAudit = Boolean(onlyAudits?.some(id => id.endsWith('-insight')));
+    const includesInsightAudit = Boolean(
+      onlyAudits?.some(id => id.endsWith('-insight') || INSIGHT_CONSUMER_AUDITS.has(id))
+    );
     return includesPerformanceCategory || includesInsightAudit;
   }
 
