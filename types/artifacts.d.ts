@@ -338,8 +338,8 @@ declare namespace Artifacts {
     sourceRoot?: string
     /** An optional list of source content, useful when the `source` can’t be hosted. The contents are listed in the same order as the sources. */
     sourcesContent?: string[]
-    /** A string with the encoded mapping data. */
-    mappings: string
+    /** A string with the encoded mapping data. Absent in index maps, which use `sections` instead. */
+    mappings?: string
     /** An optional name of the generated code (the bundled code that was the result of this build process) that this source map is associated with. */
     file?: string
     /**

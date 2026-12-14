@@ -271,6 +271,101 @@ describe('SourceMaps gatherer', () => {
     ]);
   });
 
+  it('accepts index maps', async () => {
+    const sectionMap = JSON.parse(mapJson);
+    const indexMapJson = JSON.stringify({
+      version: 3,
+      sources: [],
+      sections: [
+        {offset: {line: 0, column: 0}, map: sectionMap},
+        {offset: {line: 1, column: 0}, url: 'http://www.example.com/other.js.map'},
+        {offset: {line: 2, column: 0}, map: sectionMap},
+      ],
+    });
+    const mapsAndEvents = [
+      {
+        script: {
+          name: 'http://www.example.com/bundle.js',
+          sourceMapURL: 'http://www.example.com/bundle.js.map',
+        },
+        map: indexMapJson,
+      },
+      {
+        script: {
+          name: 'http://www.example.com/bundle-2.js',
+          sourceMapURL: makeJsonDataUrl(indexMapJson),
+        },
+      },
+    ];
+    const expectedMap = {
+      version: 3,
+      sources: [],
+      sections: [
+        {offset: {line: 0, column: 0}, map: sectionMap},
+        {offset: {line: 2, column: 0}, map: sectionMap},
+      ],
+    };
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual([
+      {
+        scriptUrl: mapsAndEvents[0].script.name,
+        sourceMapUrl: mapsAndEvents[0].script.sourceMapURL,
+        map: expectedMap,
+      },
+      {
+        scriptUrl: mapsAndEvents[1].script.name,
+        sourceMapUrl: undefined,
+        map: expectedMap,
+      },
+    ]);
+  });
+
+  it('generates an error message when an index map section is invalid', async () => {
+    const mapsAndEvents = [
+      {
+        script: {
+          name: 'http://www.example.com/bundle.js',
+          sourceMapURL: 'http://www.example.com/bundle.js.map',
+        },
+        map: JSON.stringify({
+          version: 3,
+          sources: [],
+          sections: [{offset: {line: 0, column: 0}, map: {version: 3}}],
+        }),
+      },
+    ];
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual([
+      {
+        scriptUrl: mapsAndEvents[0].script.name,
+        sourceMapUrl: mapsAndEvents[0].script.sourceMapURL,
+        errorMessage: 'Error: Map has an invalid section',
+        map: undefined,
+      },
+    ]);
+  });
+
+  it('generates an error message when map has no mappings or sections', async () => {
+    const mapsAndEvents = [
+      {
+        script: {
+          name: 'http://www.example.com/bundle.js',
+          sourceMapURL: 'http://www.example.com/bundle.js.map',
+        },
+        map: JSON.stringify({version: 3, sources: []}),
+      },
+    ];
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual([
+      {
+        scriptUrl: mapsAndEvents[0].script.name,
+        sourceMapUrl: mapsAndEvents[0].script.sourceMapURL,
+        errorMessage: 'Error: Map has no `mappings` field',
+        map: undefined,
+      },
+    ]);
+  });
+
   it('generates an error message when parsing map fails', async () => {
     const mapsAndEvents = [
       {

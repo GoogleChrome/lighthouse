@@ -69,10 +69,16 @@ class SourceMaps extends BaseGatherer {
 
     if (typeof map.version !== 'number') throw new Error('Map has no numeric `version` field');
     if (!Array.isArray(map.sources)) throw new Error('Map has no `sources` list');
-    if (typeof map.mappings !== 'string') throw new Error('Map has no `mappings` field');
 
-    if (map.sections) {
+    if (Array.isArray(map.sections)) {
       map.sections = map.sections.filter(section => section.map);
+      for (const {map: sectionMap} of map.sections) {
+        if (!Array.isArray(sectionMap?.sources) || typeof sectionMap.mappings !== 'string') {
+          throw new Error('Map has an invalid section');
+        }
+      }
+    } else if (typeof map.mappings !== 'string') {
+      throw new Error('Map has no `mappings` field');
     }
 
     return map;

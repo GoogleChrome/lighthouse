@@ -124,6 +124,36 @@ describe('JSBundles computed artifact', () => {
       entry.sourceURL ?? '', entry.sourceLineNumber, entry.sourceColumnNumber)).toBe(entry);
   });
 
+  it('works (index map)', async () => {
+    const {map: sectionMap, content} = loadSourceMapFixture('foo.min');
+    const map = {
+      version: 3,
+      sources: [],
+      sections: [{offset: {line: 0, column: 0}, map: sectionMap}],
+    };
+    const artifacts = {
+      SourceMaps: [{scriptId: '1', scriptUrl: 'https://example.com/foo.min.js', map}],
+      Scripts: [{scriptId: '1', url: 'https://example.com/foo.min.js', content}].map(createScript),
+    };
+    const context = {computedCache: new Map()};
+    const results = await JSBundles.request(artifacts, context);
+
+    expect(results).toHaveLength(1);
+    const result = results[0];
+
+    expect(result.sizes).toMatchInlineSnapshot(`
+      Object {
+        "files": Object {
+          "node_modules/browser-pack/_prelude.js": 480,
+          "src/bar.js": 104,
+          "src/foo.js": 98,
+        },
+        "totalBytes": 718,
+        "unmappedBytes": 36,
+      }
+    `);
+  });
+
   it('works (complex map)', async () => {
     const {map, content} = loadSourceMapFixture('squoosh');
     const artifacts = {
@@ -353,7 +383,7 @@ describe('JSBundles computed artifact', () => {
     });
 
     it('emits error when column out of bounds', async () => {
-      const newMappings = map.mappings.split(',');
+      const newMappings = (map.mappings ?? '').split(',');
       expect(newMappings[1]).toBe('SAAAA');
       // Make the column offset very big, force out of bounds.
       // See https://www.mattzeunert.com/2016/02/14/how-do-source-maps-work.html
@@ -379,7 +409,7 @@ describe('JSBundles computed artifact', () => {
     });
 
     it('emits error when line out of bounds', async () => {
-      const newMappings = map.mappings.split(',');
+      const newMappings = (map.mappings ?? '').split(',');
       expect(newMappings[1]).toBe('SAAAA');
       // Make the line offset very big, force out of bounds.
       // See https://sourcemaps.info/spec.html#:~:text=broken%20down%20as%20follows
