@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Žádná pole formuláře nemají několik štítků"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Čtečky obrazovek obvykle názvy rámců používají k popisu jejich obsahu. Zkontrolujte, zda mají rámce se stejným názvem stejný účel. [Další informace o jedinečných názvech rámců](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)"
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Rámce se stejným názvem mohou mít různé účely."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Rámce se stejným názvem mají stejný účel."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Čtečky obrazovek obvykle názvy rámců používají k popisu jejich obsahu. [Další informace o názvech rámců](https://dequeuniversity.com/rules/axe/4.14/frame-title)"
   },
@@ -648,7 +657,7 @@
     "message": "Manifest ARD je platný"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Pokud se soubor llms.txt neřídí doporučeními, velké jazykové modely nemusí být schopné zjistit, jak váš web mají procházet nebo používat k trénování. Soubor [llms.txt](https://llmstxt.org/) by měl být soubor ve formátu Markdown s alespoň jedním nadpisem H1. [Další informace o auditu souboru llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
+    "message": "Soubor [llms.txt](https://llmstxt.org/) poskytuje velkým jazykovým modelům souhrn vašeho webu ve formátu Markdown, který mohou používat při odpovídání na otázky. Soubor by měl obsahovat alespoň jeden nadpis H1. [Další informace o auditu souboru llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Selhalo se stavovým kódem HTTP {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "Soubor llms.txt se neřídí doporučeními"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Místo souboru llms.txt vrátil server stránku HTML. Je možné, že server vrátil záložní stránku, protože příslušný soubor není k dispozici. Také je možné, že síť CDN či ochrana před roboty zobrazila stránku s výzvou k ověření."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "V souboru chybí povinný nadpis H1 (např. „Nadpis #“)."
@@ -1230,7 +1242,7 @@
     "message": "Dokument nemá platný atribut `hreflang`"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Relativní hodnota atributu href"
+    "message": "Atribut href by neměl být relativní adresa URL"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Dokument má platný atribut `hreflang`"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Dokument"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Prvek nebyl nalezen (je možné, že byl odstraněn)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

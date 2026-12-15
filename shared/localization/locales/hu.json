@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Nincsenek több címkével rendelkező űrlapmezők"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "A képernyőolvasót használó látogatók keretcímekre hagyatkozhatnak a keretek tartalmának megértésekor. Ellenőrizze, hogy az azonos című kereteknek azonos-e a céljuk. [További információ az egyedi keretcímekről](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Az azonos című kereteknek eltérő célja lehet."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Az azonos című keretek célja azonos."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "A képernyőolvasót használó látogatók keretcímekre hagyatkozhatnak a keretek tartalmának leírásakor. [További információ a keretcímekről](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -648,7 +657,7 @@
     "message": "Az ARD-manifest érvényes"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Ha az llms.txt fájl nem követi a javaslatokat, akkor előfordulhat, hogy a nagy nyelvi modellek nem tudják értelmezni, hogy Ön hogyan szeretné feltérképeztetni a webhelyét, illetve hogyan szeretné használni a webhelyét a betanításhoz. A(z) [llms.txt](https://llmstxt.org/) fájlnak olyan Markdown-fájlnak kell lennie, amely legalább egy H1 fejlécet tartalmaz. [További információ az llms.txt ellenőrzéséről](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "Az [llms.txt](https://llmstxt.org/) fájl Markdown-összefoglalót biztosít a webhelyről a nagy nyelvi modellek számára, amelyet a kérdések megválaszolásakor használhatnak. A fájlnak legalább egy H1 fejlécet kell tartalmaznia. [További információ az llms.txt ellenőrzéséről](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "A kérelem a következő HTTP-állapotkóddal sikertelen volt: {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "Az llms.txt nem követi a javaslatokat"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Az llms.txt fájl helyett HTML-oldal érkezett. Előfordulhat, hogy a szerver tartalékoldalt adott vissza, mert a fájl hiányzik, illetve egy CDN vagy botvédelem egy kihívásoldalt jelenített meg helyette."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "A fájlból hiányzik egy kötelező H1-fejléc (pl. „# Cím”)."
@@ -1230,7 +1242,7 @@
     "message": "A dokumentum nem rendelkezik érvényes `hreflang` attribútummal"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Relatív href-érték"
+    "message": "A href nem lehet relatív URL"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "A dokumentum érvényes `hreflang` attribútumot tartalmaz"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Dokumentum"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Az elem nem található (lehet, hogy eltávolították)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

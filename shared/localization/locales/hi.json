@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "किसी भी फ़ॉर्म फ़ील्ड में एक से ज़्यादा लेबल नहीं हैं"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "फ़्रेम के कॉन्टेंट के बारे में जानने के लिए, स्क्रीन रीडर का इस्तेमाल करने वाले लोग फ़्रेम के टाइटल पर भरोसा करते हैं. पक्का करें कि एक ही टाइटल वाले फ़्रेम का मकसद एक जैसा हो. [यूनीक फ़्रेम टाइटल के बारे में ज़्यादा जानें](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "एक ही टाइटल वाले फ़्रेम के अलग-अलग मकसद हो सकते हैं."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "एक जैसे टाइटल वाले फ़्रेम का मकसद एक ही है."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "फ़्रेम के कॉन्टेंट के बारे में जानने के लिए, स्क्रीन रीडर का इस्तेमाल करने वाले लोग फ़्रेम के टाइटल पर भरोसा करते हैं. [फ़्रेम के टाइटल के बारे में ज़्यादा जानें](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -648,7 +657,7 @@
     "message": "ARD मेनिफ़ेस्ट मान्य है"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "अगर आपकी llms.txt फ़ाइल ज़रूरी शर्तों के मुताबिक नहीं है, तो ऐसा हो सकता है कि लार्ज लैंग्वेज मॉडल यह न समझ पाएं कि आपको अपनी वेबसाइट किस तरह से क्रॉल करवानी है या इसे ट्रेनिंग के लिए कैसे इस्तेमाल करना है. [llms.txt](https://llmstxt.org/) फ़ाइल, एक ऐसी मार्कडाउन फ़ाइल होनी चाहिए जिसमें कम से कम एक H1 हेडर हो. [llms.txt फ़ाइल के ऑडिट के बारे में ज़्यादा जानें](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "[llms.txt](https://llmstxt.org/) फ़ाइल, लार्ज लैंग्वेज मॉडल को आपकी साइट की खास जानकारी मार्कडाउन फ़ॉर्मैट में देती है. इसका इस्तेमाल, सवालों के जवाब देने के लिए किया जा सकता है. फ़ाइल में कम से कम एक H1 हेडर होना चाहिए. [llms.txt ऑडिट के बारे में ज़्यादा जानें](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "एचटीटीपी स्टेटस {statusCode} के साथ यह अनुरोध पूरा नहीं हो सका"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt फ़ाइल, ज़रूरी शर्तों के मुताबिक नहीं है"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "llms.txt फ़ाइल के बजाय, एचटीएमएल पेज मिला. ऐसा हो सकता है कि सर्वर ने फ़ॉलबैक पेज दिखाया हो, क्योंकि फ़ाइल मौजूद नहीं है. इसके अलावा, ऐसा भी हो सकता है कि सीडीएन या बॉट से सुरक्षा देने वाली सेवा ने चैलेंज पेज दिखाया हो."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "फ़ाइल में ज़रूरी H1 हेडर मौजूद नहीं है. जैसे, \"# टाइटल\"."
@@ -1230,7 +1242,7 @@
     "message": "दस्तावेज़ में सही `hreflang` नहीं है"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "मिलते-जुलते href मान को गलत तरीके से इस्तेमाल किया गया"
+    "message": "href, रिलेटिव यूआरएल नहीं होना चाहिए"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "दस्तावेज़ में सही `hreflang` शामिल है"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "दस्तावेज़"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "एलिमेंट नहीं मिला (शायद इसे हटा दिया गया है)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

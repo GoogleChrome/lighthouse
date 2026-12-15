@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "複数のラベルが設定されたフォーム フィールドはありません"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "スクリーン リーダーは、フレームのタイトルに基づいて、そのコンテンツを把握しています。同じタイトルのフレームがすべて同じ目的で使用されていることを確認してください。[一意のフレームのタイトルについて](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)"
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "同じタイトルのフレームが異なる目的で使用されている可能性があります。"
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "同じタイトルのフレームは、すべて同じ目的で使用されています。"
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "スクリーン リーダーでは、フレームのコンテンツを説明するためにフレームのタイトルが使用されます。[フレームのタイトルの詳細](https://dequeuniversity.com/rules/axe/4.14/frame-title)"
   },
@@ -648,7 +657,7 @@
     "message": "ARD マニフェストは有効です"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "llms.txt ファイルが推奨事項に準拠していない場合、大規模言語モデルにウェブサイトのクロールやトレーニングへの使用について指示できない可能性があります。[llms.txt](https://llmstxt.org/) ファイルは、少なくとも 1 つの H1 ヘッダーを含む Markdown ファイルである必要があります。[llms.txt 監査について](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
+    "message": "[llms.txt](https://llmstxt.org/) ファイルは、大規模言語モデルが質問に回答する際に使用できる、サイトのマークダウン形式の概要を提供するものです。ファイルには、少なくとも 1 つの H1 ヘッダーを含める必要があります。[llms.txt 監査について](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "HTTP ステータス {statusCode} で失敗しました"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt が推奨事項に準拠していません"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "llms.txt ファイルではなく HTML ページを受信しました。ファイルが存在しないため、サーバーからフォールバック ページが返されたか、CDN や bot 攻撃からの保護機能によって、代わりにチャレンジ ページが配信された可能性があります。"
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "ファイルに必須の H1 ヘッダー（例: 「# タイトル」）がありません。"
@@ -1230,7 +1242,7 @@
     "message": "ドキュメントに有効な `hreflang` が指定されていません"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "関連する href 値"
+    "message": "href に相対 URL を指定することはできません"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "ドキュメントに有効な `hreflang` が指定されています"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "ドキュメント"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "要素が見つかりません（削除された可能性があります）"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Er zijn geen formuliervelden met meerdere labels"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Gebruikers van een schermlezer zijn afhankelijk van frametitels om de content van de frames te begrijpen. Controleer of frames met dezelfde titel hetzelfde doel hebben. [Meer informatie over unieke frametitels](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)"
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Frames met dezelfde titel hebben mogelijk verschillende doelen."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Frames met dezelfde titel hebben hetzelfde doel."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Gebruikers van een schermlezer zijn afhankelijk van frametitels die de content van de frames beschrijven. [Meer informatie over frametitels](https://dequeuniversity.com/rules/axe/4.14/frame-title)"
   },
@@ -648,7 +657,7 @@
     "message": "ARD-manifest is geldig"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Als je llms.txt-bestand niet de aanbevelingen volgt, begrijpen grote taalmodellen misschien niet hoe je wilt dat je website wordt gecrawld of gebruikt voor training. Het bestand [llms.txt](https://llmstxt.org/) moet een Markdown-bestand zijn met minstens één H1-header. [Meer informatie over de llms.txt-audit](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "Een [llms.txt](https://llmstxt.org/)-bestand geeft grote taalmodellen een Markdown-overzicht van je site dat ze kunnen gebruiken om vragen te beantwoorden. Het bestand moet minstens 1 H1-header bevatten. [Meer informatie over de llms.txt-audit](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Mislukt met HTTP-status {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt volgt de aanbevelingen niet"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Er is een HTML-pagina ontvangen in plaats van het llms.txt-bestand. De server heeft misschien een fallbackpagina geretourneerd omdat het bestand ontbreekt, of een CDN of botbeveiliging heeft misschien een challengepagina weergegeven."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "Er ontbreekt een verplichte H1-header in het bestand (bijv. # Titel)."
@@ -1230,7 +1242,7 @@
     "message": "Document bevat geen geldige `hreflang`"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Relatieve href-waarde"
+    "message": "href mag geen relatieve URL zijn"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Document bevat een geldige `hreflang`"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Document"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Element niet gevonden (mogelijk verwijderd)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

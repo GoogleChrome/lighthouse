@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Нито едно поле във формуляр няма повече от един етикет"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Потребителите на екранни четци очакват заглавието на рамката да описва съдържанието ѝ. Проверете дали рамките с едно и също заглавие имат еднакво предназначение. [Научете повече за уникалните заглавия на рамки](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Рамките с едно и също заглавие може да имат различно предназначение."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Рамките с едно и също заглавие имат еднакво предназначение."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Потребителите на екранни четци очакват заглавието на рамката да описва съдържанието ѝ. [Научете повече за заглавията на рамки](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -648,7 +657,7 @@
     "message": "Манифестът за ARD е валиден"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Ако файлът ви llms.txt не спазва препоръките, големите езикови модели може да не разберат как искате да бъде обходен или използван за обучение уебсайтът ви. Файлът [llms.txt](https://llmstxt.org/) трябва да е Markdown файл, съдържащ поне една заглавка от първо ниво. [Научете повече за проверката на llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "Файлът [llms.txt](https://llmstxt.org/) предоставя на големите езикови модели обобщение на сайта ви в Markdown, което те могат да използват, когато отговарят на въпроси. Файлът трябва да съдържа поне една заглавка от първо ниво. [Научете повече за проверката на llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Заявката не бе успешна със следния HTTP код на състоянието: {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "Файлът llms.txt не спазва препоръките"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Получена бе HTML страница вместо файла llms.txt. Възможно е сървърът да е върнал резервна страница, защото файлът липсва, или CDN или защита от ботове да са показали страница с предизвикателство."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "Във файла липсва задължителна заглавка от първо ниво (напр. „# Заглавие“)."
@@ -1230,7 +1242,7 @@
     "message": "Документът няма валиден атрибут `hreflang`"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Относителна стойност на href"
+    "message": "href не трябва да е относителен URL адрес"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Документът има валиден атрибут `hreflang`"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Документ"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Елементът не е намерен (възможно е да е бил премахнат)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

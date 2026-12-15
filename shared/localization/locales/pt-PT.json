@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Nenhum campo do formulário contém várias etiquetas"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Os utilizadores com leitores de ecrã dependem dos títulos de frames para compreender o respetivo conteúdo. Verifique se os frames com o mesmo título têm a mesma finalidade. [Saiba mais acerca dos títulos de frames únicos](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Os frames com o mesmo título podem ter finalidades diferentes."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Os frames com o mesmo título têm a mesma finalidade."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Os utilizadores com leitores de ecrã dependem dos títulos de frames para descrever o conteúdo dos frames. [Saiba mais acerca dos títulos de frames](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -648,7 +657,7 @@
     "message": "O manifesto da ARD é válido"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Se o ficheiro llms.txt não seguir as recomendações, os grandes modelos de linguagem podem não conseguir compreender como quer que o seu Website seja rastreado ou usado para treino. O ficheiro [llms.txt](https://llmstxt.org/) deve ser um ficheiro Markdown que contenha, pelo menos, um cabeçalho H1. [Saiba mais sobre a auditoria do ficheiro llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "Um ficheiro [llms.txt](https://llmstxt.org/) dá aos grandes modelos de linguagem um resumo em Markdown do seu site que podem usar para responder a perguntas. O ficheiro deve conter, pelo menos, um cabeçalho H1. [Saiba mais sobre a auditoria do ficheiro llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Falhou com o estado HTTP {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "O ficheiro llms.txt não segue as recomendações"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Foi recebida uma página HTML em vez do ficheiro llms.txt. O servidor pode ter devolvido uma página alternativa porque o ficheiro está em falta, ou uma RFC ou uma proteção contra bots pode ter publicado uma página de desafio."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "O ficheiro não tem um cabeçalho H1 obrigatório (por exemplo, \"# Título\")."
@@ -1230,7 +1242,7 @@
     "message": "O documento não tem um `hreflang` válido"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Valor href relativo"
+    "message": "O atributo href não deve ser um URL relativo"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "O documento tem um `hreflang` válido"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Documento"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Elemento não encontrado (pode ter sido removido)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

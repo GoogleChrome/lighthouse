@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Cap camp de formulari té diverses etiquetes"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Els usuaris de lectors de pantalla es basen en els títols dels marcs per entendre'n el contingut. Comprova que els marcs amb el mateix títol tinguin la mateixa finalitat. [Obtén més informació sobre els títols únics dels marcs](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Els marcs amb el mateix títol poden tenir finalitats diferents."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Els marcs amb el mateix títol tenen la mateixa finalitat."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Els usuaris de lectors de pantalla depenen dels títols dels marcs perquè en descriguin el contingut. [Obtén més informació sobre els títols dels marcs](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -648,7 +657,7 @@
     "message": "El fitxer de manifest d'ARD és vàlid"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Si el fitxer llms.txt no segueix les recomanacions, és possible que els models de llenguatge extens no puguin entendre com vols que es rastregi o s'utilitzi el teu lloc web per a l'entrenament. El fitxer [llms.txt](https://llmstxt.org/) ha de ser un fitxer Markdown que contingui almenys una capçalera H1. [Obtén més informació sobre l'auditoria del fitxer llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "Un fitxer [llms.txt](https://llmstxt.org/) proporciona als models de llenguatge extens un resum en Markdown del teu lloc web que poden utilitzar quan responen a preguntes. El fitxer ha de contenir almenys una capçalera H1. [Obtén més informació sobre l'auditoria del fitxer llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Ha fallat amb l'estat HTTP {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt no segueix les recomanacions"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "S'ha rebut una pàgina HTML en lloc del fitxer llms.txt. És possible que el servidor hagi tornat una pàgina alternativa perquè falta el fitxer, o que una CDN o una protecció contra bots hagi mostrat una pàgina de verificació."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "Al fitxer li falta una capçalera H1 necessària (p. ex., \"# Títol\")."
@@ -1230,7 +1242,7 @@
     "message": "El document no té un valor `hreflang` vàlid"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Valor href relatiu"
+    "message": "href no ha de ser un URL relatiu"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "El document té un valor `hreflang` vàlid"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Document"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "No s'ha trobat l'element (és possible que s'hagi suprimit)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

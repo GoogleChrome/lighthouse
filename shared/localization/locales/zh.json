@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "表单字段都没有多个标签"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "屏幕阅读器用户依靠框架标题来了解框架的内容。请检查具有相同标题的框架是否具有相同的用途。[详细了解唯一框架标题](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)。"
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "具有相同标题的框架可能有不同的用途。"
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "具有相同标题的框架具有相同的用途。"
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "屏幕阅读器用户依靠框架标题来描述框架的内容。[详细了解框架标题](https://dequeuniversity.com/rules/axe/4.14/frame-title)。"
   },
@@ -648,7 +657,7 @@
     "message": "ARD 清单有效"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "如果 llms.txt 文件不符合建议的准则，大语言模型可能无法理解您对网站抓取或模型训练的具体意图。[llms.txt](https://llmstxt.org/) 文件应采用 Markdown 格式，并至少包含一个 H1 标题。[详细了解 llms.txt 审核](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)。"
+    "message": "[llms.txt](https://llmstxt.org/) 文件可为大语言模型提供网站的 Markdown 摘要，以便其在回答问题时使用。该文件应至少包含一个 H1 标题。[详细了解 llms.txt 审核](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)。"
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "请求失败，HTTP 状态为 {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt 不符合建议的准则"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "收到的是 HTML 页面，而不是 llms.txt 文件。服务器可能因该文件缺失而返回了后备页面，或者 CDN 或机器人防护服务可能改为提供了验证页面。"
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "文件缺少必需的 H1 标题（例如“# 标题”）。"
@@ -1230,7 +1242,7 @@
     "message": "文档的 `hreflang` 无效"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "相对 href 值"
+    "message": "href 不应是相对网址"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "文档的 `hreflang` 有效"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "文档"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "找不到元素（可能已移除）"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

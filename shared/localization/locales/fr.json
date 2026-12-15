@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Aucun champ de formulaire ne comporte plusieurs libellés"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Les utilisateurs de lecteurs d'écran s'appuient sur le titre des frames pour en comprendre le contenu. Vérifiez que les frames portant le même titre ont le même objectif. [En savoir plus sur les titres de frames uniques](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)"
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Les frames portant le même titre peuvent avoir des objectifs différents."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Les frames portant le même titre ont le même objectif."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Les lecteurs d'écran s'appuient sur le titre des frames pour décrire le contenu de ces derniers aux utilisateurs. [En savoir plus sur le titre des frames](https://dequeuniversity.com/rules/axe/4.14/frame-title)"
   },
@@ -648,7 +657,7 @@
     "message": "Le fichier manifeste ARD est valide"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Si votre fichier llms.txt ne suit pas les recommandations, il se peut que les grands modèles de langage ne comprennent pas comment votre site Web doit être exploré ou utilisé pour l'entraînement. Le fichier [llms.txt](https://llmstxt.org/) doit être un fichier Markdown contenant au moins un en-tête H1. [En savoir plus sur l'audit llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
+    "message": "Un fichier [llms.txt](https://llmstxt.org/) fournit aux grands modèles de langage un résumé Markdown de votre site qu'ils peuvent utiliser pour répondre aux questions. Le fichier doit contenir au moins un en-tête H1. [En savoir plus sur l'audit llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Échec avec le code d'état HTTP {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt ne suit pas les recommandations"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Une page HTML a été reçue à la place du fichier llms.txt. Le serveur a peut-être renvoyé une page de remplacement, car le fichier est manquant, ou un CDN ou une protection contre les bots ont peut-être affiché une page de vérification à la place."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "Il manque un en-tête H1 obligatoire dans le fichier (par exemple, \"# Titre\")."
@@ -1230,7 +1242,7 @@
     "message": "Le document ne contient pas d'attribut `hreflang` valide"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Valeur href relative"
+    "message": "href ne doit pas être une URL relative"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "L'attribut `hreflang` du document est valide"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Document"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Élément introuvable (il a peut-être été supprimé)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"
