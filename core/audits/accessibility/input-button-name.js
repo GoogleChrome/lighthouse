@@ -18,7 +18,7 @@ const UIStrings = {
   /** Title of an accessibility audit that evaluates if all input buttons have discernible text. This title is descriptive of the failing state and is shown to users when there is a failure that needs to be addressed. */
   failureTitle: 'Input buttons do not have discernible text.',
   /** Description of a Lighthouse audit that tells the user *why* they should try to pass. This is displayed after a user expands the section to see more. No character length limits. The last sentence starting with 'Learn' becomes link text to additional documentation. */
-  description: 'Adding discernable and accessible text to input buttons may help screen reader ' +
+  description: 'Adding discernible and accessible text to input buttons may help screen reader ' +
       'users understand the purpose of the input button. ' +
       '[Learn more about input buttons](https://dequeuniversity.com/rules/axe/4.14/input-button-name).',
 };
