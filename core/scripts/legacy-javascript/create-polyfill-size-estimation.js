@@ -57,7 +57,8 @@ function getPolyfillDependencies() {
       `${VARIANT_DIR}/core-js-3-only-polyfill/${folder}/main.bundle.browserify.min.js.map`;
     /** @type {LH.Artifacts.RawSourceMap} */
     const bundleMap = JSON.parse(fs.readFileSync(bundleMapPath, 'utf-8'));
-    polyfillDependencies.set(name, bundleMap.sources.filter(s => s.startsWith('node_modules')));
+    const sources = bundleMap.sources || [];
+    polyfillDependencies.set(name, sources.filter(s => s.startsWith('node_modules')));
   }
 
   return polyfillDependencies;

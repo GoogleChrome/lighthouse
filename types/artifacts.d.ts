@@ -330,16 +330,16 @@ declare namespace Artifacts {
   type RawSourceMap = {
     /** File version and must be a positive integer. */
     version: number
-    /** A list of original source files used by the `mappings` entry. */
-    sources: string[]
+    /** A list of original source files used by the `mappings` entry. Absent in index maps, whose sections each have their own. */
+    sources?: string[]
     /** A list of symbol names used by the `mappings` entry. */
     names?: string[]
     /** An optional source root, useful for relocating source files on a server or removing repeated values in the `sources` entry. This value is prepended to the individual entries in the `source` field. */
     sourceRoot?: string
     /** An optional list of source content, useful when the `source` can’t be hosted. The contents are listed in the same order as the sources. */
     sourcesContent?: string[]
-    /** A string with the encoded mapping data. */
-    mappings: string
+    /** A string with the encoded mapping data. Absent in index maps, which use `sections` instead. */
+    mappings?: string
     /** An optional name of the generated code (the bundled code that was the result of this build process) that this source map is associated with. */
     file?: string
     /**
