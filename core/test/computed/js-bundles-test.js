@@ -154,6 +154,73 @@ describe('JSBundles computed artifact', () => {
     `);
   });
 
+  it('works (index map with several sections)', async () => {
+    const {map: sectionMap, content: sectionContent} = loadSourceMapFixture('foo.min');
+    // The first section covers the two lines of the fixture. The second one starts part way
+    // through the third line, and there is no top-level `sources`.
+    const content = `${sectionContent}\n/**/console.log('baz');`;
+    const map = {
+      version: 3,
+      sections: [
+        {offset: {line: 0, column: 0}, map: sectionMap},
+        {
+          offset: {line: 2, column: 4},
+          map: {version: 3, sources: ['src/baz.js'], names: [], mappings: 'AAAA,QAAQ'},
+        },
+      ],
+    };
+    const artifacts = {
+      SourceMaps: [{scriptId: '1', scriptUrl: 'https://example.com/foo.min.js', map}],
+      Scripts: [{scriptId: '1', url: 'https://example.com/foo.min.js', content}].map(createScript),
+    };
+    const context = {computedCache: new Map()};
+    const results = await JSBundles.request(artifacts, context);
+
+    expect(results).toHaveLength(1);
+    const result = results[0];
+
+    expect(result.sizes).toMatchInlineSnapshot(`
+      Object {
+        "files": Object {
+          "node_modules/browser-pack/_prelude.js": 480,
+          "src/bar.js": 104,
+          "src/baz.js": 20,
+          "src/foo.js": 98,
+        },
+        "totalBytes": 742,
+        "unmappedBytes": 40,
+      }
+    `);
+
+    // The first section maps as it does on its own.
+    expect(result.map.findEntry(0, 644)).toMatchObject({
+      lineNumber: 0,
+      columnNumber: 644,
+      sourceURL: 'src/foo.js',
+      sourceLineNumber: 3,
+      sourceColumnNumber: 15,
+    });
+
+    // The second section is offset in the script, and its sources come after the first one's.
+    expect(result.map.findEntry(2, 4)).toMatchObject({
+      lineNumber: 2,
+      columnNumber: 4,
+      lastColumnNumber: 12,
+      sourceIndex: 3,
+      sourceURL: 'src/baz.js',
+      sourceLineNumber: 0,
+      sourceColumnNumber: 0,
+    });
+    expect(result.map.findEntry(2, 12)).toMatchObject({
+      lineNumber: 2,
+      columnNumber: 12,
+      sourceIndex: 3,
+      sourceURL: 'src/baz.js',
+      sourceLineNumber: 0,
+      sourceColumnNumber: 8,
+    });
+  });
+
   it('works (complex map)', async () => {
     const {map, content} = loadSourceMapFixture('squoosh');
     const artifacts = {

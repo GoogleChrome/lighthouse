@@ -68,17 +68,21 @@ class SourceMaps extends BaseGatherer {
         await this.fetchSourceMap(driver, rawSourceMapUrl);
 
     if (typeof map.version !== 'number') throw new Error('Map has no numeric `version` field');
-    if (!Array.isArray(map.sources)) throw new Error('Map has no `sources` list');
 
-    if (Array.isArray(map.sections)) {
-      map.sections = map.sections.filter(section => section.map);
-      for (const {map: sectionMap} of map.sections) {
-        if (!Array.isArray(sectionMap?.sources) || typeof sectionMap.mappings !== 'string') {
+    // An index map has no `sources` or `mappings` of its own, only its sections do.
+    if ('sections' in map) {
+      if (!Array.isArray(map.sections)) throw new Error('Map has no `sections` list');
+
+      map.sections = map.sections.filter(section => section?.map);
+      for (const {offset, map: sectionMap} of map.sections) {
+        if (typeof offset?.line !== 'number' || typeof offset?.column !== 'number' ||
+            !Array.isArray(sectionMap?.sources) || typeof sectionMap.mappings !== 'string') {
           throw new Error('Map has an invalid section');
         }
       }
-    } else if (typeof map.mappings !== 'string') {
-      throw new Error('Map has no `mappings` field');
+    } else {
+      if (!Array.isArray(map.sources)) throw new Error('Map has no `sources` list');
+      if (typeof map.mappings !== 'string') throw new Error('Map has no `mappings` field');
     }
 
     return map;

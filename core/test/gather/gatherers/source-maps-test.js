@@ -320,7 +320,8 @@ describe('SourceMaps gatherer', () => {
     ]);
   });
 
-  it('generates an error message when an index map section is invalid', async () => {
+  it('accepts index maps without a top-level `sources`', async () => {
+    const sectionMap = JSON.parse(mapJson);
     const mapsAndEvents = [
       {
         script: {
@@ -329,8 +330,12 @@ describe('SourceMaps gatherer', () => {
         },
         map: JSON.stringify({
           version: 3,
-          sources: [],
-          sections: [{offset: {line: 0, column: 0}, map: {version: 3}}],
+          file: 'bundle.js',
+          sections: [
+            null,
+            {offset: {line: 0, column: 0}, map: sectionMap},
+            {offset: {line: 3, column: 20}, map: sectionMap},
+          ],
         }),
       },
     ];
@@ -339,7 +344,78 @@ describe('SourceMaps gatherer', () => {
       {
         scriptUrl: mapsAndEvents[0].script.name,
         sourceMapUrl: mapsAndEvents[0].script.sourceMapURL,
-        errorMessage: 'Error: Map has an invalid section',
+        map: {
+          version: 3,
+          file: 'bundle.js',
+          sections: [
+            {offset: {line: 0, column: 0}, map: sectionMap},
+            {offset: {line: 3, column: 20}, map: sectionMap},
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('generates an error message when an index map section is invalid', async () => {
+    const sectionMap = JSON.parse(mapJson);
+    const invalidSections = [
+      {offset: {line: 0, column: 0}, map: {version: 3}},
+      {offset: {line: 0, column: 0}, map: {version: 3, sources: [], mappings: null}},
+      {map: sectionMap},
+      {offset: null, map: sectionMap},
+      {offset: {line: 0}, map: sectionMap},
+      {offset: {line: '0', column: 0}, map: sectionMap},
+    ];
+    const mapsAndEvents = invalidSections.map((section, i) => ({
+      script: {
+        name: `http://www.example.com/bundle-${i}.js`,
+        sourceMapURL: `http://www.example.com/bundle-${i}.js.map`,
+      },
+      map: JSON.stringify({version: 3, sections: [section]}),
+    }));
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual(mapsAndEvents.map(({script}) => ({
+      scriptUrl: script.name,
+      sourceMapUrl: script.sourceMapURL,
+      errorMessage: 'Error: Map has an invalid section',
+      map: undefined,
+    })));
+  });
+
+  it('generates an error message when `sections` is not a list', async () => {
+    const mapsAndEvents = [null, {}, 'sections'].map((sections, i) => ({
+      script: {
+        name: `http://www.example.com/bundle-${i}.js`,
+        sourceMapURL: `http://www.example.com/bundle-${i}.js.map`,
+      },
+      // A regular map otherwise, so only `sections` can make it invalid.
+      map: JSON.stringify({...JSON.parse(mapJson), sections}),
+    }));
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual(mapsAndEvents.map(({script}) => ({
+      scriptUrl: script.name,
+      sourceMapUrl: script.sourceMapURL,
+      errorMessage: 'Error: Map has no `sections` list',
+      map: undefined,
+    })));
+  });
+
+  it('generates an error message when map has no sources', async () => {
+    const mapsAndEvents = [
+      {
+        script: {
+          name: 'http://www.example.com/bundle.js',
+          sourceMapURL: 'http://www.example.com/bundle.js.map',
+        },
+        map: JSON.stringify({version: 3, mappings: 'AAAA'}),
+      },
+    ];
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual([
+      {
+        scriptUrl: mapsAndEvents[0].script.name,
+        sourceMapUrl: mapsAndEvents[0].script.sourceMapURL,
+        errorMessage: 'Error: Map has no `sources` list',
         map: undefined,
       },
     ]);
