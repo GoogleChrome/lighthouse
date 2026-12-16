@@ -8,57 +8,41 @@
 /* eslint-disable */
 // @ts-nocheck
 
-/*! uri and date-time format validators ported from ajv-formats v3.0.1 (full mode).
- * https://github.com/ajv-validator/ajv-formats - Copyright (c) 2020 Evgeny Poberezkin - MIT License */
-const DATE = /^(\d\d\d\d)-(\d\d)-(\d\d)$/;
-const DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-const TIME = /^(\d\d):(\d\d):(\d\d(?:\.\d+)?)(z|([+-])(\d\d)(?::?(\d\d))?)?$/i;
-const NOT_URI_FRAGMENT = /\/|:/;
-const URI = /^(?:[a-z][a-z0-9+\-.]*:)(?:\/?\/(?:(?:[a-z0-9\-._~!$&'()*+,;=:]|%[0-9a-f]{2})*@)?(?:\[(?:(?:(?:(?:[0-9a-f]{1,4}:){6}|::(?:[0-9a-f]{1,4}:){5}|(?:[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){4}|(?:(?:[0-9a-f]{1,4}:){0,1}[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){3}|(?:(?:[0-9a-f]{1,4}:){0,2}[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){2}|(?:(?:[0-9a-f]{1,4}:){0,3}[0-9a-f]{1,4})?::[0-9a-f]{1,4}:|(?:(?:[0-9a-f]{1,4}:){0,4}[0-9a-f]{1,4})?::)(?:[0-9a-f]{1,4}:[0-9a-f]{1,4}|(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?))|(?:(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4})?::[0-9a-f]{1,4}|(?:(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{1,4})?::)|[Vv][0-9a-f]+\.[a-z0-9\-._~!$&'()*+,;=:]+)\]|(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)|(?:[a-z0-9\-._~!$&'()*+,;=]|%[0-9a-f]{2})*)(?::\d*)?(?:\/(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})*)*|\/(?:(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})+(?:\/(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})*)*)?|(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})+(?:\/(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})*)*)(?:\?(?:[a-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9a-f]{2})*)?(?:#(?:[a-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9a-f]{2})*)?$/i;
-function isDate(str) {
-  const matches = DATE.exec(str);
-  if (!matches) return false;
-  const year = +matches[1];
-  const month = +matches[2];
-  const day = +matches[3];
-  const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  return month >= 1 && month <= 12 && day >= 1 && day <= (month === 2 && isLeapYear ? 29 : DAYS[month]);
-}
-function isTimeWithTimeZone(str) {
-  const matches = TIME.exec(str);
-  if (!matches) return false;
-  const hr = +matches[1];
-  const min = +matches[2];
-  const sec = +matches[3];
-  const tzSign = matches[5] === '-' ? -1 : 1;
-  const tzH = +(matches[6] || 0);
-  const tzM = +(matches[7] || 0);
-  if (tzH > 23 || tzM > 59 || !matches[4]) return false;
-  if (hr <= 23 && min <= 59 && sec < 60) return true;
-  // leap second
-  const utcMin = min - tzM * tzSign;
-  const utcHr = hr - tzH * tzSign - (utcMin < 0 ? 1 : 0);
-  return (utcHr === 23 || utcHr === -1) && (utcMin === 59 || utcMin === -1) && sec < 61;
-}
-const fullFormats = {
-  'uri': (str) => NOT_URI_FRAGMENT.test(str) && URI.test(str),
-  'date-time': {
-    validate(str) {
-      const dateTime = str.split(/t|\s/i);
-      return dateTime.length === 2 && isDate(dateTime[0]) && isTimeWithTimeZone(dateTime[1]);
-    },
-  },
-};
-
 "use strict";
 export const ArdManifest = validate25;
 const schema35 = {
   "type": "object",
-  "description": "The document published at /.well-known/ard.json (or any entry source). ARD requires only an `entries` array of ARD entries; any other top-level members are transport-defined and ignored by ARD, so additionalProperties is open.",
+  "description": "The document published at /.well-known/ai-catalog.json, at /.well-known/ard.json, or at any other entry source (ARD §5.1). It is an `application/ai-catalog+json` document: `entries` is required, `specVersion` is SHOULD and `host` is optional, and any other top-level member is transport-defined and ignored by ARD, so additionalProperties is open. The members are the `AICatalog` rule of spec/schemas/ai-catalog.cddl, with `entries` narrowed to ARD entries; ARD leaves `specVersion` unrequired so that a document published against an earlier revision keeps validating (ADR-0016).",
   "required": [
     "entries"
   ],
   "properties": {
+    "specVersion": {
+      "type": "string",
+      "description": "The version of the document format the manifest conforms to, in Major.Minor form (for example \"0.9\"). A document SHOULD carry it (§5.1), and a conformance tool reports its absence as a warning. ARD defines neither the values nor their compatibility rules, and the grammar types it as a string."
+    },
+    "host": {
+      "type": "object",
+      "description": "The operator of this document. The member list is the `HostInfo` rule of spec/schemas/ai-catalog.cddl, which requires `displayName` and leaves the rest optional, and which is open, so additionalProperties is open here too. ARD reads nothing from it.",
+      "required": [
+        "displayName"
+      ],
+      "properties": {
+        "displayName": {
+          "type": "string"
+        },
+        "identifier": {
+          "type": "string"
+        },
+        "documentationUrl": {
+          "type": "string"
+        },
+        "logoUrl": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
     "entries": {
       "type": "array",
       "items": {
@@ -77,7 +61,6 @@ const schema32 = {
   ],
   "required": [
     "identifier",
-    "displayName",
     "type"
   ],
   "oneOf": [
@@ -128,12 +111,11 @@ const schema33 = {
     },
     "identifier": {
       "type": "string",
-      "pattern": "^urn:air:[a-zA-Z0-9.-]+:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+(:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+)?$",
-      "description": "Globally unique discovery handle. Domain-anchored URN in AI Catalog's grammar: urn:air:<publisher>:<name>[:<kind>] (Appendix C). The <publisher> component, everything before the first colon after urn:air:, is the authority anchor used for publisher-authority binding."
+      "description": "Discovery handle for the resource, an absolute URI, the same across its versions; with version it names one entry (ARD §4.6). The urn:air:<publisher>:<name>[:<kind>] form of Appendix C is the convention ARD identifiers follow and is not enforced here; the conformance tool reports a departure from it (§D.2). Where an identifier is in that form, the <publisher> component, everything before the first colon after urn:air:, is the authority anchor used for the binding of §4.5.1."
     },
     "displayName": {
       "type": "string",
-      "description": "Human-readable name."
+      "description": "Human-readable name for the entry. SHOULD be set whenever the entry is the only place a human-readable name for the resource can be found, which is the case for an artifact that embeds no canonical name of its own. A present value is authoritative for display. Consumers resolve a name in the order given in §4.2."
     },
     "type": {
       "type": "string",
@@ -175,12 +157,12 @@ const schema33 = {
     },
     "version": {
       "type": "string",
-      "description": "Version of the artifact."
+      "description": "Version of the artifact (ARD §4.6). Within one document, identifier and version together are unique, and an entry without version is the only entry with its identifier. Versions are ordered by Semantic Versioning 2.0.0 precedence when every version of an identifier is a SemVer string, and otherwise by updatedAt, which orders them only when every entry has an RFC 3339 date-time with a UTC offset."
     },
     "updatedAt": {
       "type": "string",
       "format": "date-time",
-      "description": "ISO 8601 timestamp of the last modification."
+      "description": "RFC 3339 date-time of the last modification, with a UTC offset, as in AI Catalog. Orders the versions of an identifier when they are not all Semantic Versioning strings (ARD §4.6)."
     },
     "metadata": {
       "type": "object",
@@ -194,8 +176,12 @@ const schema33 = {
         ]
       }
     },
-    "TrustManifest": {
-      "$ref": "#/$defs/TrustManifest"
+    "trustManifests": {
+      "type": "array",
+      "description": "Trust manifests for the artifact, each attributed to one contributor (§4.5). Order carries no trust or precedence, and an absent array is equivalent to an empty one.",
+      "items": {
+        "$ref": "#/$defs/TrustManifest"
+      }
     }
   },
   "additionalProperties": true,
@@ -203,22 +189,102 @@ const schema33 = {
 };
 const schema34 = {
   "type": "object",
-  "description": "Identity, compliance, and provenance envelope. ARD requires only `identity` (for publisher-authority binding) and does not constrain the internal schema; validation is intentionally permissive (additionalProperties: true) so a trust manifest defined by any framework is structurally valid, including members ARD does not enumerate such as trustSchema. This does not mean consumers ignore it: a federated registry is expected to inspect the manifest and verify it per the framework named in trustSchema (attestations, provenance, signature). Signing and verification procedures are defined by that framework, not by ARD.",
+  "description": "One contributor's identity, compliance, and provenance claims about the artifact (ARD §4.5). ARD requires only `contributor`, for the binding rule of §4.5.1, and does not define the verification procedure, which the framework named in trustSchema defines. The member list is closed and mirrors the TrustManifest rule of spec/schemas/ai-catalog.cddl: a manifest carrying a member not named here is rejected by the grammar (§D.1), so additionalProperties is false here rather than true. Per-framework detail goes in extensions.",
   "required": [
-    "identity"
+    "contributor"
   ],
   "properties": {
-    "identity": {
+    "contributor": {
       "type": "string",
-      "description": "Globally unique cryptographic workload identifier (SPIFFE ID, DID, or HTTPS FQDN URI). Its trust domain MUST align with the <publisher> segment of the entry's identifier."
+      "format": "uri",
+      "description": "Absolute URI identifying the party to whom this manifest's claims are attributed (a SPIFFE ID, a DID, or an HTTPS FQDN URI). Where it denotes the <publisher> domain of the entry's identifier, this is the entry's publisher manifest (§4.5.1)."
     },
-    "identityType": {
-      "type": "string",
-      "description": "Hint for the cryptographic format of the identity (e.g. spiffe, did, https)."
+    "subject": {
+      "type": "object",
+      "description": "The artifact these claims are about. It carries at least one of digest and url, and MAY carry both; a subject identified by digest cannot be reattached to a modified artifact, so a subject naming only url binds the claims to a location rather than to content.",
+      "required": [
+        "identifier",
+        "type"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "digest"
+          ]
+        },
+        {
+          "required": [
+            "url"
+          ]
+        }
+      ],
+      "properties": {
+        "identifier": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "version": {
+          "type": "string"
+        },
+        "extensionDigests": {
+          "type": "object",
+          "description": "Digests of the subject's extension documents, keyed as the entry's extensions are.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "signature": {
+      "type": "object",
+      "description": "Detached signature over this manifest, per the framework named in trustSchema. Its `signer` MUST equal the manifest's `contributor` (§4.5.1).",
+      "required": [
+        "signer",
+        "profile",
+        "issuedAt",
+        "jws"
+      ],
+      "properties": {
+        "signer": {
+          "type": "string"
+        },
+        "profile": {
+          "type": "string"
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "jws": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "additionalSignatures": {
+      "description": "Further signatures over this manifest, for a countersigning or multi-party scheme."
     },
     "trustSchema": {
       "type": "object",
       "description": "The trust framework the manifest conforms to, and the source of its verification procedure.",
+      "required": [
+        "identifier",
+        "version"
+      ],
       "properties": {
         "identifier": {
           "type": "string"
@@ -237,7 +303,7 @@ const schema34 = {
           }
         }
       },
-      "additionalProperties": true
+      "additionalProperties": false
     },
     "attestations": {
       "type": "array",
@@ -256,14 +322,18 @@ const schema34 = {
             "type": "string",
             "format": "uri"
           },
-          "mediaType": {
+          "digest": {
             "type": "string"
           },
-          "digest": {
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": {
             "type": "string"
           }
         },
-        "additionalProperties": true
+        "additionalProperties": false
       }
     },
     "provenance": {
@@ -284,21 +354,29 @@ const schema34 = {
           },
           "sourceDigest": {
             "type": "string"
+          },
+          "registryUri": {
+            "type": "string",
+            "format": "uri"
+          },
+          "statementUri": {
+            "type": "string",
+            "format": "uri"
+          },
+          "signatureRef": {
+            "type": "string"
           }
         },
-        "additionalProperties": true
+        "additionalProperties": false
       }
     },
-    "signature": {
-      "type": "string",
-      "description": "Detached signature over the trust manifest content, per the framework named in trustSchema."
+    "extensions": {
+      "type": "object",
+      "description": "Framework-specific members, keyed as the catalog entry's own extensions are. The member list above is closed, so anything a framework adds goes here."
     }
   },
-  "additionalProperties": true
+  "additionalProperties": false
 };
-const formats0 = fullFormats["uri"];
-const formats4 = fullFormats["date-time"];
-const pattern4 = new RegExp("^urn:air:[a-zA-Z0-9.-]+:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+(:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+)?$", "u");
 
 function validate22(data, {instancePath="", parentData, parentDataProperty, rootData=data, dynamicAnchors={}}={}) {
   let vErrors = null;
@@ -317,25 +395,13 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
       let valid1 = false;
       let passing0 = null;
       const _errs5 = errors;
-      if (typeof data0 === "string") {
-        if (!(formats0(data0))) {
-          const err0 = {instancePath:instancePath+"/@context",schemaPath:"#/properties/%40context/oneOf/0/format",keyword:"format",params:{format: "uri"},message:"must match format \""+"uri"+"\""};
-          if (vErrors === null) {
-            vErrors = [err0];
-          }
-          else {
-            vErrors.push(err0);
-          }
-          errors++;
-        }
-      }
-      else {
-        const err1 = {instancePath:instancePath+"/@context",schemaPath:"#/properties/%40context/oneOf/0/type",keyword:"type",params:{type: "string"},message:"must be string"};
+      if (!(typeof data0 === "string")) {
+        const err0 = {instancePath:instancePath+"/@context",schemaPath:"#/properties/%40context/oneOf/0/type",keyword:"type",params:{type: "string"},message:"must be string"};
         if (vErrors === null) {
-          vErrors = [err1];
+          vErrors = [err0];
         }
         else {
-          vErrors.push(err1);
+          vErrors.push(err0);
         }
         errors++;
       }
@@ -346,12 +412,12 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
       }
       const _errs7 = errors;
       if (!(data0 && typeof data0 == "object" && !Array.isArray(data0))) {
-        const err2 = {instancePath:instancePath+"/@context",schemaPath:"#/properties/%40context/oneOf/1/type",keyword:"type",params:{type: "object"},message:"must be object"};
+        const err1 = {instancePath:instancePath+"/@context",schemaPath:"#/properties/%40context/oneOf/1/type",keyword:"type",params:{type: "object"},message:"must be object"};
         if (vErrors === null) {
-          vErrors = [err2];
+          vErrors = [err1];
         }
         else {
-          vErrors.push(err2);
+          vErrors.push(err1);
         }
         errors++;
       }
@@ -367,12 +433,12 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
         }
         const _errs9 = errors;
         if (!(Array.isArray(data0))) {
-          const err3 = {instancePath:instancePath+"/@context",schemaPath:"#/properties/%40context/oneOf/2/type",keyword:"type",params:{type: "array"},message:"must be array"};
+          const err2 = {instancePath:instancePath+"/@context",schemaPath:"#/properties/%40context/oneOf/2/type",keyword:"type",params:{type: "array"},message:"must be array"};
           if (vErrors === null) {
-            vErrors = [err3];
+            vErrors = [err2];
           }
           else {
-            vErrors.push(err3);
+            vErrors.push(err2);
           }
           errors++;
         }
@@ -389,12 +455,12 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
         }
       }
       if (!valid1) {
-        const err4 = {instancePath:instancePath+"/@context",schemaPath:"#/properties/%40context/oneOf",keyword:"oneOf",params:{passingSchemas: passing0},message:"must match exactly one schema in oneOf"};
+        const err3 = {instancePath:instancePath+"/@context",schemaPath:"#/properties/%40context/oneOf",keyword:"oneOf",params:{passingSchemas: passing0},message:"must match exactly one schema in oneOf"};
         if (vErrors === null) {
-          vErrors = [err4];
+          vErrors = [err3];
         }
         else {
-          vErrors.push(err4);
+          vErrors.push(err3);
         }
         errors++;
       }
@@ -412,7 +478,19 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
     }
     if (data["@id"] !== undefined) {
       if (typeof data["@id"] !== "string") {
-        const err5 = {instancePath:instancePath+"/@id",schemaPath:"#/properties/%40id/type",keyword:"type",params:{type: "string"},message:"must be string"};
+        const err4 = {instancePath:instancePath+"/@id",schemaPath:"#/properties/%40id/type",keyword:"type",params:{type: "string"},message:"must be string"};
+        if (vErrors === null) {
+          vErrors = [err4];
+        }
+        else {
+          vErrors.push(err4);
+        }
+        errors++;
+      }
+    }
+    if (data.identifier !== undefined) {
+      if (typeof data.identifier !== "string") {
+        const err5 = {instancePath:instancePath+"/identifier",schemaPath:"#/properties/identifier/type",keyword:"type",params:{type: "string"},message:"must be string"};
         if (vErrors === null) {
           vErrors = [err5];
         }
@@ -422,22 +500,21 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
         errors++;
       }
     }
-    if (data.identifier !== undefined) {
-      let data2 = data.identifier;
-      if (typeof data2 === "string") {
-        if (!pattern4.test(data2)) {
-          const err6 = {instancePath:instancePath+"/identifier",schemaPath:"#/properties/identifier/pattern",keyword:"pattern",params:{pattern: "^urn:air:[a-zA-Z0-9.-]+:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+(:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+)?$"},message:"must match pattern \""+"^urn:air:[a-zA-Z0-9.-]+:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+(:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+)?$"+"\""};
-          if (vErrors === null) {
-            vErrors = [err6];
-          }
-          else {
-            vErrors.push(err6);
-          }
-          errors++;
+    if (data.displayName !== undefined) {
+      if (typeof data.displayName !== "string") {
+        const err6 = {instancePath:instancePath+"/displayName",schemaPath:"#/properties/displayName/type",keyword:"type",params:{type: "string"},message:"must be string"};
+        if (vErrors === null) {
+          vErrors = [err6];
         }
+        else {
+          vErrors.push(err6);
+        }
+        errors++;
       }
-      else {
-        const err7 = {instancePath:instancePath+"/identifier",schemaPath:"#/properties/identifier/type",keyword:"type",params:{type: "string"},message:"must be string"};
+    }
+    if (data.type !== undefined) {
+      if (typeof data.type !== "string") {
+        const err7 = {instancePath:instancePath+"/type",schemaPath:"#/properties/type/type",keyword:"type",params:{type: "string"},message:"must be string"};
         if (vErrors === null) {
           vErrors = [err7];
         }
@@ -447,9 +524,9 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
         errors++;
       }
     }
-    if (data.displayName !== undefined) {
-      if (typeof data.displayName !== "string") {
-        const err8 = {instancePath:instancePath+"/displayName",schemaPath:"#/properties/displayName/type",keyword:"type",params:{type: "string"},message:"must be string"};
+    if (data.url !== undefined) {
+      if (!(typeof data.url === "string")) {
+        const err8 = {instancePath:instancePath+"/url",schemaPath:"#/properties/url/type",keyword:"type",params:{type: "string"},message:"must be string"};
         if (vErrors === null) {
           vErrors = [err8];
         }
@@ -459,52 +536,15 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
         errors++;
       }
     }
-    if (data.type !== undefined) {
-      if (typeof data.type !== "string") {
-        const err9 = {instancePath:instancePath+"/type",schemaPath:"#/properties/type/type",keyword:"type",params:{type: "string"},message:"must be string"};
+    if (data.data !== undefined) {
+      let data6 = data.data;
+      if (!(data6 && typeof data6 == "object" && !Array.isArray(data6))) {
+        const err9 = {instancePath:instancePath+"/data",schemaPath:"#/properties/data/type",keyword:"type",params:{type: "object"},message:"must be object"};
         if (vErrors === null) {
           vErrors = [err9];
         }
         else {
           vErrors.push(err9);
-        }
-        errors++;
-      }
-    }
-    if (data.url !== undefined) {
-      let data5 = data.url;
-      if (typeof data5 === "string") {
-        if (!(formats0(data5))) {
-          const err10 = {instancePath:instancePath+"/url",schemaPath:"#/properties/url/format",keyword:"format",params:{format: "uri"},message:"must match format \""+"uri"+"\""};
-          if (vErrors === null) {
-            vErrors = [err10];
-          }
-          else {
-            vErrors.push(err10);
-          }
-          errors++;
-        }
-      }
-      else {
-        const err11 = {instancePath:instancePath+"/url",schemaPath:"#/properties/url/type",keyword:"type",params:{type: "string"},message:"must be string"};
-        if (vErrors === null) {
-          vErrors = [err11];
-        }
-        else {
-          vErrors.push(err11);
-        }
-        errors++;
-      }
-    }
-    if (data.data !== undefined) {
-      let data6 = data.data;
-      if (!(data6 && typeof data6 == "object" && !Array.isArray(data6))) {
-        const err12 = {instancePath:instancePath+"/data",schemaPath:"#/properties/data/type",keyword:"type",params:{type: "object"},message:"must be object"};
-        if (vErrors === null) {
-          vErrors = [err12];
-        }
-        else {
-          vErrors.push(err12);
         }
         errors++;
       }
@@ -515,24 +555,24 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
         const len0 = data7.length;
         for (let i0=0; i0<len0; i0++) {
           if (typeof data7[i0] !== "string") {
-            const err13 = {instancePath:instancePath+"/representativeQueries/" + i0,schemaPath:"#/properties/representativeQueries/items/type",keyword:"type",params:{type: "string"},message:"must be string"};
+            const err10 = {instancePath:instancePath+"/representativeQueries/" + i0,schemaPath:"#/properties/representativeQueries/items/type",keyword:"type",params:{type: "string"},message:"must be string"};
             if (vErrors === null) {
-              vErrors = [err13];
+              vErrors = [err10];
             }
             else {
-              vErrors.push(err13);
+              vErrors.push(err10);
             }
             errors++;
           }
         }
       }
       else {
-        const err14 = {instancePath:instancePath+"/representativeQueries",schemaPath:"#/properties/representativeQueries/type",keyword:"type",params:{type: "array"},message:"must be array"};
+        const err11 = {instancePath:instancePath+"/representativeQueries",schemaPath:"#/properties/representativeQueries/type",keyword:"type",params:{type: "array"},message:"must be array"};
         if (vErrors === null) {
-          vErrors = [err14];
+          vErrors = [err11];
         }
         else {
-          vErrors.push(err14);
+          vErrors.push(err11);
         }
         errors++;
       }
@@ -543,7 +583,47 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
         const len1 = data9.length;
         for (let i1=0; i1<len1; i1++) {
           if (typeof data9[i1] !== "string") {
-            const err15 = {instancePath:instancePath+"/capabilities/" + i1,schemaPath:"#/properties/capabilities/items/type",keyword:"type",params:{type: "string"},message:"must be string"};
+            const err12 = {instancePath:instancePath+"/capabilities/" + i1,schemaPath:"#/properties/capabilities/items/type",keyword:"type",params:{type: "string"},message:"must be string"};
+            if (vErrors === null) {
+              vErrors = [err12];
+            }
+            else {
+              vErrors.push(err12);
+            }
+            errors++;
+          }
+        }
+      }
+      else {
+        const err13 = {instancePath:instancePath+"/capabilities",schemaPath:"#/properties/capabilities/type",keyword:"type",params:{type: "array"},message:"must be array"};
+        if (vErrors === null) {
+          vErrors = [err13];
+        }
+        else {
+          vErrors.push(err13);
+        }
+        errors++;
+      }
+    }
+    if (data.description !== undefined) {
+      if (typeof data.description !== "string") {
+        const err14 = {instancePath:instancePath+"/description",schemaPath:"#/properties/description/type",keyword:"type",params:{type: "string"},message:"must be string"};
+        if (vErrors === null) {
+          vErrors = [err14];
+        }
+        else {
+          vErrors.push(err14);
+        }
+        errors++;
+      }
+    }
+    if (data.tags !== undefined) {
+      let data12 = data.tags;
+      if (Array.isArray(data12)) {
+        const len2 = data12.length;
+        for (let i2=0; i2<len2; i2++) {
+          if (typeof data12[i2] !== "string") {
+            const err15 = {instancePath:instancePath+"/tags/" + i2,schemaPath:"#/properties/tags/items/type",keyword:"type",params:{type: "string"},message:"must be string"};
             if (vErrors === null) {
               vErrors = [err15];
             }
@@ -555,7 +635,7 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
         }
       }
       else {
-        const err16 = {instancePath:instancePath+"/capabilities",schemaPath:"#/properties/capabilities/type",keyword:"type",params:{type: "array"},message:"must be array"};
+        const err16 = {instancePath:instancePath+"/tags",schemaPath:"#/properties/tags/type",keyword:"type",params:{type: "array"},message:"must be array"};
         if (vErrors === null) {
           vErrors = [err16];
         }
@@ -565,9 +645,9 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
         errors++;
       }
     }
-    if (data.description !== undefined) {
-      if (typeof data.description !== "string") {
-        const err17 = {instancePath:instancePath+"/description",schemaPath:"#/properties/description/type",keyword:"type",params:{type: "string"},message:"must be string"};
+    if (data.version !== undefined) {
+      if (typeof data.version !== "string") {
+        const err17 = {instancePath:instancePath+"/version",schemaPath:"#/properties/version/type",keyword:"type",params:{type: "string"},message:"must be string"};
         if (vErrors === null) {
           vErrors = [err17];
         }
@@ -577,67 +657,14 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
         errors++;
       }
     }
-    if (data.tags !== undefined) {
-      let data12 = data.tags;
-      if (Array.isArray(data12)) {
-        const len2 = data12.length;
-        for (let i2=0; i2<len2; i2++) {
-          if (typeof data12[i2] !== "string") {
-            const err18 = {instancePath:instancePath+"/tags/" + i2,schemaPath:"#/properties/tags/items/type",keyword:"type",params:{type: "string"},message:"must be string"};
-            if (vErrors === null) {
-              vErrors = [err18];
-            }
-            else {
-              vErrors.push(err18);
-            }
-            errors++;
-          }
-        }
-      }
-      else {
-        const err19 = {instancePath:instancePath+"/tags",schemaPath:"#/properties/tags/type",keyword:"type",params:{type: "array"},message:"must be array"};
-        if (vErrors === null) {
-          vErrors = [err19];
-        }
-        else {
-          vErrors.push(err19);
-        }
-        errors++;
-      }
-    }
-    if (data.version !== undefined) {
-      if (typeof data.version !== "string") {
-        const err20 = {instancePath:instancePath+"/version",schemaPath:"#/properties/version/type",keyword:"type",params:{type: "string"},message:"must be string"};
-        if (vErrors === null) {
-          vErrors = [err20];
-        }
-        else {
-          vErrors.push(err20);
-        }
-        errors++;
-      }
-    }
     if (data.updatedAt !== undefined) {
-      let data15 = data.updatedAt;
-      if (typeof data15 === "string") {
-        if (!(formats4.validate(data15))) {
-          const err21 = {instancePath:instancePath+"/updatedAt",schemaPath:"#/properties/updatedAt/format",keyword:"format",params:{format: "date-time"},message:"must match format \""+"date-time"+"\""};
-          if (vErrors === null) {
-            vErrors = [err21];
-          }
-          else {
-            vErrors.push(err21);
-          }
-          errors++;
-        }
-      }
-      else {
-        const err22 = {instancePath:instancePath+"/updatedAt",schemaPath:"#/properties/updatedAt/type",keyword:"type",params:{type: "string"},message:"must be string"};
+      if (!(typeof data.updatedAt === "string")) {
+        const err18 = {instancePath:instancePath+"/updatedAt",schemaPath:"#/properties/updatedAt/type",keyword:"type",params:{type: "string"},message:"must be string"};
         if (vErrors === null) {
-          vErrors = [err22];
+          vErrors = [err18];
         }
         else {
-          vErrors.push(err22);
+          vErrors.push(err18);
         }
         errors++;
       }
@@ -648,124 +675,184 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
         for (const key0 in data16) {
           let data17 = data16[key0];
           if ((((typeof data17 !== "string") && (!((typeof data17 == "number") && (isFinite(data17))))) && (typeof data17 !== "boolean")) && (data17 !== null)) {
-            const err23 = {instancePath:instancePath+"/metadata/" + key0.replace(/~/g, "~0").replace(/\//g, "~1"),schemaPath:"#/properties/metadata/additionalProperties/type",keyword:"type",params:{type: schema33.properties.metadata.additionalProperties.type},message:"must be string,number,boolean,null"};
+            const err19 = {instancePath:instancePath+"/metadata/" + key0.replace(/~/g, "~0").replace(/\//g, "~1"),schemaPath:"#/properties/metadata/additionalProperties/type",keyword:"type",params:{type: schema33.properties.metadata.additionalProperties.type},message:"must be string,number,boolean,null"};
             if (vErrors === null) {
-              vErrors = [err23];
+              vErrors = [err19];
             }
             else {
-              vErrors.push(err23);
+              vErrors.push(err19);
             }
             errors++;
           }
         }
       }
       else {
-        const err24 = {instancePath:instancePath+"/metadata",schemaPath:"#/properties/metadata/type",keyword:"type",params:{type: "object"},message:"must be object"};
+        const err20 = {instancePath:instancePath+"/metadata",schemaPath:"#/properties/metadata/type",keyword:"type",params:{type: "object"},message:"must be object"};
         if (vErrors === null) {
-          vErrors = [err24];
+          vErrors = [err20];
         }
         else {
-          vErrors.push(err24);
+          vErrors.push(err20);
         }
         errors++;
       }
     }
-    if (data.TrustManifest !== undefined) {
-      let data18 = data.TrustManifest;
-      if (data18 && typeof data18 == "object" && !Array.isArray(data18)) {
-        if (data18.identity === undefined) {
-          const err25 = {instancePath:instancePath+"/TrustManifest",schemaPath:"#/$defs/TrustManifest/required",keyword:"required",params:{missingProperty: "identity"},message:"must have required property '"+"identity"+"'"};
-          if (vErrors === null) {
-            vErrors = [err25];
-          }
-          else {
-            vErrors.push(err25);
-          }
-          errors++;
-        }
-        if (data18.identity !== undefined) {
-          if (typeof data18.identity !== "string") {
-            const err26 = {instancePath:instancePath+"/TrustManifest/identity",schemaPath:"#/$defs/TrustManifest/properties/identity/type",keyword:"type",params:{type: "string"},message:"must be string"};
-            if (vErrors === null) {
-              vErrors = [err26];
+    if (data.trustManifests !== undefined) {
+      let data18 = data.trustManifests;
+      if (Array.isArray(data18)) {
+        const len3 = data18.length;
+        for (let i3=0; i3<len3; i3++) {
+          let data19 = data18[i3];
+          if (data19 && typeof data19 == "object" && !Array.isArray(data19)) {
+            if (data19.contributor === undefined) {
+              const err21 = {instancePath:instancePath+"/trustManifests/" + i3,schemaPath:"#/$defs/TrustManifest/required",keyword:"required",params:{missingProperty: "contributor"},message:"must have required property '"+"contributor"+"'"};
+              if (vErrors === null) {
+                vErrors = [err21];
+              }
+              else {
+                vErrors.push(err21);
+              }
+              errors++;
             }
-            else {
-              vErrors.push(err26);
-            }
-            errors++;
-          }
-        }
-        if (data18.identityType !== undefined) {
-          if (typeof data18.identityType !== "string") {
-            const err27 = {instancePath:instancePath+"/TrustManifest/identityType",schemaPath:"#/$defs/TrustManifest/properties/identityType/type",keyword:"type",params:{type: "string"},message:"must be string"};
-            if (vErrors === null) {
-              vErrors = [err27];
-            }
-            else {
-              vErrors.push(err27);
-            }
-            errors++;
-          }
-        }
-        if (data18.trustSchema !== undefined) {
-          let data21 = data18.trustSchema;
-          if (data21 && typeof data21 == "object" && !Array.isArray(data21)) {
-            if (data21.identifier !== undefined) {
-              if (typeof data21.identifier !== "string") {
-                const err28 = {instancePath:instancePath+"/TrustManifest/trustSchema/identifier",schemaPath:"#/$defs/TrustManifest/properties/trustSchema/properties/identifier/type",keyword:"type",params:{type: "string"},message:"must be string"};
+            for (const key1 in data19) {
+              if (!((((((((key1 === "contributor") || (key1 === "subject")) || (key1 === "signature")) || (key1 === "additionalSignatures")) || (key1 === "trustSchema")) || (key1 === "attestations")) || (key1 === "provenance")) || (key1 === "extensions"))) {
+                const err22 = {instancePath:instancePath+"/trustManifests/" + i3,schemaPath:"#/$defs/TrustManifest/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key1},message:"must NOT have additional properties"};
                 if (vErrors === null) {
-                  vErrors = [err28];
+                  vErrors = [err22];
                 }
                 else {
-                  vErrors.push(err28);
+                  vErrors.push(err22);
                 }
                 errors++;
               }
             }
-            if (data21.version !== undefined) {
-              if (typeof data21.version !== "string") {
-                const err29 = {instancePath:instancePath+"/TrustManifest/trustSchema/version",schemaPath:"#/$defs/TrustManifest/properties/trustSchema/properties/version/type",keyword:"type",params:{type: "string"},message:"must be string"};
+            if (data19.contributor !== undefined) {
+              if (!(typeof data19.contributor === "string")) {
+                const err23 = {instancePath:instancePath+"/trustManifests/" + i3+"/contributor",schemaPath:"#/$defs/TrustManifest/properties/contributor/type",keyword:"type",params:{type: "string"},message:"must be string"};
                 if (vErrors === null) {
-                  vErrors = [err29];
+                  vErrors = [err23];
                 }
                 else {
-                  vErrors.push(err29);
+                  vErrors.push(err23);
                 }
                 errors++;
               }
             }
-            if (data21.governanceUri !== undefined) {
-              let data24 = data21.governanceUri;
-              if (typeof data24 === "string") {
-                if (!(formats0(data24))) {
-                  const err30 = {instancePath:instancePath+"/TrustManifest/trustSchema/governanceUri",schemaPath:"#/$defs/TrustManifest/properties/trustSchema/properties/governanceUri/format",keyword:"format",params:{format: "uri"},message:"must match format \""+"uri"+"\""};
+            if (data19.subject !== undefined) {
+              let data21 = data19.subject;
+              const _errs56 = errors;
+              let valid13 = false;
+              const _errs57 = errors;
+              if (data21 && typeof data21 == "object" && !Array.isArray(data21)) {
+                if (data21.digest === undefined) {
+                  const err24 = {instancePath:instancePath+"/trustManifests/" + i3+"/subject",schemaPath:"#/$defs/TrustManifest/properties/subject/anyOf/0/required",keyword:"required",params:{missingProperty: "digest"},message:"must have required property '"+"digest"+"'"};
                   if (vErrors === null) {
-                    vErrors = [err30];
+                    vErrors = [err24];
                   }
                   else {
-                    vErrors.push(err30);
+                    vErrors.push(err24);
                   }
                   errors++;
                 }
               }
-              else {
-                const err31 = {instancePath:instancePath+"/TrustManifest/trustSchema/governanceUri",schemaPath:"#/$defs/TrustManifest/properties/trustSchema/properties/governanceUri/type",keyword:"type",params:{type: "string"},message:"must be string"};
+              var _valid1 = _errs57 === errors;
+              valid13 = valid13 || _valid1;
+              const _errs58 = errors;
+              if (data21 && typeof data21 == "object" && !Array.isArray(data21)) {
+                if (data21.url === undefined) {
+                  const err25 = {instancePath:instancePath+"/trustManifests/" + i3+"/subject",schemaPath:"#/$defs/TrustManifest/properties/subject/anyOf/1/required",keyword:"required",params:{missingProperty: "url"},message:"must have required property '"+"url"+"'"};
+                  if (vErrors === null) {
+                    vErrors = [err25];
+                  }
+                  else {
+                    vErrors.push(err25);
+                  }
+                  errors++;
+                }
+              }
+              var _valid1 = _errs58 === errors;
+              valid13 = valid13 || _valid1;
+              if (!valid13) {
+                const err26 = {instancePath:instancePath+"/trustManifests/" + i3+"/subject",schemaPath:"#/$defs/TrustManifest/properties/subject/anyOf",keyword:"anyOf",params:{},message:"must match a schema in anyOf"};
                 if (vErrors === null) {
-                  vErrors = [err31];
+                  vErrors = [err26];
                 }
                 else {
-                  vErrors.push(err31);
+                  vErrors.push(err26);
                 }
                 errors++;
               }
-            }
-            if (data21.verificationMethods !== undefined) {
-              let data25 = data21.verificationMethods;
-              if (Array.isArray(data25)) {
-                const len3 = data25.length;
-                for (let i3=0; i3<len3; i3++) {
-                  if (typeof data25[i3] !== "string") {
-                    const err32 = {instancePath:instancePath+"/TrustManifest/trustSchema/verificationMethods/" + i3,schemaPath:"#/$defs/TrustManifest/properties/trustSchema/properties/verificationMethods/items/type",keyword:"type",params:{type: "string"},message:"must be string"};
+              else {
+                errors = _errs56;
+                if (vErrors !== null) {
+                  if (_errs56) {
+                    vErrors.length = _errs56;
+                  }
+                  else {
+                    vErrors = null;
+                  }
+                }
+              }
+              if (data21 && typeof data21 == "object" && !Array.isArray(data21)) {
+                if (data21.identifier === undefined) {
+                  const err27 = {instancePath:instancePath+"/trustManifests/" + i3+"/subject",schemaPath:"#/$defs/TrustManifest/properties/subject/required",keyword:"required",params:{missingProperty: "identifier"},message:"must have required property '"+"identifier"+"'"};
+                  if (vErrors === null) {
+                    vErrors = [err27];
+                  }
+                  else {
+                    vErrors.push(err27);
+                  }
+                  errors++;
+                }
+                if (data21.type === undefined) {
+                  const err28 = {instancePath:instancePath+"/trustManifests/" + i3+"/subject",schemaPath:"#/$defs/TrustManifest/properties/subject/required",keyword:"required",params:{missingProperty: "type"},message:"must have required property '"+"type"+"'"};
+                  if (vErrors === null) {
+                    vErrors = [err28];
+                  }
+                  else {
+                    vErrors.push(err28);
+                  }
+                  errors++;
+                }
+                for (const key2 in data21) {
+                  if (!((((((key2 === "identifier") || (key2 === "type")) || (key2 === "digest")) || (key2 === "url")) || (key2 === "version")) || (key2 === "extensionDigests"))) {
+                    const err29 = {instancePath:instancePath+"/trustManifests/" + i3+"/subject",schemaPath:"#/$defs/TrustManifest/properties/subject/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key2},message:"must NOT have additional properties"};
+                    if (vErrors === null) {
+                      vErrors = [err29];
+                    }
+                    else {
+                      vErrors.push(err29);
+                    }
+                    errors++;
+                  }
+                }
+                if (data21.identifier !== undefined) {
+                  if (typeof data21.identifier !== "string") {
+                    const err30 = {instancePath:instancePath+"/trustManifests/" + i3+"/subject/identifier",schemaPath:"#/$defs/TrustManifest/properties/subject/properties/identifier/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                    if (vErrors === null) {
+                      vErrors = [err30];
+                    }
+                    else {
+                      vErrors.push(err30);
+                    }
+                    errors++;
+                  }
+                }
+                if (data21.type !== undefined) {
+                  if (typeof data21.type !== "string") {
+                    const err31 = {instancePath:instancePath+"/trustManifests/" + i3+"/subject/type",schemaPath:"#/$defs/TrustManifest/properties/subject/properties/type/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                    if (vErrors === null) {
+                      vErrors = [err31];
+                    }
+                    else {
+                      vErrors.push(err31);
+                    }
+                    errors++;
+                  }
+                }
+                if (data21.digest !== undefined) {
+                  if (typeof data21.digest !== "string") {
+                    const err32 = {instancePath:instancePath+"/trustManifests/" + i3+"/subject/digest",schemaPath:"#/$defs/TrustManifest/properties/subject/properties/digest/type",keyword:"type",params:{type: "string"},message:"must be string"};
                     if (vErrors === null) {
                       vErrors = [err32];
                     }
@@ -775,172 +862,163 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
                     errors++;
                   }
                 }
-              }
-              else {
-                const err33 = {instancePath:instancePath+"/TrustManifest/trustSchema/verificationMethods",schemaPath:"#/$defs/TrustManifest/properties/trustSchema/properties/verificationMethods/type",keyword:"type",params:{type: "array"},message:"must be array"};
-                if (vErrors === null) {
-                  vErrors = [err33];
-                }
-                else {
-                  vErrors.push(err33);
-                }
-                errors++;
-              }
-            }
-          }
-          else {
-            const err34 = {instancePath:instancePath+"/TrustManifest/trustSchema",schemaPath:"#/$defs/TrustManifest/properties/trustSchema/type",keyword:"type",params:{type: "object"},message:"must be object"};
-            if (vErrors === null) {
-              vErrors = [err34];
-            }
-            else {
-              vErrors.push(err34);
-            }
-            errors++;
-          }
-        }
-        if (data18.attestations !== undefined) {
-          let data27 = data18.attestations;
-          if (Array.isArray(data27)) {
-            const len4 = data27.length;
-            for (let i4=0; i4<len4; i4++) {
-              let data28 = data27[i4];
-              if (data28 && typeof data28 == "object" && !Array.isArray(data28)) {
-                if (data28.type === undefined) {
-                  const err35 = {instancePath:instancePath+"/TrustManifest/attestations/" + i4,schemaPath:"#/$defs/TrustManifest/properties/attestations/items/required",keyword:"required",params:{missingProperty: "type"},message:"must have required property '"+"type"+"'"};
-                  if (vErrors === null) {
-                    vErrors = [err35];
-                  }
-                  else {
-                    vErrors.push(err35);
-                  }
-                  errors++;
-                }
-                if (data28.uri === undefined) {
-                  const err36 = {instancePath:instancePath+"/TrustManifest/attestations/" + i4,schemaPath:"#/$defs/TrustManifest/properties/attestations/items/required",keyword:"required",params:{missingProperty: "uri"},message:"must have required property '"+"uri"+"'"};
-                  if (vErrors === null) {
-                    vErrors = [err36];
-                  }
-                  else {
-                    vErrors.push(err36);
-                  }
-                  errors++;
-                }
-                if (data28.type !== undefined) {
-                  if (typeof data28.type !== "string") {
-                    const err37 = {instancePath:instancePath+"/TrustManifest/attestations/" + i4+"/type",schemaPath:"#/$defs/TrustManifest/properties/attestations/items/properties/type/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                if (data21.url !== undefined) {
+                  if (!(typeof data21.url === "string")) {
+                    const err33 = {instancePath:instancePath+"/trustManifests/" + i3+"/subject/url",schemaPath:"#/$defs/TrustManifest/properties/subject/properties/url/type",keyword:"type",params:{type: "string"},message:"must be string"};
                     if (vErrors === null) {
-                      vErrors = [err37];
+                      vErrors = [err33];
                     }
                     else {
-                      vErrors.push(err37);
+                      vErrors.push(err33);
                     }
                     errors++;
                   }
                 }
-                if (data28.uri !== undefined) {
-                  let data30 = data28.uri;
-                  if (typeof data30 === "string") {
-                    if (!(formats0(data30))) {
-                      const err38 = {instancePath:instancePath+"/TrustManifest/attestations/" + i4+"/uri",schemaPath:"#/$defs/TrustManifest/properties/attestations/items/properties/uri/format",keyword:"format",params:{format: "uri"},message:"must match format \""+"uri"+"\""};
-                      if (vErrors === null) {
-                        vErrors = [err38];
+                if (data21.version !== undefined) {
+                  if (typeof data21.version !== "string") {
+                    const err34 = {instancePath:instancePath+"/trustManifests/" + i3+"/subject/version",schemaPath:"#/$defs/TrustManifest/properties/subject/properties/version/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                    if (vErrors === null) {
+                      vErrors = [err34];
+                    }
+                    else {
+                      vErrors.push(err34);
+                    }
+                    errors++;
+                  }
+                }
+                if (data21.extensionDigests !== undefined) {
+                  let data27 = data21.extensionDigests;
+                  if (data27 && typeof data27 == "object" && !Array.isArray(data27)) {
+                    for (const key3 in data27) {
+                      if (typeof data27[key3] !== "string") {
+                        const err35 = {instancePath:instancePath+"/trustManifests/" + i3+"/subject/extensionDigests/" + key3.replace(/~/g, "~0").replace(/\//g, "~1"),schemaPath:"#/$defs/TrustManifest/properties/subject/properties/extensionDigests/additionalProperties/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                        if (vErrors === null) {
+                          vErrors = [err35];
+                        }
+                        else {
+                          vErrors.push(err35);
+                        }
+                        errors++;
                       }
-                      else {
-                        vErrors.push(err38);
-                      }
-                      errors++;
                     }
                   }
                   else {
-                    const err39 = {instancePath:instancePath+"/TrustManifest/attestations/" + i4+"/uri",schemaPath:"#/$defs/TrustManifest/properties/attestations/items/properties/uri/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                    const err36 = {instancePath:instancePath+"/trustManifests/" + i3+"/subject/extensionDigests",schemaPath:"#/$defs/TrustManifest/properties/subject/properties/extensionDigests/type",keyword:"type",params:{type: "object"},message:"must be object"};
                     if (vErrors === null) {
-                      vErrors = [err39];
+                      vErrors = [err36];
                     }
                     else {
-                      vErrors.push(err39);
-                    }
-                    errors++;
-                  }
-                }
-                if (data28.mediaType !== undefined) {
-                  if (typeof data28.mediaType !== "string") {
-                    const err40 = {instancePath:instancePath+"/TrustManifest/attestations/" + i4+"/mediaType",schemaPath:"#/$defs/TrustManifest/properties/attestations/items/properties/mediaType/type",keyword:"type",params:{type: "string"},message:"must be string"};
-                    if (vErrors === null) {
-                      vErrors = [err40];
-                    }
-                    else {
-                      vErrors.push(err40);
-                    }
-                    errors++;
-                  }
-                }
-                if (data28.digest !== undefined) {
-                  if (typeof data28.digest !== "string") {
-                    const err41 = {instancePath:instancePath+"/TrustManifest/attestations/" + i4+"/digest",schemaPath:"#/$defs/TrustManifest/properties/attestations/items/properties/digest/type",keyword:"type",params:{type: "string"},message:"must be string"};
-                    if (vErrors === null) {
-                      vErrors = [err41];
-                    }
-                    else {
-                      vErrors.push(err41);
+                      vErrors.push(err36);
                     }
                     errors++;
                   }
                 }
               }
               else {
-                const err42 = {instancePath:instancePath+"/TrustManifest/attestations/" + i4,schemaPath:"#/$defs/TrustManifest/properties/attestations/items/type",keyword:"type",params:{type: "object"},message:"must be object"};
+                const err37 = {instancePath:instancePath+"/trustManifests/" + i3+"/subject",schemaPath:"#/$defs/TrustManifest/properties/subject/type",keyword:"type",params:{type: "object"},message:"must be object"};
                 if (vErrors === null) {
-                  vErrors = [err42];
+                  vErrors = [err37];
                 }
                 else {
-                  vErrors.push(err42);
+                  vErrors.push(err37);
                 }
                 errors++;
               }
             }
-          }
-          else {
-            const err43 = {instancePath:instancePath+"/TrustManifest/attestations",schemaPath:"#/$defs/TrustManifest/properties/attestations/type",keyword:"type",params:{type: "array"},message:"must be array"};
-            if (vErrors === null) {
-              vErrors = [err43];
-            }
-            else {
-              vErrors.push(err43);
-            }
-            errors++;
-          }
-        }
-        if (data18.provenance !== undefined) {
-          let data33 = data18.provenance;
-          if (Array.isArray(data33)) {
-            const len5 = data33.length;
-            for (let i5=0; i5<len5; i5++) {
-              let data34 = data33[i5];
-              if (data34 && typeof data34 == "object" && !Array.isArray(data34)) {
-                if (data34.relation === undefined) {
-                  const err44 = {instancePath:instancePath+"/TrustManifest/provenance/" + i5,schemaPath:"#/$defs/TrustManifest/properties/provenance/items/required",keyword:"required",params:{missingProperty: "relation"},message:"must have required property '"+"relation"+"'"};
+            if (data19.signature !== undefined) {
+              let data29 = data19.signature;
+              if (data29 && typeof data29 == "object" && !Array.isArray(data29)) {
+                if (data29.signer === undefined) {
+                  const err38 = {instancePath:instancePath+"/trustManifests/" + i3+"/signature",schemaPath:"#/$defs/TrustManifest/properties/signature/required",keyword:"required",params:{missingProperty: "signer"},message:"must have required property '"+"signer"+"'"};
                   if (vErrors === null) {
-                    vErrors = [err44];
+                    vErrors = [err38];
                   }
                   else {
-                    vErrors.push(err44);
+                    vErrors.push(err38);
                   }
                   errors++;
                 }
-                if (data34.sourceId === undefined) {
-                  const err45 = {instancePath:instancePath+"/TrustManifest/provenance/" + i5,schemaPath:"#/$defs/TrustManifest/properties/provenance/items/required",keyword:"required",params:{missingProperty: "sourceId"},message:"must have required property '"+"sourceId"+"'"};
+                if (data29.profile === undefined) {
+                  const err39 = {instancePath:instancePath+"/trustManifests/" + i3+"/signature",schemaPath:"#/$defs/TrustManifest/properties/signature/required",keyword:"required",params:{missingProperty: "profile"},message:"must have required property '"+"profile"+"'"};
                   if (vErrors === null) {
-                    vErrors = [err45];
+                    vErrors = [err39];
                   }
                   else {
-                    vErrors.push(err45);
+                    vErrors.push(err39);
                   }
                   errors++;
                 }
-                if (data34.relation !== undefined) {
-                  if (typeof data34.relation !== "string") {
-                    const err46 = {instancePath:instancePath+"/TrustManifest/provenance/" + i5+"/relation",schemaPath:"#/$defs/TrustManifest/properties/provenance/items/properties/relation/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                if (data29.issuedAt === undefined) {
+                  const err40 = {instancePath:instancePath+"/trustManifests/" + i3+"/signature",schemaPath:"#/$defs/TrustManifest/properties/signature/required",keyword:"required",params:{missingProperty: "issuedAt"},message:"must have required property '"+"issuedAt"+"'"};
+                  if (vErrors === null) {
+                    vErrors = [err40];
+                  }
+                  else {
+                    vErrors.push(err40);
+                  }
+                  errors++;
+                }
+                if (data29.jws === undefined) {
+                  const err41 = {instancePath:instancePath+"/trustManifests/" + i3+"/signature",schemaPath:"#/$defs/TrustManifest/properties/signature/required",keyword:"required",params:{missingProperty: "jws"},message:"must have required property '"+"jws"+"'"};
+                  if (vErrors === null) {
+                    vErrors = [err41];
+                  }
+                  else {
+                    vErrors.push(err41);
+                  }
+                  errors++;
+                }
+                for (const key4 in data29) {
+                  if (!(((((key4 === "signer") || (key4 === "profile")) || (key4 === "issuedAt")) || (key4 === "expiresAt")) || (key4 === "jws"))) {
+                    const err42 = {instancePath:instancePath+"/trustManifests/" + i3+"/signature",schemaPath:"#/$defs/TrustManifest/properties/signature/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key4},message:"must NOT have additional properties"};
+                    if (vErrors === null) {
+                      vErrors = [err42];
+                    }
+                    else {
+                      vErrors.push(err42);
+                    }
+                    errors++;
+                  }
+                }
+                if (data29.signer !== undefined) {
+                  if (typeof data29.signer !== "string") {
+                    const err43 = {instancePath:instancePath+"/trustManifests/" + i3+"/signature/signer",schemaPath:"#/$defs/TrustManifest/properties/signature/properties/signer/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                    if (vErrors === null) {
+                      vErrors = [err43];
+                    }
+                    else {
+                      vErrors.push(err43);
+                    }
+                    errors++;
+                  }
+                }
+                if (data29.profile !== undefined) {
+                  if (typeof data29.profile !== "string") {
+                    const err44 = {instancePath:instancePath+"/trustManifests/" + i3+"/signature/profile",schemaPath:"#/$defs/TrustManifest/properties/signature/properties/profile/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                    if (vErrors === null) {
+                      vErrors = [err44];
+                    }
+                    else {
+                      vErrors.push(err44);
+                    }
+                    errors++;
+                  }
+                }
+                if (data29.issuedAt !== undefined) {
+                  if (!(typeof data29.issuedAt === "string")) {
+                    const err45 = {instancePath:instancePath+"/trustManifests/" + i3+"/signature/issuedAt",schemaPath:"#/$defs/TrustManifest/properties/signature/properties/issuedAt/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                    if (vErrors === null) {
+                      vErrors = [err45];
+                    }
+                    else {
+                      vErrors.push(err45);
+                    }
+                    errors++;
+                  }
+                }
+                if (data29.expiresAt !== undefined) {
+                  if (!(typeof data29.expiresAt === "string")) {
+                    const err46 = {instancePath:instancePath+"/trustManifests/" + i3+"/signature/expiresAt",schemaPath:"#/$defs/TrustManifest/properties/signature/properties/expiresAt/type",keyword:"type",params:{type: "string"},message:"must be string"};
                     if (vErrors === null) {
                       vErrors = [err46];
                     }
@@ -950,9 +1028,9 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
                     errors++;
                   }
                 }
-                if (data34.sourceId !== undefined) {
-                  if (typeof data34.sourceId !== "string") {
-                    const err47 = {instancePath:instancePath+"/TrustManifest/provenance/" + i5+"/sourceId",schemaPath:"#/$defs/TrustManifest/properties/provenance/items/properties/sourceId/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                if (data29.jws !== undefined) {
+                  if (typeof data29.jws !== "string") {
+                    const err47 = {instancePath:instancePath+"/trustManifests/" + i3+"/signature/jws",schemaPath:"#/$defs/TrustManifest/properties/signature/properties/jws/type",keyword:"type",params:{type: "string"},message:"must be string"};
                     if (vErrors === null) {
                       vErrors = [err47];
                     }
@@ -962,74 +1040,445 @@ function validate22(data, {instancePath="", parentData, parentDataProperty, root
                     errors++;
                   }
                 }
-                if (data34.sourceDigest !== undefined) {
-                  if (typeof data34.sourceDigest !== "string") {
-                    const err48 = {instancePath:instancePath+"/TrustManifest/provenance/" + i5+"/sourceDigest",schemaPath:"#/$defs/TrustManifest/properties/provenance/items/properties/sourceDigest/type",keyword:"type",params:{type: "string"},message:"must be string"};
+              }
+              else {
+                const err48 = {instancePath:instancePath+"/trustManifests/" + i3+"/signature",schemaPath:"#/$defs/TrustManifest/properties/signature/type",keyword:"type",params:{type: "object"},message:"must be object"};
+                if (vErrors === null) {
+                  vErrors = [err48];
+                }
+                else {
+                  vErrors.push(err48);
+                }
+                errors++;
+              }
+            }
+            if (data19.trustSchema !== undefined) {
+              let data35 = data19.trustSchema;
+              if (data35 && typeof data35 == "object" && !Array.isArray(data35)) {
+                if (data35.identifier === undefined) {
+                  const err49 = {instancePath:instancePath+"/trustManifests/" + i3+"/trustSchema",schemaPath:"#/$defs/TrustManifest/properties/trustSchema/required",keyword:"required",params:{missingProperty: "identifier"},message:"must have required property '"+"identifier"+"'"};
+                  if (vErrors === null) {
+                    vErrors = [err49];
+                  }
+                  else {
+                    vErrors.push(err49);
+                  }
+                  errors++;
+                }
+                if (data35.version === undefined) {
+                  const err50 = {instancePath:instancePath+"/trustManifests/" + i3+"/trustSchema",schemaPath:"#/$defs/TrustManifest/properties/trustSchema/required",keyword:"required",params:{missingProperty: "version"},message:"must have required property '"+"version"+"'"};
+                  if (vErrors === null) {
+                    vErrors = [err50];
+                  }
+                  else {
+                    vErrors.push(err50);
+                  }
+                  errors++;
+                }
+                for (const key5 in data35) {
+                  if (!((((key5 === "identifier") || (key5 === "version")) || (key5 === "governanceUri")) || (key5 === "verificationMethods"))) {
+                    const err51 = {instancePath:instancePath+"/trustManifests/" + i3+"/trustSchema",schemaPath:"#/$defs/TrustManifest/properties/trustSchema/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key5},message:"must NOT have additional properties"};
                     if (vErrors === null) {
-                      vErrors = [err48];
+                      vErrors = [err51];
                     }
                     else {
-                      vErrors.push(err48);
+                      vErrors.push(err51);
+                    }
+                    errors++;
+                  }
+                }
+                if (data35.identifier !== undefined) {
+                  if (typeof data35.identifier !== "string") {
+                    const err52 = {instancePath:instancePath+"/trustManifests/" + i3+"/trustSchema/identifier",schemaPath:"#/$defs/TrustManifest/properties/trustSchema/properties/identifier/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                    if (vErrors === null) {
+                      vErrors = [err52];
+                    }
+                    else {
+                      vErrors.push(err52);
+                    }
+                    errors++;
+                  }
+                }
+                if (data35.version !== undefined) {
+                  if (typeof data35.version !== "string") {
+                    const err53 = {instancePath:instancePath+"/trustManifests/" + i3+"/trustSchema/version",schemaPath:"#/$defs/TrustManifest/properties/trustSchema/properties/version/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                    if (vErrors === null) {
+                      vErrors = [err53];
+                    }
+                    else {
+                      vErrors.push(err53);
+                    }
+                    errors++;
+                  }
+                }
+                if (data35.governanceUri !== undefined) {
+                  if (!(typeof data35.governanceUri === "string")) {
+                    const err54 = {instancePath:instancePath+"/trustManifests/" + i3+"/trustSchema/governanceUri",schemaPath:"#/$defs/TrustManifest/properties/trustSchema/properties/governanceUri/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                    if (vErrors === null) {
+                      vErrors = [err54];
+                    }
+                    else {
+                      vErrors.push(err54);
+                    }
+                    errors++;
+                  }
+                }
+                if (data35.verificationMethods !== undefined) {
+                  let data39 = data35.verificationMethods;
+                  if (Array.isArray(data39)) {
+                    const len4 = data39.length;
+                    for (let i4=0; i4<len4; i4++) {
+                      if (typeof data39[i4] !== "string") {
+                        const err55 = {instancePath:instancePath+"/trustManifests/" + i3+"/trustSchema/verificationMethods/" + i4,schemaPath:"#/$defs/TrustManifest/properties/trustSchema/properties/verificationMethods/items/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                        if (vErrors === null) {
+                          vErrors = [err55];
+                        }
+                        else {
+                          vErrors.push(err55);
+                        }
+                        errors++;
+                      }
+                    }
+                  }
+                  else {
+                    const err56 = {instancePath:instancePath+"/trustManifests/" + i3+"/trustSchema/verificationMethods",schemaPath:"#/$defs/TrustManifest/properties/trustSchema/properties/verificationMethods/type",keyword:"type",params:{type: "array"},message:"must be array"};
+                    if (vErrors === null) {
+                      vErrors = [err56];
+                    }
+                    else {
+                      vErrors.push(err56);
                     }
                     errors++;
                   }
                 }
               }
               else {
-                const err49 = {instancePath:instancePath+"/TrustManifest/provenance/" + i5,schemaPath:"#/$defs/TrustManifest/properties/provenance/items/type",keyword:"type",params:{type: "object"},message:"must be object"};
+                const err57 = {instancePath:instancePath+"/trustManifests/" + i3+"/trustSchema",schemaPath:"#/$defs/TrustManifest/properties/trustSchema/type",keyword:"type",params:{type: "object"},message:"must be object"};
                 if (vErrors === null) {
-                  vErrors = [err49];
+                  vErrors = [err57];
                 }
                 else {
-                  vErrors.push(err49);
+                  vErrors.push(err57);
+                }
+                errors++;
+              }
+            }
+            if (data19.attestations !== undefined) {
+              let data41 = data19.attestations;
+              if (Array.isArray(data41)) {
+                const len5 = data41.length;
+                for (let i5=0; i5<len5; i5++) {
+                  let data42 = data41[i5];
+                  if (data42 && typeof data42 == "object" && !Array.isArray(data42)) {
+                    if (data42.type === undefined) {
+                      const err58 = {instancePath:instancePath+"/trustManifests/" + i3+"/attestations/" + i5,schemaPath:"#/$defs/TrustManifest/properties/attestations/items/required",keyword:"required",params:{missingProperty: "type"},message:"must have required property '"+"type"+"'"};
+                      if (vErrors === null) {
+                        vErrors = [err58];
+                      }
+                      else {
+                        vErrors.push(err58);
+                      }
+                      errors++;
+                    }
+                    if (data42.uri === undefined) {
+                      const err59 = {instancePath:instancePath+"/trustManifests/" + i3+"/attestations/" + i5,schemaPath:"#/$defs/TrustManifest/properties/attestations/items/required",keyword:"required",params:{missingProperty: "uri"},message:"must have required property '"+"uri"+"'"};
+                      if (vErrors === null) {
+                        vErrors = [err59];
+                      }
+                      else {
+                        vErrors.push(err59);
+                      }
+                      errors++;
+                    }
+                    for (const key6 in data42) {
+                      if (!(((((key6 === "type") || (key6 === "uri")) || (key6 === "digest")) || (key6 === "size")) || (key6 === "description"))) {
+                        const err60 = {instancePath:instancePath+"/trustManifests/" + i3+"/attestations/" + i5,schemaPath:"#/$defs/TrustManifest/properties/attestations/items/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key6},message:"must NOT have additional properties"};
+                        if (vErrors === null) {
+                          vErrors = [err60];
+                        }
+                        else {
+                          vErrors.push(err60);
+                        }
+                        errors++;
+                      }
+                    }
+                    if (data42.type !== undefined) {
+                      if (typeof data42.type !== "string") {
+                        const err61 = {instancePath:instancePath+"/trustManifests/" + i3+"/attestations/" + i5+"/type",schemaPath:"#/$defs/TrustManifest/properties/attestations/items/properties/type/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                        if (vErrors === null) {
+                          vErrors = [err61];
+                        }
+                        else {
+                          vErrors.push(err61);
+                        }
+                        errors++;
+                      }
+                    }
+                    if (data42.uri !== undefined) {
+                      if (!(typeof data42.uri === "string")) {
+                        const err62 = {instancePath:instancePath+"/trustManifests/" + i3+"/attestations/" + i5+"/uri",schemaPath:"#/$defs/TrustManifest/properties/attestations/items/properties/uri/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                        if (vErrors === null) {
+                          vErrors = [err62];
+                        }
+                        else {
+                          vErrors.push(err62);
+                        }
+                        errors++;
+                      }
+                    }
+                    if (data42.digest !== undefined) {
+                      if (typeof data42.digest !== "string") {
+                        const err63 = {instancePath:instancePath+"/trustManifests/" + i3+"/attestations/" + i5+"/digest",schemaPath:"#/$defs/TrustManifest/properties/attestations/items/properties/digest/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                        if (vErrors === null) {
+                          vErrors = [err63];
+                        }
+                        else {
+                          vErrors.push(err63);
+                        }
+                        errors++;
+                      }
+                    }
+                    if (data42.size !== undefined) {
+                      let data46 = data42.size;
+                      if (!(((typeof data46 == "number") && (!(data46 % 1) && !isNaN(data46))) && (isFinite(data46)))) {
+                        const err64 = {instancePath:instancePath+"/trustManifests/" + i3+"/attestations/" + i5+"/size",schemaPath:"#/$defs/TrustManifest/properties/attestations/items/properties/size/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+                        if (vErrors === null) {
+                          vErrors = [err64];
+                        }
+                        else {
+                          vErrors.push(err64);
+                        }
+                        errors++;
+                      }
+                      if ((typeof data46 == "number") && (isFinite(data46))) {
+                        if (data46 < 0 || isNaN(data46)) {
+                          const err65 = {instancePath:instancePath+"/trustManifests/" + i3+"/attestations/" + i5+"/size",schemaPath:"#/$defs/TrustManifest/properties/attestations/items/properties/size/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+                          if (vErrors === null) {
+                            vErrors = [err65];
+                          }
+                          else {
+                            vErrors.push(err65);
+                          }
+                          errors++;
+                        }
+                      }
+                    }
+                    if (data42.description !== undefined) {
+                      if (typeof data42.description !== "string") {
+                        const err66 = {instancePath:instancePath+"/trustManifests/" + i3+"/attestations/" + i5+"/description",schemaPath:"#/$defs/TrustManifest/properties/attestations/items/properties/description/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                        if (vErrors === null) {
+                          vErrors = [err66];
+                        }
+                        else {
+                          vErrors.push(err66);
+                        }
+                        errors++;
+                      }
+                    }
+                  }
+                  else {
+                    const err67 = {instancePath:instancePath+"/trustManifests/" + i3+"/attestations/" + i5,schemaPath:"#/$defs/TrustManifest/properties/attestations/items/type",keyword:"type",params:{type: "object"},message:"must be object"};
+                    if (vErrors === null) {
+                      vErrors = [err67];
+                    }
+                    else {
+                      vErrors.push(err67);
+                    }
+                    errors++;
+                  }
+                }
+              }
+              else {
+                const err68 = {instancePath:instancePath+"/trustManifests/" + i3+"/attestations",schemaPath:"#/$defs/TrustManifest/properties/attestations/type",keyword:"type",params:{type: "array"},message:"must be array"};
+                if (vErrors === null) {
+                  vErrors = [err68];
+                }
+                else {
+                  vErrors.push(err68);
+                }
+                errors++;
+              }
+            }
+            if (data19.provenance !== undefined) {
+              let data48 = data19.provenance;
+              if (Array.isArray(data48)) {
+                const len6 = data48.length;
+                for (let i6=0; i6<len6; i6++) {
+                  let data49 = data48[i6];
+                  if (data49 && typeof data49 == "object" && !Array.isArray(data49)) {
+                    if (data49.relation === undefined) {
+                      const err69 = {instancePath:instancePath+"/trustManifests/" + i3+"/provenance/" + i6,schemaPath:"#/$defs/TrustManifest/properties/provenance/items/required",keyword:"required",params:{missingProperty: "relation"},message:"must have required property '"+"relation"+"'"};
+                      if (vErrors === null) {
+                        vErrors = [err69];
+                      }
+                      else {
+                        vErrors.push(err69);
+                      }
+                      errors++;
+                    }
+                    if (data49.sourceId === undefined) {
+                      const err70 = {instancePath:instancePath+"/trustManifests/" + i3+"/provenance/" + i6,schemaPath:"#/$defs/TrustManifest/properties/provenance/items/required",keyword:"required",params:{missingProperty: "sourceId"},message:"must have required property '"+"sourceId"+"'"};
+                      if (vErrors === null) {
+                        vErrors = [err70];
+                      }
+                      else {
+                        vErrors.push(err70);
+                      }
+                      errors++;
+                    }
+                    for (const key7 in data49) {
+                      if (!((((((key7 === "relation") || (key7 === "sourceId")) || (key7 === "sourceDigest")) || (key7 === "registryUri")) || (key7 === "statementUri")) || (key7 === "signatureRef"))) {
+                        const err71 = {instancePath:instancePath+"/trustManifests/" + i3+"/provenance/" + i6,schemaPath:"#/$defs/TrustManifest/properties/provenance/items/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key7},message:"must NOT have additional properties"};
+                        if (vErrors === null) {
+                          vErrors = [err71];
+                        }
+                        else {
+                          vErrors.push(err71);
+                        }
+                        errors++;
+                      }
+                    }
+                    if (data49.relation !== undefined) {
+                      if (typeof data49.relation !== "string") {
+                        const err72 = {instancePath:instancePath+"/trustManifests/" + i3+"/provenance/" + i6+"/relation",schemaPath:"#/$defs/TrustManifest/properties/provenance/items/properties/relation/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                        if (vErrors === null) {
+                          vErrors = [err72];
+                        }
+                        else {
+                          vErrors.push(err72);
+                        }
+                        errors++;
+                      }
+                    }
+                    if (data49.sourceId !== undefined) {
+                      if (typeof data49.sourceId !== "string") {
+                        const err73 = {instancePath:instancePath+"/trustManifests/" + i3+"/provenance/" + i6+"/sourceId",schemaPath:"#/$defs/TrustManifest/properties/provenance/items/properties/sourceId/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                        if (vErrors === null) {
+                          vErrors = [err73];
+                        }
+                        else {
+                          vErrors.push(err73);
+                        }
+                        errors++;
+                      }
+                    }
+                    if (data49.sourceDigest !== undefined) {
+                      if (typeof data49.sourceDigest !== "string") {
+                        const err74 = {instancePath:instancePath+"/trustManifests/" + i3+"/provenance/" + i6+"/sourceDigest",schemaPath:"#/$defs/TrustManifest/properties/provenance/items/properties/sourceDigest/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                        if (vErrors === null) {
+                          vErrors = [err74];
+                        }
+                        else {
+                          vErrors.push(err74);
+                        }
+                        errors++;
+                      }
+                    }
+                    if (data49.registryUri !== undefined) {
+                      if (!(typeof data49.registryUri === "string")) {
+                        const err75 = {instancePath:instancePath+"/trustManifests/" + i3+"/provenance/" + i6+"/registryUri",schemaPath:"#/$defs/TrustManifest/properties/provenance/items/properties/registryUri/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                        if (vErrors === null) {
+                          vErrors = [err75];
+                        }
+                        else {
+                          vErrors.push(err75);
+                        }
+                        errors++;
+                      }
+                    }
+                    if (data49.statementUri !== undefined) {
+                      if (!(typeof data49.statementUri === "string")) {
+                        const err76 = {instancePath:instancePath+"/trustManifests/" + i3+"/provenance/" + i6+"/statementUri",schemaPath:"#/$defs/TrustManifest/properties/provenance/items/properties/statementUri/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                        if (vErrors === null) {
+                          vErrors = [err76];
+                        }
+                        else {
+                          vErrors.push(err76);
+                        }
+                        errors++;
+                      }
+                    }
+                    if (data49.signatureRef !== undefined) {
+                      if (typeof data49.signatureRef !== "string") {
+                        const err77 = {instancePath:instancePath+"/trustManifests/" + i3+"/provenance/" + i6+"/signatureRef",schemaPath:"#/$defs/TrustManifest/properties/provenance/items/properties/signatureRef/type",keyword:"type",params:{type: "string"},message:"must be string"};
+                        if (vErrors === null) {
+                          vErrors = [err77];
+                        }
+                        else {
+                          vErrors.push(err77);
+                        }
+                        errors++;
+                      }
+                    }
+                  }
+                  else {
+                    const err78 = {instancePath:instancePath+"/trustManifests/" + i3+"/provenance/" + i6,schemaPath:"#/$defs/TrustManifest/properties/provenance/items/type",keyword:"type",params:{type: "object"},message:"must be object"};
+                    if (vErrors === null) {
+                      vErrors = [err78];
+                    }
+                    else {
+                      vErrors.push(err78);
+                    }
+                    errors++;
+                  }
+                }
+              }
+              else {
+                const err79 = {instancePath:instancePath+"/trustManifests/" + i3+"/provenance",schemaPath:"#/$defs/TrustManifest/properties/provenance/type",keyword:"type",params:{type: "array"},message:"must be array"};
+                if (vErrors === null) {
+                  vErrors = [err79];
+                }
+                else {
+                  vErrors.push(err79);
+                }
+                errors++;
+              }
+            }
+            if (data19.extensions !== undefined) {
+              let data56 = data19.extensions;
+              if (!(data56 && typeof data56 == "object" && !Array.isArray(data56))) {
+                const err80 = {instancePath:instancePath+"/trustManifests/" + i3+"/extensions",schemaPath:"#/$defs/TrustManifest/properties/extensions/type",keyword:"type",params:{type: "object"},message:"must be object"};
+                if (vErrors === null) {
+                  vErrors = [err80];
+                }
+                else {
+                  vErrors.push(err80);
                 }
                 errors++;
               }
             }
           }
           else {
-            const err50 = {instancePath:instancePath+"/TrustManifest/provenance",schemaPath:"#/$defs/TrustManifest/properties/provenance/type",keyword:"type",params:{type: "array"},message:"must be array"};
+            const err81 = {instancePath:instancePath+"/trustManifests/" + i3,schemaPath:"#/$defs/TrustManifest/type",keyword:"type",params:{type: "object"},message:"must be object"};
             if (vErrors === null) {
-              vErrors = [err50];
+              vErrors = [err81];
             }
             else {
-              vErrors.push(err50);
-            }
-            errors++;
-          }
-        }
-        if (data18.signature !== undefined) {
-          if (typeof data18.signature !== "string") {
-            const err51 = {instancePath:instancePath+"/TrustManifest/signature",schemaPath:"#/$defs/TrustManifest/properties/signature/type",keyword:"type",params:{type: "string"},message:"must be string"};
-            if (vErrors === null) {
-              vErrors = [err51];
-            }
-            else {
-              vErrors.push(err51);
+              vErrors.push(err81);
             }
             errors++;
           }
         }
       }
       else {
-        const err52 = {instancePath:instancePath+"/TrustManifest",schemaPath:"#/$defs/TrustManifest/type",keyword:"type",params:{type: "object"},message:"must be object"};
+        const err82 = {instancePath:instancePath+"/trustManifests",schemaPath:"#/properties/trustManifests/type",keyword:"type",params:{type: "array"},message:"must be array"};
         if (vErrors === null) {
-          vErrors = [err52];
+          vErrors = [err82];
         }
         else {
-          vErrors.push(err52);
+          vErrors.push(err82);
         }
         errors++;
       }
     }
   }
   else {
-    const err53 = {instancePath,schemaPath:"#/type",keyword:"type",params:{type: "object"},message:"must be object"};
+    const err83 = {instancePath,schemaPath:"#/type",keyword:"type",params:{type: "object"},message:"must be object"};
     if (vErrors === null) {
-      vErrors = [err53];
+      vErrors = [err83];
     }
     else {
-      vErrors.push(err53);
+      vErrors.push(err83);
     }
     errors++;
   }
@@ -1204,23 +1653,13 @@ function validate21(data, {instancePath="", parentData, parentDataProperty, root
       }
       errors++;
     }
-    if (data.displayName === undefined) {
-      const err8 = {instancePath,schemaPath:"#/required",keyword:"required",params:{missingProperty: "displayName"},message:"must have required property '"+"displayName"+"'"};
+    if (data.type === undefined) {
+      const err8 = {instancePath,schemaPath:"#/required",keyword:"required",params:{missingProperty: "type"},message:"must have required property '"+"type"+"'"};
       if (vErrors === null) {
         vErrors = [err8];
       }
       else {
         vErrors.push(err8);
-      }
-      errors++;
-    }
-    if (data.type === undefined) {
-      const err9 = {instancePath,schemaPath:"#/required",keyword:"required",params:{missingProperty: "type"},message:"must have required property '"+"type"+"'"};
-      if (vErrors === null) {
-        vErrors = [err9];
-      }
-      else {
-        vErrors.push(err9);
       }
       errors++;
     }
@@ -1252,19 +1691,9 @@ function validate25(data, {instancePath="", parentData, parentDataProperty, root
       }
       errors++;
     }
-    if (data.entries !== undefined) {
-      let data0 = data.entries;
-      if (Array.isArray(data0)) {
-        const len0 = data0.length;
-        for (let i0=0; i0<len0; i0++) {
-          if (!(validate21(data0[i0], {instancePath:instancePath+"/entries/" + i0,parentData:data0,parentDataProperty:i0,rootData,dynamicAnchors}))) {
-            vErrors = vErrors === null ? validate21.errors : vErrors.concat(validate21.errors);
-            errors = vErrors.length;
-          }
-        }
-      }
-      else {
-        const err1 = {instancePath:instancePath+"/entries",schemaPath:"#/properties/entries/type",keyword:"type",params:{type: "array"},message:"must be array"};
+    if (data.specVersion !== undefined) {
+      if (typeof data.specVersion !== "string") {
+        const err1 = {instancePath:instancePath+"/specVersion",schemaPath:"#/properties/specVersion/type",keyword:"type",params:{type: "string"},message:"must be string"};
         if (vErrors === null) {
           vErrors = [err1];
         }
@@ -1274,14 +1703,109 @@ function validate25(data, {instancePath="", parentData, parentDataProperty, root
         errors++;
       }
     }
+    if (data.host !== undefined) {
+      let data1 = data.host;
+      if (data1 && typeof data1 == "object" && !Array.isArray(data1)) {
+        if (data1.displayName === undefined) {
+          const err2 = {instancePath:instancePath+"/host",schemaPath:"#/properties/host/required",keyword:"required",params:{missingProperty: "displayName"},message:"must have required property '"+"displayName"+"'"};
+          if (vErrors === null) {
+            vErrors = [err2];
+          }
+          else {
+            vErrors.push(err2);
+          }
+          errors++;
+        }
+        if (data1.displayName !== undefined) {
+          if (typeof data1.displayName !== "string") {
+            const err3 = {instancePath:instancePath+"/host/displayName",schemaPath:"#/properties/host/properties/displayName/type",keyword:"type",params:{type: "string"},message:"must be string"};
+            if (vErrors === null) {
+              vErrors = [err3];
+            }
+            else {
+              vErrors.push(err3);
+            }
+            errors++;
+          }
+        }
+        if (data1.identifier !== undefined) {
+          if (typeof data1.identifier !== "string") {
+            const err4 = {instancePath:instancePath+"/host/identifier",schemaPath:"#/properties/host/properties/identifier/type",keyword:"type",params:{type: "string"},message:"must be string"};
+            if (vErrors === null) {
+              vErrors = [err4];
+            }
+            else {
+              vErrors.push(err4);
+            }
+            errors++;
+          }
+        }
+        if (data1.documentationUrl !== undefined) {
+          if (typeof data1.documentationUrl !== "string") {
+            const err5 = {instancePath:instancePath+"/host/documentationUrl",schemaPath:"#/properties/host/properties/documentationUrl/type",keyword:"type",params:{type: "string"},message:"must be string"};
+            if (vErrors === null) {
+              vErrors = [err5];
+            }
+            else {
+              vErrors.push(err5);
+            }
+            errors++;
+          }
+        }
+        if (data1.logoUrl !== undefined) {
+          if (typeof data1.logoUrl !== "string") {
+            const err6 = {instancePath:instancePath+"/host/logoUrl",schemaPath:"#/properties/host/properties/logoUrl/type",keyword:"type",params:{type: "string"},message:"must be string"};
+            if (vErrors === null) {
+              vErrors = [err6];
+            }
+            else {
+              vErrors.push(err6);
+            }
+            errors++;
+          }
+        }
+      }
+      else {
+        const err7 = {instancePath:instancePath+"/host",schemaPath:"#/properties/host/type",keyword:"type",params:{type: "object"},message:"must be object"};
+        if (vErrors === null) {
+          vErrors = [err7];
+        }
+        else {
+          vErrors.push(err7);
+        }
+        errors++;
+      }
+    }
+    if (data.entries !== undefined) {
+      let data6 = data.entries;
+      if (Array.isArray(data6)) {
+        const len0 = data6.length;
+        for (let i0=0; i0<len0; i0++) {
+          if (!(validate21(data6[i0], {instancePath:instancePath+"/entries/" + i0,parentData:data6,parentDataProperty:i0,rootData,dynamicAnchors}))) {
+            vErrors = vErrors === null ? validate21.errors : vErrors.concat(validate21.errors);
+            errors = vErrors.length;
+          }
+        }
+      }
+      else {
+        const err8 = {instancePath:instancePath+"/entries",schemaPath:"#/properties/entries/type",keyword:"type",params:{type: "array"},message:"must be array"};
+        if (vErrors === null) {
+          vErrors = [err8];
+        }
+        else {
+          vErrors.push(err8);
+        }
+        errors++;
+      }
+    }
   }
   else {
-    const err2 = {instancePath,schemaPath:"#/type",keyword:"type",params:{type: "object"},message:"must be object"};
+    const err9 = {instancePath,schemaPath:"#/type",keyword:"type",params:{type: "object"},message:"must be object"};
     if (vErrors === null) {
-      vErrors = [err2];
+      vErrors = [err9];
     }
     else {
-      vErrors.push(err2);
+      vErrors.push(err9);
     }
     errors++;
   }
@@ -1457,23 +1981,13 @@ function validate27(data, {instancePath="", parentData, parentDataProperty, root
       }
       errors++;
     }
-    if (data.displayName === undefined) {
-      const err8 = {instancePath,schemaPath:"#/required",keyword:"required",params:{missingProperty: "displayName"},message:"must have required property '"+"displayName"+"'"};
+    if (data.type === undefined) {
+      const err8 = {instancePath,schemaPath:"#/required",keyword:"required",params:{missingProperty: "type"},message:"must have required property '"+"type"+"'"};
       if (vErrors === null) {
         vErrors = [err8];
       }
       else {
         vErrors.push(err8);
-      }
-      errors++;
-    }
-    if (data.type === undefined) {
-      const err9 = {instancePath,schemaPath:"#/required",keyword:"required",params:{missingProperty: "type"},message:"must have required property '"+"type"+"'"};
-      if (vErrors === null) {
-        vErrors = [err9];
-      }
-      else {
-        vErrors.push(err9);
       }
       errors++;
     }
