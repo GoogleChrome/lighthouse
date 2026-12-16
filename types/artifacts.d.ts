@@ -720,9 +720,12 @@ declare namespace Artifacts {
   }
 
   interface WebMCPTool {
+    /** Unique per registration. Missing before Chrome added it to CDP. */
+    toolId?: string;
     name: string;
     description: string;
     inputSchema: Record<string, any>;
+    outputSchema?: Record<string, any>;
     frameId: string;
     backendNodeId?: number;
     stackTrace?: any;
