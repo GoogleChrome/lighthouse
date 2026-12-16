@@ -154,13 +154,13 @@ export interface GathererArtifacts extends PublicGathererArtifacts {
       /** `Link: <...>; rel="ard"` */
       httpHeaderLink: string | null;
       /** `<link rel="ai-catalog">` */
-      legacyHtmlLink: string | null;
+      aiCatalogHtmlLink: string | null;
       /** `Link: <...>; rel="ai-catalog"` */
-      legacyHttpHeaderLink: string | null;
+      aiCatalogHttpHeaderLink: string | null;
       /** `/.well-known/ard.json` */
       wellKnown: string;
       /** `/.well-known/ai-catalog.json` */
-      legacyWellKnown: string;
+      aiCatalogWellKnown: string;
     };
     /** Advertised locations (not the probed well-known paths) that were tried and failed to load, in discovery order. */
     failedSources: Array<{
@@ -187,7 +187,7 @@ export interface GathererArtifacts extends PublicGathererArtifacts {
 declare namespace Artifacts {
   /** Agentic Resource Discovery (ARD) manifest locations. `legacy*` sources are ARD's predecessor (`ai-catalog`) names. */
   type ArdDiscoverySource = 'robotsTxtAgentmap' | 'htmlLink' | 'httpHeaderLink' | 'wellKnown' |
-    'legacyHtmlLink' | 'legacyHttpHeaderLink' | 'legacyWellKnown';
+    'aiCatalogHtmlLink' | 'aiCatalogHttpHeaderLink' | 'aiCatalogWellKnown';
 
   interface WebMcpSchemaIssue {
     errorType: string;

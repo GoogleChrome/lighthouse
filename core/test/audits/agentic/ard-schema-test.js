@@ -13,7 +13,7 @@ import ArdSchema from '../../../audits/agentic/ard-schema.js';
 /** @typedef {LH.Artifacts['AgentResourceDiscovery']} AgentResourceDiscovery */
 
 const WELL_KNOWN = 'https://example.com/.well-known/ard.json';
-const LEGACY_WELL_KNOWN = 'https://example.com/.well-known/ai-catalog.json';
+const AI_CATALOG_WELL_KNOWN = 'https://example.com/.well-known/ai-catalog.json';
 
 /** @return {AgentResourceDiscovery['discoverySignals']} */
 function emptySignals() {
@@ -21,10 +21,10 @@ function emptySignals() {
     robotsTxtAgentmap: null,
     htmlLink: null,
     httpHeaderLink: null,
-    legacyHtmlLink: null,
-    legacyHttpHeaderLink: null,
+    aiCatalogHtmlLink: null,
+    aiCatalogHttpHeaderLink: null,
     wellKnown: WELL_KNOWN,
-    legacyWellKnown: LEGACY_WELL_KNOWN,
+    aiCatalogWellKnown: AI_CATALOG_WELL_KNOWN,
   };
 }
 
@@ -117,10 +117,10 @@ describe('ARD Schema Audit', () => {
   it('fails with score 0 (not notApplicable) when a legacy link is broken', () => {
     const artifacts = createArtifacts(404, null, {
       catalogUrl: 'https://example.com/ai-catalog.json',
-      discoverySource: 'legacyHtmlLink',
+      discoverySource: 'aiCatalogHtmlLink',
     }, {
       robotsTxtAgentmap: null,
-      legacyHtmlLink: 'https://example.com/ai-catalog.json',
+      aiCatalogHtmlLink: 'https://example.com/ai-catalog.json',
     });
 
     const result = ArdSchema.audit(artifacts);
@@ -253,7 +253,7 @@ describe('ARD Schema Audit', () => {
   });
 
   for (const discoverySource of /** @type {const} */ (
-    ['legacyHtmlLink', 'legacyHttpHeaderLink', 'legacyWellKnown'])) {
+    ['aiCatalogHtmlLink', 'aiCatalogHttpHeaderLink', 'aiCatalogWellKnown'])) {
     it(`returns low severity and score 0.9 when discovered via ${discoverySource}`, () => {
       const catalogUrl = 'https://example.com/.well-known/ai-catalog.json';
       const artifacts = createArtifacts(200, {specVersion: '1.0', entries: [validEntry]}, {

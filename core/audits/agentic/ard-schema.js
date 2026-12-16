@@ -56,7 +56,8 @@ const UIStrings = {
 };
 
 /** @type {Set<LH.Artifacts.ArdDiscoverySource>} */
-const LEGACY_SOURCES = new Set(['legacyHtmlLink', 'legacyHttpHeaderLink', 'legacyWellKnown']);
+const LEGACY_SOURCES = new Set(
+  ['aiCatalogHtmlLink', 'aiCatalogHttpHeaderLink', 'aiCatalogWellKnown']);
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
 
@@ -99,8 +100,8 @@ class ArdSchema extends Audit {
       signals.robotsTxtAgentmap ||
       signals.htmlLink ||
       signals.httpHeaderLink ||
-      signals.legacyHtmlLink ||
-      signals.legacyHttpHeaderLink
+      signals.aiCatalogHtmlLink ||
+      signals.aiCatalogHttpHeaderLink
     );
     const isClientError = Boolean(
       ard.status &&

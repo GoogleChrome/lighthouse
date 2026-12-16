@@ -23,14 +23,14 @@ import * as Lantern from '../../../lib/lantern/lantern.js';
  * consumers MAY consult but are not required to (ARD §5.1).
  */
 const REL_ARD = 'ard';
-const REL_LEGACY = 'ai-catalog';
+const REL_AI_CATALOG = 'ai-catalog';
 
 const WELL_KNOWN_PATH = '/.well-known/ard.json';
-const LEGACY_WELL_KNOWN_PATH = '/.well-known/ai-catalog.json';
+const AI_CATALOG_WELL_KNOWN_PATH = '/.well-known/ai-catalog.json';
 
 const HTTP_OK = 200;
 
-/** @typedef {{ard: string|null, legacy: string|null}} ArdLinks */
+/** @typedef {{ard: string|null, aiCatalog: string|null}} ArdLinks */
 
 /** @typedef {LH.Artifacts['AgentResourceDiscovery']['discoverySignals']} DiscoverySignals */
 
@@ -58,13 +58,13 @@ const SOURCE_PRIORITY = [
   'htmlLink',
   'httpHeaderLink',
   'wellKnown',
-  'legacyHtmlLink',
-  'legacyHttpHeaderLink',
-  'legacyWellKnown',
+  'aiCatalogHtmlLink',
+  'aiCatalogHttpHeaderLink',
+  'aiCatalogWellKnown',
 ];
 
 /** @type {Set<LH.Artifacts.ArdDiscoverySource>} */
-const PROBED_SOURCES = new Set(['wellKnown', 'legacyWellKnown']);
+const PROBED_SOURCES = new Set(['wellKnown', 'aiCatalogWellKnown']);
 
 /**
  * @param {DiscoverySignals} discoverySignals
@@ -96,20 +96,20 @@ function resolveUrl(href, baseUrl) {
 /**
  * Runs in the page. Returns the `href` of the first `<link>` for each relation, or null.
  * @param {string} relArd
- * @param {string} relLegacy
+ * @param {string} relAiCatalog
  * @return {ArdLinks}
  */
-function getArdLinksInDOM(relArd, relLegacy) {
+function getArdLinksInDOM(relArd, relAiCatalog) {
   /** @param {string} rel */
   const getHref = rel => {
     const link = document.querySelector(`link[rel~="${rel}" i]`);
     return link instanceof HTMLLinkElement ? link.href : null;
   };
-  return {ard: getHref(relArd), legacy: getHref(relLegacy)};
+  return {ard: getHref(relArd), aiCatalog: getHref(relAiCatalog)};
 }
 
 /** @type {ArdLinks} */
-const NO_LINKS = {ard: null, legacy: null};
+const NO_LINKS = {ard: null, aiCatalog: null};
 
 class AgentResourceDiscovery extends BaseGatherer {
   /** @type {LH.Gatherer.GathererMeta<'RobotsTxt'>} */
@@ -140,12 +140,12 @@ class AgentResourceDiscovery extends BaseGatherer {
   static async getHtmlLinksFromDom(context, finalDisplayedUrl) {
     try {
       const links = await context.driver.executionContext.evaluate(getArdLinksInDOM, {
-        args: [REL_ARD, REL_LEGACY],
+        args: [REL_ARD, REL_AI_CATALOG],
         useIsolation: true,
       });
       return {
         ard: resolveUrl(links?.ard, finalDisplayedUrl),
-        legacy: resolveUrl(links?.legacy, finalDisplayedUrl),
+        aiCatalog: resolveUrl(links?.aiCatalog, finalDisplayedUrl),
       };
     } catch (err) {
       log.verbose('AgentResourceDiscovery', `Could not read link tags: ${err.message}`);
@@ -182,7 +182,7 @@ class AgentResourceDiscovery extends BaseGatherer {
       /** @param {string} rel */
       const getUri = rel =>
         resolveUrl(refs.find(ref => ref.rel?.toLowerCase() === rel)?.uri, finalDisplayedUrl);
-      return {ard: getUri(REL_ARD), legacy: getUri(REL_LEGACY)};
+      return {ard: getUri(REL_ARD), aiCatalog: getUri(REL_AI_CATALOG)};
     } catch (err) {
       log.verbose('AgentResourceDiscovery', `Could not read Link header: ${err.message}`);
       return NO_LINKS;
@@ -276,10 +276,10 @@ class AgentResourceDiscovery extends BaseGatherer {
       robotsTxtAgentmap,
       htmlLink: htmlLinks.ard,
       httpHeaderLink: httpHeaderLinks.ard,
-      legacyHtmlLink: htmlLinks.legacy,
-      legacyHttpHeaderLink: httpHeaderLinks.legacy,
+      aiCatalogHtmlLink: htmlLinks.aiCatalog,
+      aiCatalogHttpHeaderLink: httpHeaderLinks.aiCatalog,
       wellKnown: new URL(WELL_KNOWN_PATH, finalDisplayedUrl).href,
-      legacyWellKnown: new URL(LEGACY_WELL_KNOWN_PATH, finalDisplayedUrl).href,
+      aiCatalogWellKnown: new URL(AI_CATALOG_WELL_KNOWN_PATH, finalDisplayedUrl).href,
     };
 
     const candidates = getManifestCandidates(discoverySignals);
