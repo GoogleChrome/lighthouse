@@ -265,12 +265,12 @@ describe('PerfCategoryRenderer', () => {
       const url = new URL(href);
       expect(url.hash.split('&')).toMatchInlineSnapshot(`
 Array [
-  "#FCP=6795",
-  "LCP=10885",
-  "TBT=1055",
+  "#FCP=6313",
+  "LCP=10439",
+  "TBT=1246",
   "CLS=0",
-  "SI=8296",
-  "TTI=8012",
+  "SI=8413",
+  "TTI=7764",
 ]
 `);
     });
@@ -285,12 +285,12 @@ Array [
       try {
         expect(url.hash.split('&')).toMatchInlineSnapshot(`
 Array [
-  "#FCP=6795",
-  "LCP=10885",
-  "TBT=1055",
+  "#FCP=6313",
+  "LCP=10439",
+  "TBT=1246",
   "CLS=0.1",
-  "SI=8296",
-  "TTI=8012",
+  "SI=8413",
+  "TTI=7764",
   "device=mobile",
   "version=6.0.0",
 ]
