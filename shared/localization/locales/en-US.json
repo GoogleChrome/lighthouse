@@ -632,8 +632,11 @@
   "core/audits/agentic/ard-schema.js | columnSeverity": {
     "message": "Severity"
   },
+  "core/audits/agentic/ard-schema.js | conflictingWellKnown": {
+    "message": "`/.well-known/ai-catalog.json` and `/.well-known/ard.json` serve different content. ARD consumers read both, so serve the same manifest at both paths."
+  },
   "core/audits/agentic/ard-schema.js | description": {
-    "message": "A valid Agentic Resource Discovery (ARD) manifest, served at `/.well-known/ard.json` or linked with `rel=\"ard\"`, lets AI agents and registries discover and verify your resources. [Learn more about the ARD audit](https://developer.chrome.com/docs/lighthouse/agentic-browsing/ard)."
+    "message": "A valid Agentic Resource Discovery (ARD) manifest, served at `/.well-known/ai-catalog.json` or `/.well-known/ard.json`, or linked with `rel=\"ai-catalog\"` or `rel=\"ard\"`, lets AI agents and registries discover and verify your resources. [Learn more about the ARD audit](https://developer.chrome.com/docs/lighthouse/agentic-browsing/ard)."
   },
   "core/audits/agentic/ard-schema.js | explanation": {
     "message": "ARD manifest could not be loaded for schema validation."
@@ -643,9 +646,6 @@
   },
   "core/audits/agentic/ard-schema.js | itemSeverityError": {
     "message": "Error"
-  },
-  "core/audits/agentic/ard-schema.js | legacyDiscovery": {
-    "message": "Manifest was only found through a legacy location (`/.well-known/ai-catalog.json` or `rel=\"ai-catalog\"`). ARD consumers are not required to check these, so ARD consumers may not discover your resources. Serve the manifest at `/.well-known/ard.json` or link it with `rel=\"ard\"`."
   },
   "core/audits/agentic/ard-schema.js | sourceFetchFailed": {
     "message": "Advertised ARD manifest location could not be loaded."

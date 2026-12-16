@@ -13,7 +13,7 @@
 import log from '../../core/lib/lighthouse-logger.js';
 import {ArdManifest as validateArdManifest, ArdEntry as validateArdEntry} from './schema-validator.js';
 
-const ARD_VERSION = '0.91 (03063a3)';
+const ARD_VERSION = '0.91 (ed38eb8)';
 
 // urn:air:<publisher>:<name>[:<kind>], AI Catalog's grammar (ADR-0011). Colons separate only the three components;
 // the name and kind are RFC 8141 NSS characters other than ":", so a name may carry "/" or "." for its own structure.

@@ -27,18 +27,17 @@ const UIStrings = {
   title: 'ARD manifest is valid',
   /** Title of a Lighthouse audit that evaluates whether the site's Agentic Resource Discovery (ARD) manifest conforms to the ARD specification. Shown when invalid. "ARD" should not be translated. */
   failureTitle: 'ARD manifest is invalid',
-  /** Description of a Lighthouse audit that tells the user why their Agentic Resource Discovery (ARD) manifest must match the ARD specification. "ARD", "/.well-known/ard.json" and "rel="ard"" should not be translated. This is displayed after a user expands the section to see more. No character length limits. The last sentence starting with 'Learn' becomes link text to additional documentation. */
+  /** Description of a Lighthouse audit that tells the user why their Agentic Resource Discovery (ARD) manifest must match the ARD specification. "ARD", "/.well-known/ai-catalog.json", "/.well-known/ard.json", "rel="ai-catalog"" and "rel="ard"" should not be translated. This is displayed after a user expands the section to see more. No character length limits. The last sentence starting with 'Learn' becomes link text to additional documentation. */
   description: 'A valid Agentic Resource Discovery (ARD) manifest, served at ' +
-    '`/.well-known/ard.json` or linked with `rel="ard"`, lets AI agents and registries ' +
+    '`/.well-known/ai-catalog.json` or `/.well-known/ard.json`, or linked with ' +
+    '`rel="ai-catalog"` or `rel="ard"`, lets AI agents and registries ' +
     'discover and verify your resources. ' +
     '[Learn more about the ARD audit](https://developer.chrome.com/docs/lighthouse/agentic-browsing/ard).',
   /** Explanatory message stating that the Agentic Resource Discovery (ARD) manifest could not be loaded for schema validation. "ARD" should not be translated. */
   explanation: 'ARD manifest could not be loaded for schema validation.',
-  /** Table item describing that the Agentic Resource Discovery (ARD) manifest was only found at a legacy location that ARD consumers are not required to check. "ARD", "/.well-known/ai-catalog.json", "rel="ai-catalog"", "/.well-known/ard.json" and "rel="ard"" should not be translated. */
-  legacyDiscovery: 'Manifest was only found through a legacy location ' +
-    '(`/.well-known/ai-catalog.json` or `rel="ai-catalog"`). ARD consumers are not ' +
-    'required to check these, so ARD consumers may not discover your resources. Serve the ' +
-    'manifest at `/.well-known/ard.json` or link it with `rel="ard"`.',
+  /** Table item describing that the site serves two different Agentic Resource Discovery (ARD) manifests at the two standard locations. "ARD", "/.well-known/ai-catalog.json" and "/.well-known/ard.json" should not be translated. */
+  conflictingWellKnown: '`/.well-known/ai-catalog.json` and `/.well-known/ard.json` serve ' +
+    'different content. ARD consumers read both, so serve the same manifest at both paths.',
   /**
    * @description Table item describing that a location the site advertises for its Agentic Resource Discovery (ARD) manifest (for example, a link on the page) returned an unsuccessful HTTP status code. "ARD" should not be translated.
    * @example {404} statusCode
@@ -54,10 +53,6 @@ const UIStrings = {
   /** Table item value for an error severity. */
   itemSeverityError: 'Error',
 };
-
-/** @type {Set<LH.Artifacts.ArdDiscoverySource>} */
-const LEGACY_SOURCES = new Set(
-  ['aiCatalogHtmlLink', 'aiCatalogHttpHeaderLink', 'aiCatalogWellKnown']);
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
 
@@ -162,10 +157,10 @@ class ArdSchema extends Audit {
       issues.push(ArdSchema.makeFailedSourceItem(failedSource, itemSeverityLow));
     }
 
-    if (LEGACY_SOURCES.has(ard.discoverySource)) {
+    if (ard.conflictingWellKnownUrl) {
       issues.push({
-        element: ard.catalogUrl,
-        issue: str_(UIStrings.legacyDiscovery),
+        element: ard.conflictingWellKnownUrl,
+        issue: str_(UIStrings.conflictingWellKnown),
         severity: itemSeverityLow,
       });
     }

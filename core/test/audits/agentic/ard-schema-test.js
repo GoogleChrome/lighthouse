@@ -114,7 +114,7 @@ describe('ARD Schema Audit', () => {
     }
   });
 
-  it('fails with score 0 (not notApplicable) when a legacy link is broken', () => {
+  it('fails with score 0 (not notApplicable) when a rel="ai-catalog" link is broken', () => {
     const artifacts = createArtifacts(404, null, {
       catalogUrl: 'https://example.com/ai-catalog.json',
       discoverySource: 'aiCatalogHtmlLink',
@@ -254,21 +254,33 @@ describe('ARD Schema Audit', () => {
 
   for (const discoverySource of /** @type {const} */ (
     ['aiCatalogHtmlLink', 'aiCatalogHttpHeaderLink', 'aiCatalogWellKnown'])) {
-    it(`returns low severity and score 0.9 when discovered via ${discoverySource}`, () => {
-      const catalogUrl = 'https://example.com/.well-known/ai-catalog.json';
+    it(`passes when discovered via ${discoverySource}`, () => {
       const artifacts = createArtifacts(200, {specVersion: '1.0', entries: [validEntry]}, {
-        catalogUrl,
+        catalogUrl: AI_CATALOG_WELL_KNOWN,
         discoverySource,
       }, {robotsTxtAgentmap: null});
 
       const result = ArdSchema.audit(artifacts);
-      expect(result.score).toEqual(0.9);
-      expect(result.details.items).toHaveLength(1);
-      expect(result.details.items[0].element).toEqual(catalogUrl);
-      expect(result.details.items[0].severity).toBeDisplayString('Low');
-      expect(result.details.items[0].issue).toBeDisplayString(
-        /Manifest was only found through a legacy location/
-      );
+      expect(result.score).toEqual(1);
+      expect(result.details).toBeUndefined();
     });
   }
+
+  it('returns low severity and score 0.9 when the two well-known manifests differ', () => {
+    const artifacts = createArtifacts(200, {specVersion: '1.0', entries: [validEntry]}, {
+      catalogUrl: AI_CATALOG_WELL_KNOWN,
+      discoverySource: 'aiCatalogWellKnown',
+      conflictingWellKnownUrl: WELL_KNOWN,
+    }, {robotsTxtAgentmap: null});
+
+    const result = ArdSchema.audit(artifacts);
+    expect(result.score).toEqual(0.9);
+    expect(result.details.items).toHaveLength(1);
+    expect(result.details.items[0].element).toEqual(WELL_KNOWN);
+    expect(result.details.items[0].severity).toBeDisplayString('Low');
+    expect(result.details.items[0].issue).toBeDisplayString(
+      '`/.well-known/ai-catalog.json` and `/.well-known/ard.json` serve different content. ' +
+      'ARD consumers read both, so serve the same manifest at both paths.'
+    );
+  });
 });

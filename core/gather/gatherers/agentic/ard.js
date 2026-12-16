@@ -6,8 +6,7 @@
 
 /**
  * @fileoverview Gatherer that discovers and fetches a site's Agentic Resource Discovery (ARD)
- * manifest. It follows the discovery mechanisms in ARD §5.1 and also consults the predecessor
- * `ai-catalog` names so that sites that have not yet migrated are still audited.
+ * manifest, following the discovery mechanisms and consumer resolution rules in ARD §5.1.
  * @see https://agenticresourcediscovery.org/spec/
  */
 
@@ -19,8 +18,8 @@ import RobotsTxt from '../seo/robots-txt.js';
 import * as Lantern from '../../../lib/lantern/lantern.js';
 
 /**
- * Link relations for ARD entry sources. `ai-catalog` is the predecessor relation, which
- * consumers MAY consult but are not required to (ARD §5.1).
+ * Link relations and well-known paths for ARD entry sources. A consumer MUST honour both
+ * relations and fetch both paths (ARD §5.1); `ai-catalog` is the name new publishers use.
  */
 const REL_ARD = 'ard';
 const REL_AI_CATALOG = 'ai-catalog';
@@ -52,15 +51,20 @@ const HTTP_OK = 200;
  * @property {boolean} advertised
  */
 
-/** @type {ReadonlyArray<LH.Artifacts.ArdDiscoverySource>} */
+/**
+ * ARD §5.1 orders a response's `Link` header, then its `<link>` elements, then the well-known
+ * paths. Within each, `ai-catalog` comes first, as in the conformance test's publisher
+ * resolution. The spec gives the Agentmap directive no rank; it is the most explicit signal.
+ * @type {ReadonlyArray<LH.Artifacts.ArdDiscoverySource>}
+ */
 const SOURCE_PRIORITY = [
   'robotsTxtAgentmap',
-  'htmlLink',
-  'httpHeaderLink',
-  'wellKnown',
-  'aiCatalogHtmlLink',
   'aiCatalogHttpHeaderLink',
+  'httpHeaderLink',
+  'aiCatalogHtmlLink',
+  'htmlLink',
   'aiCatalogWellKnown',
+  'wellKnown',
 ];
 
 /** @type {Set<LH.Artifacts.ArdDiscoverySource>} */
@@ -76,6 +80,35 @@ function getManifestCandidates(discoverySignals) {
     url: discoverySignals[source],
     advertised: !PROBED_SOURCES.has(source),
   }));
+}
+
+/**
+ * @param {FetchResult} fetchResult
+ * @return {fetchResult is FetchResult & {content: string}}
+ */
+function isLoaded(fetchResult) {
+  return fetchResult.status === HTTP_OK && Boolean(fetchResult.content);
+}
+
+/**
+ * @param {number|null} status
+ * @return {boolean}
+ */
+function isClientError(status) {
+  return status !== null && status >= 400 && status < 500;
+}
+
+/**
+ * @param {string} content
+ * @return {boolean}
+ */
+function isJson(content) {
+  try {
+    JSON.parse(content);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -207,10 +240,23 @@ class AgentResourceDiscovery extends BaseGatherer {
   }
 
   /**
-   * Tries each candidate in order and returns the first that loads. Advertised candidates
-   * that fail are recorded in `failedSources` and skipped. If nothing loads, the result
-   * describes the first advertised location that failed, or else the `/.well-known/ard.json`
-   * path consumers are required to fetch.
+   * @param {Array<{source: LH.Artifacts.ArdDiscoverySource, url: string, fetchResult: FetchResult}>} attempts
+   * @return {LH.Artifacts['AgentResourceDiscovery']['failedSources']}
+   */
+  static toFailedSources(attempts) {
+    return attempts.map(({source, url, fetchResult}) => ({
+      source,
+      url,
+      status: fetchResult.status,
+      errorMessage: fetchResult.errorMessage,
+    }));
+  }
+
+  /**
+   * Tries each advertised candidate in order and returns the first that loads; the ones that
+   * fail are recorded in `failedSources`. If none loads, both well-known paths are fetched,
+   * because a consumer reads both. If nothing loads at all, the result describes the first
+   * advertised location that failed, or else a well-known path.
    * @param {LH.Gatherer.Context} context
    * @param {ManifestCandidate[]} candidates
    * @return {Promise<{
@@ -218,47 +264,54 @@ class AgentResourceDiscovery extends BaseGatherer {
    *   catalogUrl: string,
    *   fetchResult: FetchResult,
    *   failedSources: LH.Artifacts['AgentResourceDiscovery']['failedSources'],
+   *   conflictingWellKnownUrl?: string,
    * }>}
    */
   static async resolveManifest(context, candidates) {
-    /** @type {Array<{source: LH.Artifacts.ArdDiscoverySource, url: string, advertised: boolean, fetchResult: FetchResult}>} */
-    const attempts = [];
-    const failedSources = () => attempts
-      .filter(attempt => attempt.advertised)
-      .map(({source, url, fetchResult}) => ({
-        source,
-        url,
-        status: fetchResult.status,
-        errorMessage: fetchResult.errorMessage,
-      }));
+    /** @typedef {{source: LH.Artifacts.ArdDiscoverySource, url: string, fetchResult: FetchResult}} Attempt */
+    /** @type {Attempt[]} */
+    const failedAdvertised = [];
+    /** @type {Attempt[]} */
+    const probes = [];
 
     for (const {source, url, advertised} of candidates) {
-      if (!url || attempts.some(attempt => attempt.url === url)) continue;
+      if (!url || failedAdvertised.some(attempt => attempt.url === url)) continue;
 
       const fetchResult = await AgentResourceDiscovery.fetchManifest(context, url);
-      if (fetchResult.status === HTTP_OK && fetchResult.content) {
+      if (!advertised) {
+        probes.push({source, url, fetchResult});
+      } else if (isLoaded(fetchResult)) {
         return {discoverySource: source, catalogUrl: url, fetchResult,
-          failedSources: failedSources()};
+          failedSources: AgentResourceDiscovery.toFailedSources(failedAdvertised)};
+      } else {
+        failedAdvertised.push({source, url, fetchResult});
       }
-      attempts.push({source, url, advertised, fetchResult});
     }
 
-    const fallback = attempts.find(attempt => attempt.advertised) ||
-      attempts.find(attempt => attempt.source === 'wellKnown');
-    if (!fallback) throw new Error('ARD discovery attempted no candidates');
+    // A host that answers unknown paths with a 200 HTML page serves a body at both well-known
+    // paths, so a body that parses as JSON is preferred and only two JSON bodies are compared.
+    // Such a page also does not stand in for a location the site advertised.
+    const loaded = probes.filter(probe => isLoaded(probe.fetchResult));
+    const manifests = loaded.filter(probe => isJson(probe.fetchResult.content || ''));
+    const resolved = manifests[0] || failedAdvertised[0] || loaded[0] ||
+      probes.find(probe => !isClientError(probe.fetchResult.status)) || probes[0];
+    if (!resolved) throw new Error('ARD discovery attempted no candidates');
+
+    const conflicting = manifests.find(probe =>
+      probe !== resolved && probe.fetchResult.content !== resolved.fetchResult.content);
 
     return {
-      discoverySource: fallback.source,
-      catalogUrl: fallback.url,
-      fetchResult: fallback.fetchResult,
-      failedSources: failedSources(),
+      discoverySource: resolved.source,
+      catalogUrl: resolved.url,
+      fetchResult: resolved.fetchResult,
+      failedSources: AgentResourceDiscovery.toFailedSources(failedAdvertised),
+      conflictingWellKnownUrl: conflicting?.url,
     };
   }
 
   /**
-   * Resolves the manifest following ARD §5.1: explicit ARD signals first, then the
-   * `/.well-known/ard.json` path consumers MUST fetch, and only then the predecessor
-   * `ai-catalog` relation and well-known path, which consumers MAY consult.
+   * Resolves the manifest following ARD §5.1: the locations the site advertises first, then
+   * the two well-known paths consumers MUST fetch.
    * @param {LH.Gatherer.Context<'RobotsTxt'>} context
    * @return {Promise<LH.Artifacts['AgentResourceDiscovery']>}
    */
@@ -283,7 +336,7 @@ class AgentResourceDiscovery extends BaseGatherer {
     };
 
     const candidates = getManifestCandidates(discoverySignals);
-    const {discoverySource, catalogUrl, fetchResult, failedSources} =
+    const {discoverySource, catalogUrl, fetchResult, failedSources, conflictingWellKnownUrl} =
       await AgentResourceDiscovery.resolveManifest(context, candidates);
 
     return {
@@ -292,6 +345,7 @@ class AgentResourceDiscovery extends BaseGatherer {
       discoverySource,
       discoverySignals,
       failedSources,
+      conflictingWellKnownUrl,
     };
   }
 }
