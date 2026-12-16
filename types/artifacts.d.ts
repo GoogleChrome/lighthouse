@@ -143,9 +143,9 @@ export interface GathererArtifacts extends PublicGathererArtifacts {
     status: number | null;
     content: string | null;
     headers: Record<string, string> | null;
-    /** The loaded manifest URL, or if none loaded, the first failed advertised URL (or `/.well-known/ard.json`). */
+    /** The loaded manifest URL, or if none loaded, the first failed advertised URL (or a well-known path). */
     catalogUrl: string;
-    /** The discovery mechanism `catalogUrl` came from. `legacy*` sources are ARD's predecessor (`ai-catalog`) names. */
+    /** The discovery mechanism `catalogUrl` came from. */
     discoverySource: Artifacts.ArdDiscoverySource;
     discoverySignals: {
       robotsTxtAgentmap: string | null;
@@ -154,13 +154,13 @@ export interface GathererArtifacts extends PublicGathererArtifacts {
       /** `Link: <...>; rel="ard"` */
       httpHeaderLink: string | null;
       /** `<link rel="ai-catalog">` */
-      legacyHtmlLink: string | null;
+      aiCatalogHtmlLink: string | null;
       /** `Link: <...>; rel="ai-catalog"` */
-      legacyHttpHeaderLink: string | null;
+      aiCatalogHttpHeaderLink: string | null;
       /** `/.well-known/ard.json` */
       wellKnown: string;
       /** `/.well-known/ai-catalog.json` */
-      legacyWellKnown: string;
+      aiCatalogWellKnown: string;
     };
     /** Advertised locations (not the probed well-known paths) that were tried and failed to load, in discovery order. */
     failedSources: Array<{
@@ -170,6 +170,8 @@ export interface GathererArtifacts extends PublicGathererArtifacts {
       /** Set when the fetch itself failed (e.g. a timeout) rather than returning an HTTP error. */
       errorMessage?: string;
     }>;
+    /** The other well-known path, when both serve a JSON manifest and their bodies differ from each other. */
+    conflictingWellKnownUrl?: string;
     errorMessage?: string;
   };
   /** Source maps of scripts executed in the page. */
@@ -185,9 +187,9 @@ export interface GathererArtifacts extends PublicGathererArtifacts {
 }
 
 declare namespace Artifacts {
-  /** Agentic Resource Discovery (ARD) manifest locations. `legacy*` sources are ARD's predecessor (`ai-catalog`) names. */
+  /** Agentic Resource Discovery (ARD) manifest locations. ARD consumers honour the `ard` and `ai-catalog` names alike. */
   type ArdDiscoverySource = 'robotsTxtAgentmap' | 'htmlLink' | 'httpHeaderLink' | 'wellKnown' |
-    'legacyHtmlLink' | 'legacyHttpHeaderLink' | 'legacyWellKnown';
+    'aiCatalogHtmlLink' | 'aiCatalogHttpHeaderLink' | 'aiCatalogWellKnown';
 
   interface WebMcpSchemaIssue {
     errorType: string;

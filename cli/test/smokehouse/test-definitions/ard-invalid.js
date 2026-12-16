@@ -54,13 +54,8 @@ const expectations = {
               severity: 'Low',
             },
             {
-              element: 'http://localhost:10200/agentic/missing-ard.json',
+              element: 'http://localhost:10200/agentic/missing-catalog.json',
               issue: /Advertised ARD manifest location could not be loaded \(HTTP status 404\)/,
-              severity: 'Low',
-            },
-            {
-              element: 'http://localhost:10200/agentic/ai-catalog-invalid.json',
-              issue: /Manifest was only found through a legacy location/,
               severity: 'Low',
             },
           ],

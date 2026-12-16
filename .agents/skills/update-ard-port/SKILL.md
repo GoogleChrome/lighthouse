@@ -16,8 +16,8 @@ Lighthouse-specific adaptations listed in `third-party/ard/README.md`.
 | `conformance/bin/conformance-test` → `validate_manifest` and helpers | `third-party/ard/ard.js` | `ConformanceTester` (`validate_manifest`, `run_json_schema_validation`, `add_error/warning/info`), `parse_media_type`, `classify_media_type`, `format_schema_error`. Keep upstream `snake_case` names and **word-for-word message text**. |
 | `spec/schemas/ard-entry.schema.json` | `third-party/ard/spec/schemas/ard-entry.schema.json` | Must stay byte-identical to upstream. |
 | (generated) | `third-party/ard/schema-validator.js` | Precompiled Ajv standalone validator, built by `build/build-ard-schema.js` (`yarn build-ard-schema`). Never hand-edit. |
-| `spec/ard.md` §5.1 Discovery Mechanisms (+ `resolve_publisher` in the script) | `core/gather/gatherers/agentic/ard.js` | Candidate order: robots.txt `agentmap` → `<link rel="ard">` → `Link` header → `/.well-known/ard.json` → legacy `ai-catalog` equivalents. Source names in `Artifacts.ArdDiscoverySource` (`types/artifacts.d.ts`). |
-| severity / scoring (Lighthouse-only) | `core/audits/agentic/ard-schema.js` | errors → score 0; warnings/legacy/broken-link → 0.9; clean → 1. `infos` are not surfaced. |
+| `spec/ard.md` §5.1 Discovery Mechanisms (+ `resolve_publisher` in the script) | `core/gather/gatherers/agentic/ard.js` | Candidate order: robots.txt `agentmap` → `Link` header → `<link>` → both well-known paths, with the `ai-catalog` name before `ard` in each. Both well-known paths are fetched when no advertised location loads. Source names in `Artifacts.ArdDiscoverySource` (`types/artifacts.d.ts`). |
+| severity / scoring (Lighthouse-only) | `core/audits/agentic/ard-schema.js` | errors → score 0; warnings/broken-link/differing well-known bodies → 0.9; clean → 1. `infos` are not surfaced. |
 | pinned SHA + reviewed hashes + deviation list | `third-party/ard/README.md` | `**Pinned Commit SHA**` and the `**Reviewed Upstream Files**` SHA-256 lines are parsed/written by the update script. Never edit the hashes by hand — they are the proof that the port was reviewed against that exact upstream content. |
 
 Tests:
@@ -98,8 +98,8 @@ mechanisms, well-known path, `rel` names, header names, or precedence changed:
 - Update the candidate list/order in `core/gather/gatherers/agentic/ard.js`
   (`resolveManifest`) and the `getArdLinksInDOM` rel names.
 - Update `Artifacts.ArdDiscoverySource` and `discoverySignals` in `types/artifacts.d.ts`.
-- Update `LEGACY_SOURCES` / UIStrings in `core/audits/agentic/ard-schema.js` if what counts
-  as legacy changed.
+- Update the UIStrings in `core/audits/agentic/ard-schema.js` if the names or the
+  discovery-related rows changed.
 
 ### 5. Rebuild the validator (only if the schema changed)
 
