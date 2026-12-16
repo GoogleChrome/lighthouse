@@ -34,7 +34,7 @@ const validEntry = {
   type: 'application/mcp-server-card+json',
   url: 'https://example.com/mcp.json',
   representativeQueries: ['search web', 'find articles'],
-  trustManifest: {identity: 'google.com'},
+  trustManifests: [{contributor: 'did:web:google'}],
 };
 
 describe('ARD Schema Audit', () => {
@@ -86,7 +86,7 @@ describe('ARD Schema Audit', () => {
 
   it('is applicable when /.well-known/ard.json is found with no other signal', () => {
     for (const status of [200, 201]) {
-      const artifacts = createArtifacts(status, {entries: [validEntry]}, {
+      const artifacts = createArtifacts(status, {specVersion: '1.0', entries: [validEntry]}, {
         catalogUrl: WELL_KNOWN,
         discoverySource: 'wellKnown',
         discoverySignals: emptySignals(),
@@ -143,21 +143,29 @@ describe('ARD Schema Audit', () => {
     expect(result.details).toBeUndefined();
   });
 
-  it('passes when specVersion is missing', () => {
+  it('returns low severity and score 0.9 when specVersion is missing', () => {
     const result = ArdSchema.audit(createArtifacts(200, {entries: [validEntry]}));
-    expect(result.score).toEqual(1);
-    expect(result.details).toBeUndefined();
+    expect(result.score).toEqual(0.9);
+    expect(result.details.items).toHaveLength(1);
+    expect(result.details.items[0].element).toEqual('Root');
+    expect(result.details.items[0].severity).toBeDisplayString('Low');
+    expect(result.details.items[0].issue).toContain('Missing \'specVersion\'');
   });
 
   it('passes when the manifest has unrecognized top-level members', () => {
-    const manifest = {entries: [validEntry], host: {displayName: 'Example'}, extra: true};
+    const manifest = {
+      specVersion: '1.0',
+      entries: [validEntry],
+      host: {displayName: 'Example'},
+      extra: true,
+    };
     const result = ArdSchema.audit(createArtifacts(200, manifest));
     expect(result.score).toEqual(1);
     expect(result.details).toBeUndefined();
   });
 
   it('returns low severity and score 0.9 when root collections are present', () => {
-    const manifest = {entries: [validEntry], collections: []};
+    const manifest = {specVersion: '1.0', entries: [validEntry], collections: []};
     const result = ArdSchema.audit(createArtifacts(200, manifest));
     expect(result.score).toEqual(0.9);
     expect(result.details.items).toHaveLength(1);
@@ -168,25 +176,38 @@ describe('ARD Schema Audit', () => {
 
   it('returns low severity and score 0.9 when representativeQueries is missing', () => {
     const {representativeQueries: _, ...entry} = validEntry;
-    const result = ArdSchema.audit(createArtifacts(200, {entries: [entry]}));
+    const result = ArdSchema.audit(createArtifacts(200, {specVersion: '1.0', entries: [entry]}));
     expect(result.score).toEqual(0.9);
     expect(result.details.items[0].severity).toBeDisplayString('Low');
     expect(result.details.items[0].issue).toContain('No \'representativeQueries\'');
   });
 
+  it('returns low severity and score 0.9 when an identifier is outside the URN convention ' +
+      'or displayName is missing', () => {
+    const {displayName: _, ...entry} = {...validEntry, identifier: 'https://example.com/search'};
+    entry.type = 'application/agent-skills+zip';
+    const result = ArdSchema.audit(createArtifacts(200, {specVersion: '1.0', entries: [entry]}));
+    expect(result.score).toEqual(0.9);
+    expect(result.details.items).toHaveLength(2);
+    expect(result.details.items[0].severity).toBeDisplayString('Low');
+    expect(result.details.items[0].issue).toContain('does not follow the URN convention');
+    expect(result.details.items[1].severity).toBeDisplayString('Low');
+    expect(result.details.items[1].issue).toContain('No \'displayName\'');
+  });
+
   it('fails with score 0 when an entry violates the ArdEntry schema', () => {
-    const {displayName: _, ...entry} = validEntry;
-    const result = ArdSchema.audit(createArtifacts(200, {entries: [entry]}));
+    const {type: _, ...entry} = validEntry;
+    const result = ArdSchema.audit(createArtifacts(200, {specVersion: '1.0', entries: [entry]}));
     expect(result.score).toEqual(0);
     const issues = result.details.items.map(item => item.issue);
     expect(issues).toContainEqual(expect.stringContaining('ArdEntry validation failed'));
-    expect(issues).toContain('Missing required \'displayName\'.');
+    expect(issues).toContain('Missing required \'type\' (mediaType).');
   });
 
   it('returns low severity and score 0.9 when an advertised location is broken ' +
       'but a manifest is found elsewhere', () => {
     const brokenUrl = 'https://example.com/old/ard.json';
-    const artifacts = createArtifacts(200, {entries: [validEntry]}, {
+    const artifacts = createArtifacts(200, {specVersion: '1.0', entries: [validEntry]}, {
       catalogUrl: WELL_KNOWN,
       discoverySource: 'wellKnown',
       failedSources: [{source: 'htmlLink', url: brokenUrl, status: 404}],
@@ -235,7 +256,7 @@ describe('ARD Schema Audit', () => {
     ['legacyHtmlLink', 'legacyHttpHeaderLink', 'legacyWellKnown'])) {
     it(`returns low severity and score 0.9 when discovered via ${discoverySource}`, () => {
       const catalogUrl = 'https://example.com/.well-known/ai-catalog.json';
-      const artifacts = createArtifacts(200, {entries: [validEntry]}, {
+      const artifacts = createArtifacts(200, {specVersion: '1.0', entries: [validEntry]}, {
         catalogUrl,
         discoverySource,
       }, {robotsTxtAgentmap: null});

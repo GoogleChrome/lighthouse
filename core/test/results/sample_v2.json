@@ -4922,18 +4922,23 @@
         "items": [
           {
             "element": "Root",
-            "issue": "ArdManifest validation failed: must match pattern \"^urn:air:[a-zA-Z0-9.-]+:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+(:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+)?$\" at path 'entries.0.identifier'",
+            "issue": "ArdManifest validation failed: 'contributor' is a required property at path 'entries.0.trustManifests.0'",
             "severity": "Error"
           },
           {
             "element": "Invalid Service",
-            "issue": "ArdEntry validation failed: must match pattern \"^urn:air:[a-zA-Z0-9.-]+:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+(:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+)?$\" at path 'identifier'",
+            "issue": "ArdEntry validation failed: 'contributor' is a required property at path 'trustManifests.0'",
             "severity": "Error"
           },
           {
             "element": "Invalid Service",
-            "issue": "Identifier 'invalid-urn-format' does not match the URN pattern 'urn:air:<publisher>:<name>[:<kind>]'.",
+            "issue": "'trustManifests[0]' is missing required 'contributor' (§4.5.1): its claims are attributed to nobody.",
             "severity": "Error"
+          },
+          {
+            "element": "Invalid Service",
+            "issue": "Identifier 'invalid-urn-format' does not follow the URN convention 'urn:air:<publisher>:<name>[:<kind>]' (Appendix C). The entry is conformant; it has no publisher component for the binding of §4.5.1, and a registry incorporating it elsewhere is not required to preserve the identifier.",
+            "severity": "Low"
           },
           {
             "element": "Invalid Service",
@@ -11484,10 +11489,11 @@
       ],
       "core/lib/i18n/i18n.js | itemSeverityLow": [
         "audits[ard-schema].details.items[3].severity",
-        "audits[ard-schema].details.items[4].severity"
+        "audits[ard-schema].details.items[4].severity",
+        "audits[ard-schema].details.items[5].severity"
       ],
       "core/audits/agentic/ard-schema.js | legacyDiscovery": [
-        "audits[ard-schema].details.items[4].issue"
+        "audits[ard-schema].details.items[5].issue"
       ],
       "core/audits/bf-cache.js | failureTitle": [
         "audits[bf-cache].title"
