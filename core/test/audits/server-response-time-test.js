@@ -84,7 +84,8 @@ describe('Performance: server-response-time audit', () => {
       url: 'https://example.com/',
       requestId: 'NAVIGATION_ID',
       responseHeaders: [
-        {name: 'X-ResponseMs', value: '1234'},
+        {name: 'X-RequestMs', value: '1234'},
+        {name: 'X-ResponseMs', value: '5678'},
       ],
     };
     const trace = createTestTrace({
