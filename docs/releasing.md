@@ -31,9 +31,9 @@ and that no new PRs should be merged until you are done.
 
 ### Lightrider
 
-Before starting a release, roll `main` to google3 and validate Lightrider tests continue to pass (or at least fail in expected ways).
+Before starting a release, trigger a manual roll of `origin/main` to google3 via the internal roller and validate Lightrider tests continue to pass (or at least fail in expected ways).
 
-For more, see the internal README for updating Lighthouse: go/lightrider-doc-landing
+For more, see the internal README for the Lighthouse roller: go/lighthouse-roll-builder
 
 ### Open the PR
 
@@ -114,19 +114,9 @@ git commit -am "[Lighthouse] Roll Lighthouse x.x.x"
 git cl upload -b 40543651
 ```
 
-### DevTools MCP Roll
-
-Update Lighthouse in the [chrome-devtools-mcp](https://github.com/ChromeDevTools/chrome-devtools-mcp) repo. See [instructions](https://github.com/ChromeDevTools/chrome-devtools-mcp/pull/1825/changes#r3046586581).
-
-From the `chrome-devtools-mcp` repo:
-1. Update version in `package.json` and run `npm install`.
-2. Checkout corresponding LH revision to sibling `../lighthouse`.
-3. Run `npm run update-lighthouse`.
-4. Commit the bundle. Update `tests/third_party_notices.test.ts` if new dependencies are added.
-
 ### Lightrider
 
-Roll to google3.
+Pushing the `vx.x.x` tag automatically triggers a google3 roll CL via the internal roller (or can be triggered manually). See go/lighthouse-roll-builder for details.
 
 ### Done
 
