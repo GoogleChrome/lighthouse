@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "В форме нет полей с несколькими ярлыками"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Чтобы программы чтения с экрана могли описывать содержимое фреймов, каждому из них требуется название. Убедитесь, что фреймы с одинаковыми названиями имеют одинаковое назначение. Подробнее [об уникальных названиях фреймов](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)…"
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Фреймы с одинаковыми названиями могут иметь разное назначение."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "У фреймов с одинаковыми названиями одно назначение."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Чтобы программы чтения с экрана могли описывать содержимое фреймов, у каждого из них должно быть название (атрибут title). Подробнее [о названиях фреймов](https://dequeuniversity.com/rules/axe/4.14/frame-title)…"
   },
@@ -648,7 +657,7 @@
     "message": "Манифест ARD действителен"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Если файл llms.txt не соответствует рекомендациям, большие языковые модели могут не распознать ваши инструкции по сканированию сайта или его использованию для обучения. Файл [llms.txt](https://llmstxt.org/) должен быть в формате Markdown и включать хотя бы один заголовок H1. Подробнее [о проверке файла llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)…"
+    "message": "Файл [llms.txt](https://llmstxt.org/) содержит краткое описание вашего сайта в формате Markdown, которое большие языковые модели могут использовать при ответе на вопросы. Требуется, чтобы он включал хотя бы один заголовок H1. Подробнее [о проверке файла llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)…"
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Ошибка HTTP. Код статуса: {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "Файл llms.txt не соответствует рекомендациям"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Вместо файла llms.txt получена HTML-страница. Файл может быть не найдет, и сервер показал резервную страницу. Также есть вероятность, что CDN или защита от ботов вывели страницу с проверкой."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "В файле отсутствует обязательный заголовок H1 (например, \"# Заголовок\")."
@@ -1230,7 +1242,7 @@
     "message": "В документе нет действительного атрибута `hreflang`"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Недопустимое значение атрибута href"
+    "message": "Атрибут href не должен содержать относительный URL."
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Для документа указан действительный атрибут `hreflang`"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Документ"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Элемент не найден (он мог быть удален)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

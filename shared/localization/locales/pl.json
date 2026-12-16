@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Żadne pola formularza nie mają wielu etykiet"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Tytuły ramek służą użytkownikom czytników ekranu jako opisy zawartości ramek. Sprawdź, czy ramki o tym samym tytule mają to samo zastosowanie. [Więcej informacji o unikalnych tytułach ramek](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)"
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Ramki o tym samym tytule mogą mieć różne zastosowania."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Ramki o tym samym tytule mają to samo zastosowanie."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Tytuły ramek służą użytkownikom czytników ekranu jako opisy zawartości ramek. [Więcej informacji o tytułach ramek](https://dequeuniversity.com/rules/axe/4.14/frame-title)"
   },
@@ -648,7 +657,7 @@
     "message": "Plik manifestu ARD jest prawidłowy"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Jeśli plik llms.txt nie jest zgodny z zaleceniami, duże modele językowe (LLM-y) mogą nie wiedzieć, jak mają indeksować witrynę lub używać jej do trenowania. Plik [llms.txt](https://llmstxt.org/) powinien być plikiem Markdown zawierającym co najmniej 1 nagłówek H1. [Więcej informacji o kontroli pliku llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
+    "message": "Plik [llms.txt](https://llmstxt.org/) udostępnia podsumowanie Twojej witryny w formacie Markdown, którego duże modele językowe mogą używać podczas odpowiadania na pytania. Plik powinien zawierać co najmniej 1 nagłówek H1. [Więcej informacji o kontroli pliku llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Niepowodzenie z kodem stanu HTTP {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "Plik llms.txt nie jest zgodny z zaleceniami"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Otrzymano stronę HTML zamiast pliku llms.txt. Serwer mógł zwrócić stronę zastępczą, ponieważ brakuje pliku, albo sieć CDN lub ochrona przed botami mogła wyświetlić stronę z testem."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "W pliku brakuje wymaganego nagłówka H1 (np. „# Tytuł”)."
@@ -1230,7 +1242,7 @@
     "message": "Dokument nie ma prawidłowego atrybutu `hreflang`"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Względna wartość href"
+    "message": "href nie powinien być względnym adresem URL"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Dokument ma prawidłowy atrybut `hreflang`"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Dokument"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Nie znaleziono elementu (być może został usunięty)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

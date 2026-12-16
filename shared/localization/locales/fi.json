@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Lomakekentillä ei ole useita tunnisteita"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Näytönlukuohjelman käyttäjät saavat tietää kehysten sisällöt vain kehysten nimien avulla. Tarkista, että samannimisillä kehyksillä on sama tarkoitus. [Lue lisää yksilöllisistä kehysten nimistä](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Kehyksillä, joilla on sama otsikko, voi olla eri käyttötarkoituksia."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Samannimisillä kehyksillä on sama tarkoitus."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Näytönlukuohjelman käyttäjät saavat tietää kehysten sisällöt vain kehysten nimien avulla. [Lue lisää kehysten nimistä](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -648,7 +657,7 @@
     "message": "ARD-manifesti on hyväksyttävä"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Jos llms.txt-tiedostosi ei noudata suosituksia, LLM-kielimallit eivät välttämättä ymmärrä, miten haluat sivustoasi indeksoitavan tai käytettävän koulutukseen. [llms.txt](https://llmstxt.org/)-tiedoston on oltava Markdown-tiedosto, joka sisältää vähintään yhden H1-otsikon. [Lue lisää llms.txt-tarkastuksesta](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "[llms.txt](https://llmstxt.org/)-tiedosto tarjoaa LLM-kielimalleille Markdown-yhteenvedon sivustostasi, jota ne voivat käyttää kysymyksiin vastaamiseen. Tiedostossa on oltava vähintään yksi H1-otsikko. [Lue lisää llms.txt-tarkastuksesta](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Epäonnistui HTTP-tilassa {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt ei noudata suosituksia"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Vastaanotettiin HTML-sivu llms.txt-tiedoston sijaan. Palvelin on saattanut palauttaa varasivun, koska tiedosto puuttuu, tai CDN- tai bottisuojaus on saattanut näyttää haastesivun."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "Tiedostosta puuttuu pakollinen H1-otsikko (esim. \"Otsikko #\")."
@@ -1230,7 +1242,7 @@
     "message": "Dokumentissa ei ole kelvollista `hreflang`-elementtiä"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Suhteellinen href-arvo"
+    "message": "href ei saa olla suhteellinen URL"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Dokumentissa on kelvollinen `hreflang`"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Dokumentti"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Elementtiä ei löydy (se on ehkä poistettu)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Ningún campo de formulario tiene varias etiquetas"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Los usuarios de lectores de pantalla usan los títulos de los marcos para comprender su contenido. Comprueba que los marcos con el mismo título cumplan la misma función. [Consulta más información sobre los títulos únicos de los marcos](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Los marcos con el mismo título pueden cumplir funciones diferentes."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Los marcos con el mismo título cumplen la misma función."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Los usuarios de lectores de pantalla confían en que los títulos describan el contenido de los marcos. [Más información sobre los títulos de los marcos](https://dequeuniversity.com/rules/axe/4.14/frame-title)"
   },
@@ -648,7 +657,7 @@
     "message": "El archivo de manifiesto de ARD es válido"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Si el archivo llms.txt no sigue las recomendaciones, es posible que los modelos de lenguaje extensos no puedan interpretar cómo quieres que se rastree o se use tu sitio web con fines de entrenamiento. El archivo [llms.txt](https://llmstxt.org/) debe ser un archivo Markdown que contenga al menos un encabezado H1. [Más información sobre la auditoría de llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
+    "message": "Un archivo [llms.txt](https://llmstxt.org/) proporciona a los modelos de lenguaje extenso un resumen de tu sitio en formato Markdown, que pueden usar para responder preguntas. El archivo debe contener al menos un encabezado H1. [Consulta más información sobre la auditoría de llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Error con código de estado HTTP {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt no sigue las recomendaciones"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Se ha recibido una página HTML en lugar del archivo llms.txt. Es posible que el servidor haya devuelto una página alternativa porque falta el archivo, o que una CDN o un sistema de protección contra bots haya mostrado una página de verificación en su lugar."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "Al archivo le falta un encabezado H1 obligatorio (por ejemplo, \"# Título\")."
@@ -1230,7 +1242,7 @@
     "message": "El atributo `hreflang` del documento no es válido"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Valor href relativo"
+    "message": "href no debe ser una URL relativa"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "El documento tiene un atributo `hreflang` válido"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Documento"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Elemento no encontrado (puede que se haya eliminado)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

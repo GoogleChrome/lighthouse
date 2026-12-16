@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Không có trường biểu mẫu nào có nhiều nhãn"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Người dùng trình đọc màn hình dựa vào tiêu đề khung để hiểu nội dung của khung. Hãy kiểm tra để đảm bảo rằng các khung có cùng tiêu đề thì có cùng mục đích. [Tìm hiểu thêm về tiêu đề khung riêng biệt](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Các khung có cùng tiêu đề có thể có mục đích khác nhau."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Các khung có cùng tiêu đề có cùng mục đích."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Người dùng trình đọc màn hình dựa vào tiêu đề khung để mô tả nội dung của khung. [Tìm hiểu thêm về tiêu đề khung](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -648,7 +657,7 @@
     "message": "Tệp kê khai ARD hợp lệ"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Nếu tệp llms.txt không tuân theo đề xuất, các mô hình ngôn ngữ lớn có thể không hiểu được cách bạn muốn trang web của mình được thu thập dữ liệu hoặc sử dụng để huấn luyện. Tệp [llms.txt](https://llmstxt.org/) phải là tệp Markdown chứa ít nhất một tiêu đề H1. [Tìm hiểu thêm về hoạt động kiểm tra llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "Tệp [llms.txt](https://llmstxt.org/) cung cấp cho các mô hình ngôn ngữ lớn một bản tóm tắt Markdown về trang web của bạn mà các mô hình đó có thể sử dụng khi trả lời câu hỏi. Tệp này phải chứa ít nhất một tiêu đề H1. [Tìm hiểu thêm về hoạt động kiểm tra llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Không thành công với trạng thái HTTP {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "Tệp llms.txt không tuân theo đề xuất"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Đã nhận được một trang HTML thay vì tệp llms.txt. Máy chủ có thể đã trả về một trang dự phòng vì thiếu tệp hoặc CDN hay cơ chế chống bot có thể đã phân phát một trang yêu cầu xác minh."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "Tệp thiếu tiêu đề H1 bắt buộc (ví dụ: \"# Tiêu đề\")."
@@ -1230,7 +1242,7 @@
     "message": "Tài liệu không có `hreflang` hợp lệ"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Giá trị href tương đối"
+    "message": "href không được là một URL tương đối"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Tài liệu có `hreflang` hợp lệ"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Tài liệu"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Không tìm thấy phần tử (có thể đã bị xoá)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

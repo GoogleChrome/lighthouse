@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Det finnes ingen skjemafelt med flere etiketter"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Brukere av skjermlesere er avhengige av rammetitler for å forstå innholdet. Kontroller at rammer med samme tittel har samme formål. [Finn ut mer om unike rammetitler.](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)"
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Rammer med samme tittel kan ha forskjellige formål."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Rammer med samme tittel har samme formål."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Brukere av skjermlesere er avhengige av titler for rammeelementer (som «frame» og «iframe») for å forstå innholdet i dem. [Finn ut mer om titler for rammeelementer](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -648,7 +657,7 @@
     "message": "ARD-manifestet er gyldig"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Hvis llms.txt-filen ikke følger anbefalingene, kan det hende at store språkmodeller ikke forstår hvordan du vil at nettstedet skal gjennomsøkes eller brukes til opplæring. Filen [llms.txt](https://llmstxt.org/) bør være en Markdown-fil som inneholder minst én H1-overskrift. [Finn ut mer om llms.txt-revisjonen](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "En [llms.txt](https://llmstxt.org/)-fil gir store språkmodeller et Markdown-sammendrag av nettstedet ditt som de kan bruke når de svarer på spørsmål. Filen må inneholde minst én H1-overskrift. [Finn ut mer om llms.txt-revisjonen.](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Mislyktes med HTTP-status {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt følger ikke anbefalingene"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Mottok en HTML-side i stedet for llms.txt-filen. Tjeneren kan ha returnert en reserveside fordi filen mangler, eller en CDN- eller robotbeskyttelse kan ha vist en utfordringsside i stedet."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "Filen mangler en obligatorisk H1-overskrift (f.eks. «# Tittel»)."
@@ -1230,7 +1242,7 @@
     "message": "Dokumentet har ikke noe gyldig `hreflang`-attributt"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Relativ href-verdi"
+    "message": "href skal ikke være en relativ nettadresse"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Dokumentet har et gyldig `hreflang`-attributt"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Dokument"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Fant ikke elementet (det kan være fjernet)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

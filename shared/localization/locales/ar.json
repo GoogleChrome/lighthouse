@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "لا تحتوي الحقول النموذجية على تصنيفات متعددة"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "يعتمد مستخدمو برامج قراءة الشاشة على عناوين الإطارات لفهم محتواها. يُرجى التأكّد من أنّ الإطارات التي تحمل العنوان نفسه تؤدي الغرض نفسه. [مزيد من المعلومات حول عناوين الإطارات الفريدة](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)"
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "يمكن أن يكون للإطارات التي تحمل العنوان نفسه أغراض مختلفة."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "الإطارات التي تحمل العنوان نفسه تؤدي الغرض نفسه."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "يعتمد مستخدمو برامج قراءة الشاشة على عناوين الإطارات لوصف محتوى الإطارات. [مزيد من المعلومات حول عناوين الإطارات](https://dequeuniversity.com/rules/axe/4.14/frame-title)"
   },
@@ -648,7 +657,7 @@
     "message": "ملف بيان ARD صالح"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "في حال كان ملف llms.txt لا يتّبع الاقتراحات، فقد يتعذَّر على النماذج اللغوية الكبيرة فهم الطريقة المطلوبة للزحف إلى موقعك الإلكتروني أو استخدامه للتدريب. يجب أن يكون ملف [llms.txt](https://llmstxt.org/) بتنسيق Markdown وأن يحتوي على عنوان H1 واحد على الأقل. [مزيد من المعلومات حول تدقيق ملف llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
+    "message": "يوفّر ملف [llms.txt](https://llmstxt.org/) للنماذج اللغوية الكبيرة ملخّصًا لموقعك الإلكتروني بتنسيق Markdown لكي تستند إليه عند الإجابة عن الأسئلة. ويجب أن يحتوي الملف على عنوان H1 واحد على الأقل. [مزيد من المعلومات حول تدقيق ملف llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "تعذّر الطلب مع رمز حالة HTTP {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "لا يتّبع ملف llms.txt الاقتراحات"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "تم تلقّي صفحة HTML بدلاً من ملف llms.txt. يُحتمل أنّ الخادم عرَض صفحة احتياطية لأنّ الملف غير متوفّر، أو أنّ شبكة توصيل المحتوى (CDN) أو خدمة الحماية من برامج التتبّع عرَضت صفحة اختبار بدلاً من ذلك."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "لا يتضمّن الملف عنوان H1 المطلوب (مثلاً \"# العنوان\")."
@@ -1230,7 +1242,7 @@
     "message": "المستند لا يحتوي على سمة `hreflang` صالحة"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "قيمة href غير مؤهلة بالكامل."
+    "message": "يجب ألا تكون السمة href عنوان URL نسبيًا"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "المستند يحتوي على سمة `hreflang` صالحة"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "المستند"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "لم يتم العثور على العنصر (ربما تمت إزالته)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

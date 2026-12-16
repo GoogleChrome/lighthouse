@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "படிவத்தின் புலங்கள் எதுவும் பல லேபிள்களைக் கொண்டதாக இல்லை"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "ஃபிரேம்களில் உள்ளவற்றைத் தெரிந்துகொள்ள, அவற்றின் தலைப்புகளை ஸ்கிரீன் ரீடர் பயனர்கள் சார்ந்துள்ளனர். ஒரே தலைப்பைக் கொண்ட ஃபிரேம்கள் ஒரே நோக்கத்தைக் கொண்டுள்ளனவா என்பதைச் சரிபார்க்கவும். [தனித்துவமான ஃபிரேம் தலைப்புகள் குறித்து மேலும் தெரிந்துகொள்ளுங்கள்](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "ஒரே தலைப்பைக் கொண்ட ஃபிரேம்கள் வெவ்வேறு நோக்கங்களைக் கொண்டிருக்கலாம்."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "ஒரே தலைப்பைக் கொண்ட ஃபிரேம்களுக்கு ஒரே நோக்கம் உள்ளது."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "ஃபிரேம்களில் உள்ளவற்றை விவரிக்க அவற்றின் தலைப்பை ஸ்கிரீன் ரீடர் பயனர்கள் சார்ந்துள்ளனர். [ஃபிரேம் தலைப்புகள் குறித்து மேலும் அறிக](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -648,7 +657,7 @@
     "message": "ARD மெனிஃபெஸ்ட் சரியானது"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "உங்கள் llms.txt ஃபைல் பரிந்துரைகளைப் பின்பற்றவில்லை என்றால் உங்கள் இணையதளத்தை எப்படிக் கிரால் செய்ய வேண்டும் அல்லது பயிற்சிக்கு எப்படிப் பயன்படுத்த வேண்டும் என்பதை விரிவான மொழித்திறன் மாடல்களால் புரிந்துகொள்ள முடியாமல் போகக்கூடும். [llms.txt](https://llmstxt.org/) ஃபைல் என்பது குறைந்தது ஒரு H1 தலைப்பைக் கொண்ட மார்க்டவுன் ஃபைலாக இருக்க வேண்டும். [llms.txt தணிக்கை குறித்து மேலும் தெரிந்துகொள்ளுங்கள்](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "[llms.txt](https://llmstxt.org/) ஃபைல் உங்கள் தளத்தைப் பற்றிய மார்க்டவுன் சுருக்க விவரத்தை விரிவான மொழித்திறன் மாடல்களுக்கு வழங்கும். கேள்விகளுக்குப் பதிலளிக்கும்போது அவை இதைப் பயன்படுத்தலாம். ஃபைலில் குறைந்தது ஒரு H1 தலைப்பு வரிசையாவது இருக்க வேண்டும். [llms.txt தணிக்கை குறித்து மேலும் தெரிந்துகொள்ளுங்கள்](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "{statusCode} HTTP நிலையுடன் தோல்வியடைந்தது"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt ஃபைல் பரிந்துரைகளைப் பின்பற்றவில்லை"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "llms.txt ஃபைலுக்குப் பதிலாக HTML பக்கம் பெறப்பட்டது. ஃபைல் இல்லாததால் சேவையகம் மாற்றுப் பக்கத்தை வழங்கியிருக்கலாம் அல்லது CDN/ரோபோ பாதுகாப்பு அதற்குப் பதிலாகச் சரிபார்ப்புப் பக்கத்தை வழங்கியிருக்கலாம்."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "ஃபைலில் தேவையான H1 தலைப்பு இல்லை (எ.கா. \"# தலைப்பு\")."
@@ -1230,7 +1242,7 @@
     "message": "ஆவணத்தில் செல்லுபடியாகும் `hreflang` இல்லை"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "தொடர்புடைய href மதிப்பு"
+    "message": "href தொடர்புடைய URLலாக இருக்கக்கூடாது"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "ஆவணத்தில் செல்லுபடியாகும்`hreflang` உள்ளது"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "ஆவணம்"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "எலிமெண்ட் இல்லை (அகற்றப்பட்டிருக்கலாம்)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

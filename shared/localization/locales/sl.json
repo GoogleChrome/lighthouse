@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Ni polj v obrazcih z več oznakami"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Uporabniki bralnikov zaslona se za razumevanje vsebine okvirjev zanašajo na njihove naslove. Preverite, ali imajo okvirji z istim naslovom isti namen. [Preberite več o enoličnih naslovih okvirjev](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Okvirji z istim naslovom imajo morda različne namene."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Okvirji z istim naslovom imajo isti namen."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Uporabniki bralnikov zaslona se zanašajo, da jim vsebino okvirjev opišejo naslovi okvirjev. [Preberite več o naslovih okvirjev](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -648,7 +657,7 @@
     "message": "Manifest ARD je veljaven"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Če datoteka llms.txt ne upošteva priporočil, veliki jezikovni modeli morda ne bodo razumeli, kako želite, da se išče po spletni vsebini vašega spletnega mesta ali da se jo uporablja za usposabljanje. Datoteka [llms.txt](https://llmstxt.org/) mora biti datoteka Markdown, ki vsebuje vsaj en naslov H1. [Preberite več o reviziji datoteke llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "Datoteka [llms.txt](https://llmstxt.org/) velikim jezikovnim modelom zagotavlja povzetek vašega spletnega mesta v obliki Markdown, ki ga lahko uporabijo pri odgovarjanju na vprašanja. Datoteka mora vsebovati vsaj en naslov H1. [Preberite več o reviziji datoteke llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Neuspešno s stanjem HTTP {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "Datoteka llms.txt ni skladna s priporočili"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Namesto datoteke llms.txt je bila prejeta stran HTML. Strežnik je morda vrnil nadomestno stran, ker datoteka manjka, ali pa je omrežje za prenos vsebine ali zaščita pred boti namesto tega prikazala stran za preverjanje."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "V datoteki manjka obvezni naslov H1 (npr. »# Naslov«)."
@@ -1230,7 +1242,7 @@
     "message": "Dokument nima veljavnega atributa `hreflang`"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Relativna vrednost href"
+    "message": "href ne sme biti relativni URL"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Dokument ima veljaven atribut `hreflang`"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Dokument"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Elementa ni bilo mogoče najti (morda je bil odstranjen)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"

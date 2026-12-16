@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Δεν υπάρχουν πεδία φόρμας με πολλές ετικέτες"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Οι χρήστες ενός αναγνώστη οθόνης βασίζονται στους τίτλους των πλαισίων για την κατανόηση του περιεχομένου των πλαισίων. Ελέγξτε ότι τα πλαίσια με τον ίδιο τίτλο έχουν τον ίδιο σκοπό. [Μάθετε περισσότερα σχετικά με τους μοναδικούς τίτλους πλαισίων](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Τα πλαίσια με τον ίδιο τίτλο μπορεί να έχουν διαφορετικούς σκοπούς."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Τα πλαίσια με τον ίδιο τίτλο έχουν τον ίδιο σκοπό."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Οι χρήστες ενός αναγνώστη οθόνης βασίζονται στους τίτλους των πλαισίων για την περιγραφή του περιεχομένου των πλαισίων. [Μάθετε περισσότερα σχετικά με τους τίτλους πλαισίων](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -648,7 +657,7 @@
     "message": "Το μανιφέστο ARD είναι έγκυρο"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Εάν το αρχείο llms.txt δεν ακολουθεί τις προτάσεις, τα μεγάλα γλωσσικά μοντέλα ενδέχεται να μην μπορούν να κατανοήσουν με ποιον τρόπο θέλετε να γίνεται η ανίχνευση ή η χρήση του ιστοτόπου σας για εκπαίδευση. Το αρχείο [llms.txt](https://llmstxt.org/) πρέπει να είναι ένα αρχείο Γρήγορης προσθήκης που περιέχει τουλάχιστον μία κεφαλίδα H1. [Μάθετε περισσότερα σχετικά με τον έλεγχο llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "Ένα αρχείο [llms.txt](https://llmstxt.org/) παρέχει στα μεγάλα γλωσσικά μοντέλα μια σύνοψη της Γρήγορης προσθήκης του ιστοτόπου σας, την οποία μπορούν να χρησιμοποιήσουν όταν απαντούν σε ερωτήσεις. Το αρχείο πρέπει να περιέχει τουλάχιστον μία κεφαλίδα H1. [Μάθετε περισσότερα σχετικά με τον έλεγχο llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Απέτυχε με την κατάσταση HTTP {statusCode}"
@@ -661,6 +670,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "Το αρχείο llms.txt δεν ακολουθεί τις προτάσεις"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Λήφθηκε μια σελίδα HTML αντί για το αρχείο llms.txt. Ο διακομιστής ενδέχεται να εμφάνισε μια εναλλακτική σελίδα επειδή το αρχείο λείπει ή επειδή ένα ΔΠΠ ή ένας μηχανισμός προστασίας από bot ενδέχεται να εμφάνισε μια σελίδα επαλήθευσης."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "Λείπει μια απαιτούμενη κεφαλίδα H1 από το αρχείο (π.χ. \"# Τίτλος\")."
@@ -1230,7 +1242,7 @@
     "message": "Το έγγραφο δεν έχει ένα έγκυρο `hreflang`"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Τιμή σχετικού href"
+    "message": "Το href δεν πρέπει να είναι σχετικό URL"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Το έγγραφο έχει ένα έγκυρο `hreflang`"
@@ -1792,6 +1804,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Έγγραφο"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Το στοιχείο δεν βρέθηκε (μπορεί να έχει καταργηθεί)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"
