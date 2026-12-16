@@ -338,7 +338,7 @@ describe('JSBundles computed artifact', () => {
   describe('fault tolerance', () => {
     /** @type {ReturnType<typeof loadSourceMapFixture>} */
     let data;
-    /** @type {LH.Artifacts.RawSourceMap} */
+    /** @type {LH.Artifacts.StandardSourceMap} */
     let map;
     /** @type {string} */
     let content;
@@ -450,7 +450,7 @@ describe('JSBundles computed artifact', () => {
     });
 
     it('emits error when column out of bounds', async () => {
-      const newMappings = (map.mappings ?? '').split(',');
+      const newMappings = map.mappings.split(',');
       expect(newMappings[1]).toBe('SAAAA');
       // Make the column offset very big, force out of bounds.
       // See https://www.mattzeunert.com/2016/02/14/how-do-source-maps-work.html
@@ -476,7 +476,7 @@ describe('JSBundles computed artifact', () => {
     });
 
     it('emits error when line out of bounds', async () => {
-      const newMappings = (map.mappings ?? '').split(',');
+      const newMappings = map.mappings.split(',');
       expect(newMappings[1]).toBe('SAAAA');
       // Make the line offset very big, force out of bounds.
       // See https://sourcemaps.info/spec.html#:~:text=broken%20down%20as%20follows

@@ -115,9 +115,9 @@ class ValidSourceMaps extends Audit {
           [sourceMap.map];
         let missingSourcesContentCount = 0;
         for (const map of maps) {
-          const sources = map?.sources || [];
-          const sourcesContent = map?.sourcesContent || [];
-          for (let i = 0; i < sources.length; i++) {
+          if (!map) continue;
+          const sourcesContent = map.sourcesContent || [];
+          for (let i = 0; i < map.sources.length; i++) {
             if (sourcesContent.length < i || !sourcesContent[i]) missingSourcesContentCount += 1;
           }
         }
