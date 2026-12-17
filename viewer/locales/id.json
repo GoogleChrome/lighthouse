@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Tidak ada kolom formulir yang memiliki beberapa label"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Pengguna pembaca layar mengandalkan judul bingkai untuk memahami isinya. Periksa apakah frame dengan judul yang sama memiliki tujuan yang sama. [Pelajari lebih lanjut judul bingkai unik](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Bingkai dengan judul yang sama mungkin memiliki tujuan yang berbeda."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Bingkai dengan judul yang sama memiliki tujuan yang sama."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Pengguna pembaca layar mengandalkan judul bingkai untuk menjelaskan isi bingkai. [Pelajari lebih lanjut judul bingkai](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -635,9 +644,6 @@
   "core/audits/agentic/ard-schema.js | itemSeverityError": {
     "message": "Error"
   },
-  "core/audits/agentic/ard-schema.js | legacyDiscovery": {
-    "message": "Manifes hanya ditemukan melalui lokasi lama (`/.well-known/ai-catalog.json` atau `rel=\"ai-catalog\"`). Konsumen ARD tidak diwajibkan untuk memeriksa lokasi ini, sehingga konsumen ARD mungkin tidak menemukan resource Anda. Sediakan manifes di `/.well-known/ard.json` atau tautkan dengan `rel=\"ard\"`."
-  },
   "core/audits/agentic/ard-schema.js | sourceFetchFailed": {
     "message": "Lokasi manifes ARD yang diberitahukan tidak dapat dimuat."
   },
@@ -648,7 +654,7 @@
     "message": "Manifes ARD valid"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Jika file llms.txt Anda tidak mengikuti rekomendasi, model bahasa besar mungkin tidak dapat memahami preferensi Anda terkait proses crawling terhadap situs Anda atau penggunaan datanya untuk pelatihan. File [llms.txt](https://llmstxt.org/) harus berupa file Markdown yang berisi setidaknya satu header H1. [Pelajari lebih lanjut audit llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "File [llms.txt](https://llmstxt.org/) memberikan ringkasan Markdown situs Anda kepada model bahasa besar yang dapat mereka gunakan saat menjawab pertanyaan. File harus berisi setidaknya satu header H1. [Pelajari lebih lanjut audit llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Gagal dengan status HTTP {statusCode}"
@@ -661,6 +667,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt tidak mengikuti rekomendasi"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Menerima halaman HTML, bukan file llms.txt. Server mungkin telah menampilkan halaman pengganti karena file tidak ditemukan, atau CDN atau perlindungan dari bot mungkin telah menyajikan halaman verifikasi sebagai gantinya."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "File tidak memiliki header H1 yang diperlukan (misalnya, \"# Judul\")."
@@ -1230,7 +1239,7 @@
     "message": "Dokumen tidak memiliki `hreflang` yang valid"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Nilai href relatif"
+    "message": "href tidak boleh berupa URL relatif"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Dokumen memiliki `hreflang` yang valid"
@@ -1792,6 +1801,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Dokumen"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Elemen tidak ditemukan (mungkin telah dihapus)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"
@@ -2802,7 +2814,7 @@
     "message": "Halaman yang berisi plugin saat ini tidak dapat disimpan dengan benar dalam back-forward cache"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentDiscarded": {
-    "message": "Tidak ditentukan"
+    "message": "Halaman tidak dapat dipulihkan dari back-forward cache karena Chrome telah menghapus halaman tersebut"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentFileChooser": {
     "message": "Halaman yang menggunakan FileChooser API tidak dapat disimpan dengan benar dalam back-forward cache"

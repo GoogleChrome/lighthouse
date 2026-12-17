@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "양식 입력란에 라벨이 여러 개가 아님"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "스크린 리더 사용자는 프레임 제목을 통해 콘텐츠를 이해합니다. 동일한 제목을 가진 프레임이 동일한 목적을 가지고 있는지 확인하세요. [고유한 프레임 제목에 관해 자세히 알아보기](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)"
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "제목이 동일한 프레임이 서로 다른 목적을 가지고 있을 수 있습니다"
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "제목이 동일한 프레임이 동일한 목적을 가지고 있습니다"
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "스크린 리더 사용자는 프레임 콘텐츠를 설명해 주는 프레임 제목을 사용합니다. [프레임 제목에 관해 자세히 알아보기](https://dequeuniversity.com/rules/axe/4.14/frame-title)"
   },
@@ -635,9 +644,6 @@
   "core/audits/agentic/ard-schema.js | itemSeverityError": {
     "message": "오류"
   },
-  "core/audits/agentic/ard-schema.js | legacyDiscovery": {
-    "message": "기존 위치(`/.well-known/ai-catalog.json` 또는 `rel=\"ai-catalog\"`)를 통해서만 매니페스트를 찾았습니다. ARD 소비자는 이를 확인할 필요가 없으므로 리소스를 발견하지 못할 수 있습니다. 매니페스트를 `/.well-known/ard.json`에 게재하거나 `rel=\"ard\"`와 연결하세요."
-  },
   "core/audits/agentic/ard-schema.js | sourceFetchFailed": {
     "message": "알려진 ARD 매니페스트 위치를 로드할 수 없습니다."
   },
@@ -648,7 +654,7 @@
     "message": "ARD 매니페스트가 유효함"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "llms.txt 파일이 권장사항을 준수하지 않는 경우 대규모 언어 모델이 사용자가 웹사이트를 크롤링하고 학습에 사용하려는 방식을 파악하지 못할 수 있습니다. [llms.txt](https://llmstxt.org/) 파일은 H1 헤더가 하나 이상 포함된 마크다운 파일이어야 합니다. [llms.txt 감사에 대해 자세히 알아보기](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
+    "message": "[llms.txt](https://llmstxt.org/) 파일은 대규모 언어 모델이 질문에 답할 때 활용할 수 있도록 사이트의 마크다운 요약을 제공합니다. 해당 파일에는 H1 헤더가 하나 이상 포함되어 있어야 합니다. [llms.txt 감사에 대해 자세히 알아보기](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "HTTP 상태 {statusCode}(으)로 실패함"
@@ -661,6 +667,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt가 권장사항을 준수하지 않음"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "llms.txt 파일 대신 HTML 페이지를 수신했습니다. 파일이 누락되어 서버에서 대체 페이지를 반환했거나 CDN 또는 봇 차단에서 확인 페이지를 대신 제공했을 수 있습니다."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "파일에 필수 H1 헤더(예: '# 제목')가 없습니다."
@@ -1230,7 +1239,7 @@
     "message": "문서에 유효한 `hreflang` 없음"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "상대적인 href 값"
+    "message": "href는 상대 URL이 아니어야 합니다."
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "문서에 유효한 `hreflang` 있음"
@@ -1792,6 +1801,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "문서"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "요소를 찾을 수 없음(삭제되었을 수 있음)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"
@@ -2802,7 +2814,7 @@
     "message": "플러그인을 포함하고 있는 페이지에서는 현재 뒤로-앞으로 캐시를 사용할 수 없습니다."
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentDiscarded": {
-    "message": "정의되지 않음"
+    "message": "Chrome에서 페이지를 삭제했기 때문에 뒤로-앞으로 캐시에서 페이지를 복원할 수 없습니다."
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentFileChooser": {
     "message": "FileChooser API를 사용하는 페이지에서는 뒤로-앞으로 캐시를 사용할 수 없습니다."

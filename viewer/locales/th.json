@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "ไม่มีช่องในฟอร์มช่องใดมีป้ายกำกับหลายรายการ"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "ผู้ใช้โปรแกรมอ่านหน้าจอต้องใช้ชื่อเฟรมเพื่อทำความเข้าใจเนื้อหา ตรวจสอบว่าเฟรมที่มีชื่อเดียวกันมีวัตถุประสงค์เดียวกัน [ดูข้อมูลเพิ่มเติมเกี่ยวกับชื่อเฟรมที่ไม่ซ้ำกัน](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)"
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "เฟรมที่มีชื่อเดียวกันอาจมีวัตถุประสงค์ต่างกัน"
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "เฟรมที่มีชื่อเดียวกันมีวัตถุประสงค์เดียวกัน"
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "ผู้ใช้โปรแกรมอ่านหน้าจอต้องใช้ชื่อเฟรมเพื่ออธิบายเนื้อหาของเฟรม [ดูข้อมูลเพิ่มเติมเกี่ยวกับชื่อเฟรม](https://dequeuniversity.com/rules/axe/4.14/frame-title)"
   },
@@ -635,9 +644,6 @@
   "core/audits/agentic/ard-schema.js | itemSeverityError": {
     "message": "ข้อผิดพลาด"
   },
-  "core/audits/agentic/ard-schema.js | legacyDiscovery": {
-    "message": "พบไฟล์ Manifest ผ่านตำแหน่งเดิมเท่านั้น (`/.well-known/ai-catalog.json` หรือ `rel=\"ai-catalog\"`) ผู้ใช้ ARD ไม่จำเป็นต้องตรวจสอบตำแหน่งเหล่านี้ ผู้ใช้ ARD จึงอาจไม่พบทรัพยากรของคุณ แสดงไฟล์ Manifest ที่ `/.well-known/ard.json` หรือลิงก์กับ `rel=\"ard\"`"
-  },
   "core/audits/agentic/ard-schema.js | sourceFetchFailed": {
     "message": "โหลดตำแหน่งไฟล์ Manifest ของ ARD ที่โฆษณาไว้ไม่ได้"
   },
@@ -648,7 +654,7 @@
     "message": "ไฟล์ Manifest ของ ARD ถูกต้อง"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "หากไฟล์ llms.txt ไม่เป็นไปตามคําแนะนํา โมเดลภาษาขนาดใหญ่อาจไม่เข้าใจวิธีที่คุณต้องการให้ทำการ Crawl หรือใช้เว็บไซต์เพื่อการฝึก ไฟล์ [llms.txt](https://llmstxt.org/) ควรเป็นไฟล์มาร์กดาวน์ที่มีส่วนหัว H1 อย่างน้อย 1 รายการ [ดูข้อมูลเพิ่มเติมเกี่ยวกับการตรวจสอบ llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
+    "message": "ไฟล์ [llms.txt](https://llmstxt.org/) จะให้ข้อมูลสรุปแบบมาร์กดาวน์ของเว็บไซต์แก่โมเดลภาษาขนาดใหญ่ ซึ่งโมเดลเหล่านี้สามารถใช้เมื่อตอบคำถาม ไฟล์ควรมีส่วนหัว H1 อย่างน้อย 1 รายการ [ดูข้อมูลเพิ่มเติมเกี่ยวกับการตรวจสอบ llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "ล้มเหลวด้วยสถานะ HTTP {statusCode}"
@@ -661,6 +667,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt ไม่เป็นไปตามคำแนะนำ"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "ได้รับหน้า HTML แทนไฟล์ llms.txt เซิร์ฟเวอร์อาจแสดงผลหน้าสำรองเนื่องจากไฟล์หายไป หรือ CDN หรือการป้องกันบ็อตอาจแสดงหน้าทดสอบแทน"
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "ไฟล์ไม่มีส่วนหัว H1 ที่จำเป็น (เช่น \"# Title\")"
@@ -1230,7 +1239,7 @@
     "message": "เอกสารไม่มี `hreflang` ที่ถูกต้อง"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "ค่า href แบบสัมพัทธ์"
+    "message": "href ไม่ควรเป็น Relative URL"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "เอกสารมี `hreflang` ที่ถูกต้อง"
@@ -1792,6 +1801,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "เอกสาร"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "ไม่พบองค์ประกอบ (อาจถูกนำออกแล้ว)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"
@@ -2802,7 +2814,7 @@
     "message": "หน้าที่มีปลั๊กอินไม่มีสิทธิ์ใช้ Back-Forward Cache ในขณะนี้"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentDiscarded": {
-    "message": "ไม่ระบุ"
+    "message": "กู้คืนหน้าเว็บจาก Back-Forward Cache ไม่ได้เนื่องจาก Chrome ทิ้งหน้าเว็บไปแล้ว"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentFileChooser": {
     "message": "หน้าที่ใช้ FileChooser API ไม่มีสิทธิ์ใช้ฟีเจอร์ Back-Forward Cache"

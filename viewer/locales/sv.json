@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Det finns inga formulärfält med flera etiketter"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Användare av skärmläsare behöver ramtitlar som beskriver vad ramen innehåller. Kontrollera att ramar med samma titel har samma syfte. [Läs mer om unika ramtitlar](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Ramar med samma titel kan ha olika syften."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Ramar med samma titel har samma syfte."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Med en skärmläsare behövs namn på ramarna som beskriver vad ramen innehåller. [Läs mer om ramnamn](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -635,9 +644,6 @@
   "core/audits/agentic/ard-schema.js | itemSeverityError": {
     "message": "Fel"
   },
-  "core/audits/agentic/ard-schema.js | legacyDiscovery": {
-    "message": "Manifestet hittades bara via en äldre plats (`/.well-known/ai-catalog.json` eller `rel=\"ai-catalog\"`). ARD-konsumenter behöver inte kontrollera dessa, så ARD-konsumenter kanske inte upptäcker dina resurser. Visa manifestet på `/.well-known/ard.json` eller länka det med `rel=\"ard\"`."
-  },
   "core/audits/agentic/ard-schema.js | sourceFetchFailed": {
     "message": "Det gick inte att läsa in den annonserade ARD-manifestplatsen."
   },
@@ -648,7 +654,7 @@
     "message": "ARD-manifestet är giltigt"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Om llms.txt-filen inte följer rekommendationerna kanske stora språkmodeller inte förstår hur du vill att din webbplats ska genomsökas eller användas för träning. [llms.txt](https://llmstxt.org/)-filen ska vara en Markdown-fil som innehåller minst en H1-rubrik. [Läs mer om granskningen av llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "En [llms.txt](https://llmstxt.org/)-fil ger stora språkmodeller en Markdown-sammanfattning av din webbplats som de kan använda för att svara på frågor. Filen måste innehålla minst en H1-rubrik. [Läs mer om granskningen av llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Misslyckades med HTTP-status {statusCode}"
@@ -661,6 +667,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt följer inte rekommendationerna"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "En HTML-sida togs emot i stället för filen llms.txt. Servern kan ha returnerat en reservsida eftersom filen saknas, eller så kan ett CDN eller botskydd ha visat en utmaningssida i stället."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "En obligatorisk H1-rubrik (t.ex. # Titel) saknas i filen."
@@ -1230,7 +1239,7 @@
     "message": "Dokumentet har inte ett giltigt `hreflang`-värde"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Relativt href-värde"
+    "message": "href ska inte vara en relativ webbadress"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Dokumentet har ett giltigt `hreflang`-värde"
@@ -1792,6 +1801,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Dokument"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Elementet hittades inte (kan ha tagits bort)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"
@@ -2802,7 +2814,7 @@
     "message": "Sidor som innehåller plugins kan för närvarande inte placeras i vilocacheminnet"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentDiscarded": {
-    "message": "Odefinierad"
+    "message": "Sidan kunde inte återställas från vilocacheminnet eftersom Chrome har tagit bort sidan"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentFileChooser": {
     "message": "Sidor som använder FileChooser API kan inte placeras i vilocacheminnet"
