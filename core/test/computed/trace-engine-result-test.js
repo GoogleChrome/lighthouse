@@ -84,6 +84,11 @@ describe('TraceEngineResult', () => {
       assert.equal(TraceEngineResult.shouldComputeInsights(settings), true);
     });
 
+    it('returns true when onlyCategories includes a custom category', () => {
+      settings.onlyCategories = ['accessibility', 'my-custom-category'];
+      assert.equal(TraceEngineResult.shouldComputeInsights(settings), true);
+    });
+
     it('returns false when onlyAudits has no insight audits', () => {
       settings.onlyAudits = ['largest-contentful-paint'];
       assert.equal(TraceEngineResult.shouldComputeInsights(settings), false);
