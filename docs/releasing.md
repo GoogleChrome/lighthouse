@@ -37,36 +37,36 @@ For more, see the internal README for the Lighthouse roller: go/lighthouse-roll-
 
 ### Open the PR
 
-Now that the integrations are confirmed to work, go back to `lighthouse` folder.
+Now that the integrations are confirmed to work, go back to `lighthouse` folder, branch off `origin/main`, and prepare the version bump commit (replacing `x.x.x` with the desired version):
 
 ```sh
-# Prepare the commit, replace x.x.x with the desired version
-bash ./core/scripts/release/prepare-commit.sh x.x.x
+git fetch origin main
+git checkout -b bump_x.x.x origin/main
+yarn install
+yarn build-report
+node core/scripts/release/bump-versions.js x.x.x
+yarn update:sample-json
+yarn changelog
+node core/scripts/print-contributors.js v<prev> HEAD
 ```
 
-1. Edit changelog.md before opening the PR
-1. Open the PR with title `vx.x.x`
+1. Edit `changelog.md` (set the target Chrome milestone, add new contributors, and fill in `## Notable Changes`)
+1. Commit with message `vx.x.x` and open a PR with title `vx.x.x`
 1. Hold until approved and merged
 
 ### Cut the release
 
+After the PR merges, tag the merge commit on `main` and push the tag:
+
 ```sh
-# Package everything for publishing.
-bash ./core/scripts/release/prepare-package.sh
+git checkout main
+git pull --ff-only origin main
+git tag -a vx.x.x -m vx.x.x
+git push origin vx.x.x
 
-# Make sure you're in the Lighthouse pristine repo.
-cd ../lighthouse-pristine
-
-# Last chance to abort.
-git status
-git log
-
-# Publish tag.
-git push --tags
-
-# Publish to npm.
-# This part happens in GitHub CI because of the tag push - see the publish.yml worfklow.
-# No need to wait before doing next step.
+# Publishing to npm and creating the GitHub Release happen automatically in GitHub CI
+# on tag push — see .github/workflows/publish.yml.
+# No need to wait before doing the next step.
 
 # Publish viewer and treemap.
 yarn deploy-viewer
