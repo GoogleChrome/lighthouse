@@ -92,6 +92,12 @@ jobs:
       - name: Publish to npm
         run: |
           npm publish --provenance --access public --registry https://registry.npmjs.org/
+      - name: Deploy viewer and treemap
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          yarn deploy-viewer
+          yarn deploy-treemap
       - name: Create GitHub Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

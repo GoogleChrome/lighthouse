@@ -64,13 +64,8 @@ git pull --ff-only origin main
 git tag -a vx.x.x -m vx.x.x
 git push origin vx.x.x
 
-# Publishing to npm and creating the GitHub Release happen automatically in GitHub CI
-# on tag push — see .github/workflows/publish.yml.
-# No need to wait before doing the next step.
-
-# Publish viewer and treemap.
-yarn deploy-viewer
-yarn deploy-treemap
+# Publishing to npm, deploying viewer/treemap, and creating the GitHub Release happen
+# automatically in GitHub CI on tag push — see .github/workflows/publish.yml.
 ```
 
 ### Extensions
