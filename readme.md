@@ -415,6 +415,8 @@ Other awesome open source projects that use Lighthouse.
 * **[react-lighthouse-viewer](https://github.com/blencorp/react-lighthouse-viewer)** - Render a Lighthouse JSON report in a React Component.
 * **[site-audit-seo](https://github.com/viasite/site-audit-seo)** - CLI tool for SEO site audit, crawl site, lighthouse each page. Output to console and tables in csv, xlsx, json, web or Google Drive.
 * **[Neodymium](https://docs.xceptance.com/neodymium/features/accessibility/)** - The Neodymium test automation framework integrates Lighthouse for accessibility and Web Vitals verification, allowing programmatic validation and assertion of all audit values.
+* **[renderlint](https://github.com/ngocanhnckh/renderlint)** - A linter for the rendered UI that runs Lighthouse's SEO, best-practices and accessibility audits on every page it crawls, including signed-in pages, and reports them next to layout defects like text overflow and overlap.
+
 
 ## FAQ
 
