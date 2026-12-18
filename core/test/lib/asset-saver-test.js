@@ -9,7 +9,7 @@ import fs from 'fs';
 
 import * as assetSaver from '../../lib/asset-saver.js';
 import {MetricTraceEvents} from '../../lib/traces/metric-trace-events.js';
-import {LighthouseError} from '../../lib/lh-error.js';
+import {LighthouseError, UIStrings as LhErrorUIStrings} from '../../lib/lh-error.js';
 import {LH_ROOT} from '../../../shared/root.js';
 import {readJson} from '../test-utils.js';
 
@@ -424,6 +424,29 @@ describe('asset-saver helper', () => {
           /^LighthouseError: PROTOCOL_TIMEOUT.*test[\\/]lib[\\/]asset-saver-test\.js/s);
       expect(roundTripArtifacts.Scripts.friendlyMessage)
         .toBeDisplayString(/\(Method: Page\.getFastness\)/);
+    });
+
+    it('round trips LighthouseError with custom friendlyMessage', async () => {
+      const lhError = new LighthouseError(
+        {
+          ...LighthouseError.errors.ERRORED_DOCUMENT_REQUEST,
+          message: LhErrorUIStrings.pageLoadFailedBotProtection,
+        },
+        {statusCode: '403'});
+
+      const artifacts = {
+        PageLoadError: lhError,
+      };
+
+      await assetSaver.saveArtifacts(artifacts, outputPath);
+      const roundTripArtifacts = await assetSaver.loadArtifacts(outputPath);
+      expect(roundTripArtifacts).toStrictEqual(artifacts);
+
+      expect(roundTripArtifacts.PageLoadError).toBeInstanceOf(LighthouseError);
+      expect(roundTripArtifacts.PageLoadError.code).toEqual('ERRORED_DOCUMENT_REQUEST');
+      expect(roundTripArtifacts.PageLoadError.friendlyMessage).toBeDisplayString(
+        /bot protection, a firewall \(WAF\), or rate limiting.*Status code: 403/
+      );
     });
 
     it('saves artifacts in files concluding with a newline', async () => {
