@@ -134,6 +134,8 @@ declare namespace Result {
     group?: string;
     /** The conventional acronym for the audit/metric. */
     acronym?: string;
+    /** Optional secondary groupings (e.g. subject matter), each shown as a pill and used for filtering. Each matches a key of `categoryGroups`. */
+    tags?: string[];
   }
 
   interface ReportGroup {
