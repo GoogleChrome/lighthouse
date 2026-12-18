@@ -33,7 +33,10 @@ const CONTENT_TYPE_HEADER = 'content-type';
 // /^[a-zA-Z0-9-_:.()]{2,}$/ matches all known IANA charset names (https://www.iana.org/assignments/character-sets/character-sets.xhtml)
 const IANA_REGEX = /^[a-zA-Z0-9-_:.()]{2,}$/;
 const CHARSET_HTML_REGEX = /<meta[^>]+charset[^<]+>/i;
-const CHARSET_HTTP_REGEX = /charset\s*=\s*[a-zA-Z0-9-_:.()]{2,}/i;
+// The charset value can be a quoted string, e.g. `text/html; charset="utf-8"`.
+// https://httpwg.org/specs/rfc9110.html#media.type
+// https://html.spec.whatwg.org/multipage/urls-and-fetching.html#extracting-character-encodings-from-meta-elements
+const CHARSET_HTTP_REGEX = /charset\s*=\s*["']?[a-zA-Z0-9-_:.()]{2,}/i;
 
 class CharsetDefined extends Audit {
   /**

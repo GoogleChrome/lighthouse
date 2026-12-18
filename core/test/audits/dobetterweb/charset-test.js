@@ -69,6 +69,25 @@ describe('Charset defined audit', () => {
     assert.equal(auditResult.score, 1);
   });
 
+  it('succeeds when the content-type http header has a quoted charset', async () => {
+    const htmlContent = HTML_PRE + HTML_POST;
+    const contentTypeVal = 'text/html; charset="utf-8"';
+    const [artifacts, context] = generateArtifacts(htmlContent, contentTypeVal);
+    const auditResult = await CharsetDefinedAudit.audit(artifacts, context);
+    assert.equal(auditResult.score, 1);
+  });
+
+  it('succeeds when the content-type meta tag has a quoted charset', async () => {
+    const htmlContent = HTML_PRE +
+      `<meta http-equiv="Content-type" content='text/html; charset="utf-8"' />` + HTML_POST;
+    const [artifacts, context] = generateArtifacts(htmlContent);
+    artifacts.MetaElements = [
+      {name: '', content: 'text/html; charset="utf-8"', httpEquiv: 'content-type'},
+    ];
+    const auditResult = await CharsetDefinedAudit.audit(artifacts, context);
+    assert.equal(auditResult.score, 1);
+  });
+
   it('succeeds when the page has the charset defined via BOM', async () => {
     const htmlContent = '\ufeff' + HTML_PRE +
       '<meta http-equiv="Content-type" content="text/html" />' + HTML_POST;
@@ -147,11 +166,15 @@ describe('Charset regex check', () => {
     // Positive cases
     assert.equal(HTTP_REGEX.test('text/html; charset=UTF-8'), true);
     assert.equal(HTTP_REGEX.test('text/html; charset = UTF-8'), true);
+    assert.equal(HTTP_REGEX.test('text/html; charset="UTF-8"'), true);
+    assert.equal(HTTP_REGEX.test(`text/html; charset='UTF-8'`), true);
 
     // Negative cases
     assert.equal(HTTP_REGEX.test('text/html; charset='), false);
     assert.equal(HTTP_REGEX.test('text/html; charset=x'), false);
     assert.equal(HTTP_REGEX.test('text/html; charset=  '), false);
+    assert.equal(HTTP_REGEX.test('text/html; charset=""'), false);
+    assert.equal(HTTP_REGEX.test('text/html; charset="x"'), false);
   });
 
   it('handles charset name validation correctly', () => {
