@@ -42,6 +42,8 @@ const UIStrings = {
   tooShort: 'File is suspiciously short.',
   /** Message indicating that the file is missing links. */
   missingLinks: 'File does not appear to contain any links.',
+  /** Label for a column in a data table; entries will be a description of an error. */
+  columnError: 'Error',
 };
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
@@ -132,7 +134,7 @@ class LlmsTxt extends Audit {
 
     /** @type {LH.Audit.Details.Table['headings']} */
     const headings = [
-      {key: 'message', valueType: 'text', label: 'Error'},
+      {key: 'message', valueType: 'text', label: str_(UIStrings.columnError)},
     ];
 
     const details = Audit.makeTableDetails(headings, errors.map(m => ({message: m})));
