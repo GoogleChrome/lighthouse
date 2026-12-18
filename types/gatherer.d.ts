@@ -26,6 +26,8 @@ declare namespace Gatherer {
   /** The Lighthouse wrapper around a raw CDP session. */
   interface ProtocolSession {
     setTargetInfo(targetInfo: Crdp.Target.TargetInfo): void;
+    getDefaultProtocolTimeout(): number;
+    setDefaultProtocolTimeout(ms: number): void;
     hasNextProtocolTimeout(): boolean;
     getNextProtocolTimeout(): number;
     setNextProtocolTimeout(ms: number): void;

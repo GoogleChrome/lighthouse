@@ -197,7 +197,30 @@ describe('.gotoURL', () => {
     await flushAllTimersAndMicrotasks();
     expect(loadPromise).toBeDone('Did not resolve after load');
 
-    await loadPromise;
+    const loadResult = await loadPromise;
+    expect(loadResult.timedOut).toBe(false);
+  });
+
+  it('returns timedOut: true when maxWaitForLoad expires', async () => {
+    mockDriver.defaultSession.on = mockDriver.defaultSession.once;
+    await driver.networkMonitor.enable();
+
+    const url = 'https://www.example.com';
+
+    const loadPromise = makePromiseInspectable(gotoURL(driver, url, {
+      waitUntil: ['load'],
+      maxWaitForLoad: 5000,
+    }));
+    await flushAllTimersAndMicrotasks();
+    expect(loadPromise).not.toBeDone();
+
+    await timers.advanceTimersByTime(5001);
+    await flushAllTimersAndMicrotasks();
+
+    expect(loadPromise).toBeDone();
+    const loadResult = await loadPromise;
+    expect(loadResult.timedOut).toBe(true);
+    expect(loadResult.warnings).toHaveLength(1);
   });
 
   it('waits for page FCP', async () => {
