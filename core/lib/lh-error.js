@@ -41,6 +41,11 @@ const UIStrings = {
    * */
   pageLoadFailedWithStatusCode: 'Lighthouse was unable to reliably load the page you requested. Make sure you are testing the correct URL and that the server is properly responding to all requests. (Status code: {statusCode})',
   /**
+   * @description Error message explaining that Lighthouse could not load the requested URL because the server likely blocked the request due to bot protection, a web application firewall (WAF), or rate limiting.
+   * @example {403} statusCode
+   * */
+  pageLoadFailedBotProtection: 'Lighthouse was unable to reliably load the page you requested. The server appears to have blocked the request due to bot protection, a firewall (WAF), or rate limiting. (Status code: {statusCode})',
+  /**
    * @description Error message explaining that Lighthouse could not load the requested URL and the steps that might be taken to fix the unreliability.
    * @example {FAILED_DOCUMENT_REQUEST} errorDetails
    * */
@@ -110,7 +115,7 @@ const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
 const LHERROR_SENTINEL = '__LighthouseErrorSentinel';
 const ERROR_SENTINEL = '__ErrorSentinel';
 /**
- * @typedef {{sentinel: '__LighthouseErrorSentinel', code: string, stack?: string, cause?: unknown, properties?: {[p: string]: string|undefined}}} SerializedLighthouseError
+ * @typedef {{sentinel: '__LighthouseErrorSentinel', code: string, stack?: string, cause?: unknown, properties?: {[p: string]: string|undefined}, friendlyMessage?: LH.IcuMessage}} SerializedLighthouseError
  * @typedef {{sentinel: '__ErrorSentinel', message: string, code?: string, stack?: string, cause?: unknown}} SerializedBaseError
  */
 
@@ -181,6 +186,7 @@ class LighthouseError extends Error {
         stack,
         cause,
         properties: /** @type {{ [p: string]: string | undefined }} */ (properties),
+        friendlyMessage,
       };
     }
 
@@ -214,10 +220,11 @@ class LighthouseError extends Error {
     if (typeof possibleError === 'object' && possibleError !== null) {
       if (possibleError.sentinel === LHERROR_SENTINEL) {
         // Include sentinel in destructuring so it doesn't end up in `properties`.
-        const {code, stack, cause, properties} = /** @type {SerializedLighthouseError} */ (possibleError);
+        const {code, stack, cause, properties, friendlyMessage} = /** @type {SerializedLighthouseError} */ (possibleError);
         const errorDefinition = LighthouseError.errors[/** @type {keyof typeof ERRORS} */ (code)];
         const lhError = new LighthouseError(errorDefinition, properties, {cause});
         lhError.stack = stack;
+        if (friendlyMessage) lhError.friendlyMessage = friendlyMessage;
 
         return lhError;
       }
