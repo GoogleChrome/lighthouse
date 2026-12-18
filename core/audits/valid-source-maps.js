@@ -109,10 +109,17 @@ class ValidSourceMaps extends Audit {
 
       // Sources content errors.
       if (sourceMap?.map) {
-        const sourcesContent = sourceMap.map.sourcesContent || [];
+        // The sources of an index map are in the maps of its sections.
+        const maps = sourceMap.map.sections ?
+          sourceMap.map.sections.map(section => section.map) :
+          [sourceMap.map];
         let missingSourcesContentCount = 0;
-        for (let i = 0; i < sourceMap.map.sources.length; i++) {
-          if (sourcesContent.length < i || !sourcesContent[i]) missingSourcesContentCount += 1;
+        for (const map of maps) {
+          if (!map) continue;
+          const sourcesContent = map.sourcesContent || [];
+          for (let i = 0; i < map.sources.length; i++) {
+            if (sourcesContent.length < i || !sourcesContent[i]) missingSourcesContentCount += 1;
+          }
         }
         if (missingSourcesContentCount > 0) {
           errors.push({error: str_(UIStrings.missingSourceMapItemsWarningMesssage,

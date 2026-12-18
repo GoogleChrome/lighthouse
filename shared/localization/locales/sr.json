@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Ниједно поље обрасца нема више ознака"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Корисници читача екрана ослањају се на наслове оквира да би разумели њихов садржај. Проверите да ли оквири са истим насловом имају исту сврху. [Сазнајте више о јединственим насловима оквира](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Оквири са истим насловом могу да имају различите сврхе."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Оквири са истим насловом имају исту сврху."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Корисници читача екрана очекују од наслова оквира да им опишу садржај оквира. [Сазнајте више о насловима оквира](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -635,9 +644,6 @@
   "core/audits/agentic/ard-schema.js | itemSeverityError": {
     "message": "Грешка"
   },
-  "core/audits/agentic/ard-schema.js | legacyDiscovery": {
-    "message": "Манифест је пронађен само преко застареле локације (`/.well-known/ai-catalog.json` или `rel=\"ai-catalog\"`). Системи који користе ARD нису у обавези да проверавају те локације, па можда неће открити ваше ресурсе. Испоручите манифест на `/.well-known/ard.json` или га повежите са `rel=\"ard\"`."
-  },
   "core/audits/agentic/ard-schema.js | sourceFetchFailed": {
     "message": "Није успело учитавање наведене локације ARD манифеста."
   },
@@ -648,7 +654,7 @@
     "message": "ARD манифест је исправан"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Ако фајл llms.txt не поштује препоруке, велики језички модели можда неће моћи да разумеју како желите да се веб-сајт попише или користи за обуку. Фајл [llms.txt](https://llmstxt.org/) треба да буде Markdown фајл који садржи најмање једно H1 заглавље. [Сазнајте више о провери фајла llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "Фајл [llms.txt](https://llmstxt.org/) пружа великим језичким моделима Markdown резиме сајта који могу да користе када одговарају на питања. Фајл треба да садржи најмање једно H1 заглавље. [Сазнајте више о провери фајла llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Није успело са HTTP статусом {statusCode}"
@@ -661,6 +667,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt не поштује препоруке"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Примљена је HTML страница уместо фајла llms.txt. Сервер је можда вратио резервну страницу јер фајл недостаје или је CDN или заштита од ботова можда приказала страницу за проверу."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "Фајлу недостаје обавезно H1 заглавље (на пример, # Наслов)."
@@ -1230,7 +1239,7 @@
     "message": "Документ нема важећи атрибут `hreflang`"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Релативна href вредност"
+    "message": "href не треба да буде релативни URL"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Документ има важећи атрибут `hreflang`"
@@ -1792,6 +1801,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Документ"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Елемент није пронађен (можда је уклоњен)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"
@@ -2802,7 +2814,7 @@
     "message": "Странице које имају додатне компоненте тренутно не испуњавају услове за кеширање целе странице"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentDiscarded": {
-    "message": "Недефинисано"
+    "message": "Страница није могла да се врати из кеширања целе странице јер ју је Chrome одбацио"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentFileChooser": {
     "message": "Странице које користе FileChooser API не испуњавају услове за кеширање целе странице"

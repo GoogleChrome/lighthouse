@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Hiçbir form alanının birden fazla etiketi yok"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Ekran okuyucu kullanıcıları, çerçevelerin içeriğini anlamak için başlıklarından yararlanır. Aynı başlığa sahip çerçevelerin aynı amaca hizmet ettiğini kontrol edin. [Benzersiz çerçeve başlıkları hakkında daha fazla bilgi edinin](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Aynı başlığa sahip çerçevelerin farklı amaçları olabilir."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Aynı başlığa sahip çerçeveler aynı amaca sahip."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Ekran okuyucu kullanıcıları, çerçevelerin içeriklerinin açıklanması için çerçeve başlıklarından yararlanır. [Çerçeve başlıkları hakkında daha fazla bilgi edinin](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -635,9 +644,6 @@
   "core/audits/agentic/ard-schema.js | itemSeverityError": {
     "message": "Hata"
   },
-  "core/audits/agentic/ard-schema.js | legacyDiscovery": {
-    "message": "Manifest yalnızca eski bir konumda (`/.well-known/ai-catalog.json` veya `rel=\"ai-catalog\"`) bulundu. ARD tüketicilerinin bu konumları kontrol etmesi gerekmediğinden ARD tüketicileri kaynaklarınızı keşfedemeyebilir. Manifesti `/.well-known/ard.json` adresinde sunun veya `rel=\"ard\"` ile bağlayın."
-  },
   "core/audits/agentic/ard-schema.js | sourceFetchFailed": {
     "message": "Reklamı yapılan ARD manifest konumu yüklenemedi."
   },
@@ -648,7 +654,7 @@
     "message": "ARD manifest'i geçerli"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "llms.txt dosyanız önerilere uygun değilse büyük dil modelleri, web sitenizin nasıl taranmasını veya eğitim için kullanılmasını istediğinizi anlayamayabilir. [llms.txt](https://llmstxt.org/) dosyası, en az bir H1 başlığı içeren Markdown dosyası olmalıdır. [llms.txt denetimi hakkında daha fazla bilgi edinin](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "[llms.txt](https://llmstxt.org/) dosyası, büyük dil modellerine sitenizin Markdown özetini sunar. Bu özeti, soruları yanıtlarken kullanabilirler. Dosya en az bir H1 başlığı içermelidir. [llms.txt denetimi hakkında daha fazla bilgi edinin](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "{statusCode} HTTP durumuyla başarısız oldu"
@@ -661,6 +667,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt, önerilere uygun değil"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "llms.txt dosyası yerine HTML sayfası alındı. Dosya eksik olduğundan sunucu yedek sayfa döndürmüş olabilir. CDN veya bot koruması da bunun yerine doğrulama sayfası sunmuş olabilir."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "Dosyada gerekli bir H1 başlığı (ör. \"# Başlık\") eksik."
@@ -1230,7 +1239,7 @@
     "message": "Doküman geçerli bir `hreflang` öğesi içermiyor"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Göreli href değeri"
+    "message": "href, göreli URL olmamalıdır"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Doküman geçerli bir `hreflang` öğesi içeriyor"
@@ -1792,6 +1801,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Doküman"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Öğe bulunamadı (kaldırılmış olabilir)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"
@@ -2802,7 +2814,7 @@
     "message": "Eklenti içeren sayfalar şu an için geri-ileri önbelleğe alınmaya uygun değildir"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentDiscarded": {
-    "message": "Tanımsız"
+    "message": "Chrome sayfayı sildiği için sayfa geri-ileri önbellekten geri yüklenemedi"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentFileChooser": {
     "message": "FileChooser API kullanan sayfalar geri-ileri önbelleğe alınmaya uygun değildir"

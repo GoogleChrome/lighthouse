@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Der er ingen formularfelter med flere etiketter"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Brugere af skærmlæsere har brug for rammetitler, der beskriver indholdet i rammerne. Tjek, om rammer med samme titel har samme formål. [Få flere oplysninger om unikke rammetitler](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Rammer med samme titel kan have forskellige formål."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Rammer med samme titel har samme formål."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Brugere af skærmlæsere har brug for skærmtitler, der beskriver indholdet på skærmen. [Få flere oplysninger om skærmtitler](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -635,9 +644,6 @@
   "core/audits/agentic/ard-schema.js | itemSeverityError": {
     "message": "Fejl"
   },
-  "core/audits/agentic/ard-schema.js | legacyDiscovery": {
-    "message": "Manifestet blev kun fundet via en forældet lokation (`/.well-known/ai-catalog.json` eller `rel=\"ai-catalog\"`). ARD-forbrugere er ikke påkrævet at tjekke disse, så de opdager muligvis ikke dine ressourcer. Vis manifestet på `/.well-known/ard.json`, eller henvis til det med `rel=\"ard\"`."
-  },
   "core/audits/agentic/ard-schema.js | sourceFetchFailed": {
     "message": "Den annoncerede ARD-manifestlokation kunne ikke indlæses."
   },
@@ -648,7 +654,7 @@
     "message": "ARD-manifestet er gyldigt"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Hvis din llms.txt-fil ikke følger anbefalingerne, kan store sprogmodeller muligvis ikke forstå, hvordan du vil have dit website crawlet eller brugt til træning. [llms.txt](https://llmstxt.org/)-filen skal være en Markdown-fil, der indeholder mindst én H1-header. [Få flere oplysninger om llms.txt-gennemgang.](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
+    "message": "En [llms.txt](https://llmstxt.org/)-fil giver store sprogmodeller en Markdown-oversigt over dit website, som de kan bruge, når de besvarer spørgsmål. Filen skal indeholde mindst én H1-header. [Få flere oplysninger om llms.txt-gennemgang.](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Mislykkedes med HTTP-status {statusCode}"
@@ -661,6 +667,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt følger ikke anbefalingerne"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Der blev modtaget en HTML-side i stedet for llms.txt-filen. Serveren har muligvis returneret en alternativ side, fordi filen mangler, eller en CDN-tjeneste eller botbeskyttelse kan have vist en kontrolside i stedet."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "Der mangler en påkrævet H1-header i filen (f.eks. \"# Titel\")."
@@ -1230,7 +1239,7 @@
     "message": "Dokumentet har ikke en gyldig `hreflang`"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Relativ href-værdi"
+    "message": "href må ikke være en relativ webadresse"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Dokumentet har et gyldigt `hreflang`"
@@ -1792,6 +1801,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Dokument"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Elementet blev ikke fundet (det er muligvis fjernet)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"
@@ -2802,7 +2814,7 @@
     "message": "Sider, der indeholder plugins, er ikke kvalificeret til back/forward-cachen i øjeblikket"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentDiscarded": {
-    "message": "Udefineret"
+    "message": "Siden kunne ikke gendannes fra back/forward-cachen, fordi Chrome har kasseret siden"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentFileChooser": {
     "message": "Sider, der anvender FileChooser API, er ikke kvalificeret til back/forward-cachen"

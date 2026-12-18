@@ -204,6 +204,51 @@ describe('Valid source maps audit', () => {
     expect(auditResult.score).toEqual(0);
   });
 
+  it('discovers missing source map contents in the sections of an index map', async () => {
+    const bundleNormal = loadSourceMapFixture('squoosh');
+    const bundleWithMissingContent = loadSourceMapFixture('squoosh');
+    delete bundleWithMissingContent.map.sourcesContent[0];
+    delete bundleWithMissingContent.map.sourcesContent[1];
+    // An index map has no `sources` of its own.
+    const indexMap = {
+      version: 3,
+      sections: [
+        {offset: {line: 0, column: 0}, map: bundleNormal.map},
+        {offset: {line: 100, column: 0}, map: bundleWithMissingContent.map},
+      ],
+    };
+
+    const artifacts = {
+      URL: {finalDisplayedUrl: 'https://example.com'},
+      Scripts: [
+        {scriptId: '1', url: 'https://example.com/script1.min.js', content: bundleNormal.content},
+        {scriptId: '2', url: 'https://example.com/script2.min.js', content: bundleNormal.content},
+      ].map(createScript),
+      SourceMaps: [
+        {scriptId: '1', scriptUrl: 'https://example.com/script1.min.js', map: indexMap},
+        {
+          scriptId: '2',
+          scriptUrl: 'https://example.com/script2.min.js',
+          map: {version: 3, sections: [{offset: {line: 0, column: 0}, map: bundleNormal.map}]},
+        },
+      ],
+      DevtoolsLog: networkRecordsToDevtoolsLog([
+        {url: 'https://example.com'},
+        {url: 'https://example.com/script1.min.js'},
+        {url: 'https://example.com/script2.min.js'},
+      ]),
+    };
+
+    const context = {settings: {}, computedCache: new Map()};
+    const auditResult = await ValidSourceMaps.audit(artifacts, context);
+
+    expect(auditResult.details.items[0].subItems.items.length).toEqual(1);
+    expect(auditResult.details.items[0].subItems.items[0].error).toBeDisplayString(
+      'Warning: missing 2 items in `.sourcesContent`');
+    expect(auditResult.details.items[1].subItems.items.length).toEqual(0);
+    expect(auditResult.score).toEqual(1);
+  });
+
   it('deduplicates scripts sharing a network record', async () => {
     const artifacts = {
       URL: {finalDisplayedUrl: 'https://example.com'},

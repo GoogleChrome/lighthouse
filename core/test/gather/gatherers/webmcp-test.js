@@ -137,6 +137,78 @@ describe('WebMCP Gatherer', () => {
     expect(artifact.tools.length).toEqual(0);
   });
 
+  it('keeps tools with the same name but different toolIds', async () => {
+    const gatherer = new WebMCP();
+    const mockContext = createMockContext();
+    mockContext.driver._executionContext.evaluate.mockResolvedValue(true);
+
+    mockContext.driver.defaultSession.on
+      .mockEvent('WebMCP.toolsAdded', {
+        tools: [
+          {toolId: 'T1', name: 'search', description: 'Top frame', frameId: 'F1'},
+          {toolId: 'T2', name: 'search', description: 'Child frame', frameId: 'F2'},
+        ],
+      });
+    mockContext.driver.defaultSession.sendCommand
+      .mockResponse('WebMCP.enable')
+      .mockResponse('WebMCP.disable');
+
+    await gatherer.startInstrumentation(mockContext.asContext());
+    await setTimeout(0);
+    await gatherer.stopInstrumentation(mockContext.asContext());
+
+    const artifact = await gatherer.getArtifact(mockContext.asContext());
+    expect(artifact.tools.map(t => t.frameId)).toEqual(['F1', 'F2']);
+  });
+
+  it('collapses repeated toolsAdded events for the same toolId', async () => {
+    const gatherer = new WebMCP();
+    const mockContext = createMockContext();
+    mockContext.driver._executionContext.evaluate.mockResolvedValue(true);
+
+    const tool = {toolId: 'T1', name: 'search', description: 'Search', frameId: 'F1'};
+    mockContext.driver.defaultSession.on
+      .mockEvent('WebMCP.toolsAdded', {tools: [tool]})
+      .mockEvent('WebMCP.toolsAdded', {tools: [{...tool, description: 'Replayed'}]});
+    mockContext.driver.defaultSession.sendCommand
+      .mockResponse('WebMCP.enable')
+      .mockResponse('WebMCP.disable');
+
+    await gatherer.startInstrumentation(mockContext.asContext());
+    await setTimeout(0);
+    await gatherer.stopInstrumentation(mockContext.asContext());
+
+    const artifact = await gatherer.getArtifact(mockContext.asContext());
+    expect(artifact.tools.map(t => t.description)).toEqual(['Replayed']);
+  });
+
+  it('removes only the tool matching the removed toolId', async () => {
+    const gatherer = new WebMCP();
+    const mockContext = createMockContext();
+    mockContext.driver._executionContext.evaluate.mockResolvedValue(true);
+
+    mockContext.driver.defaultSession.on
+      .mockEvent('WebMCP.toolsAdded', {
+        tools: [
+          {toolId: 'T1', name: 'search', description: 'Top frame', frameId: 'F1'},
+          {toolId: 'T2', name: 'search', description: 'Child frame', frameId: 'F2'},
+        ],
+      })
+      .mockEvent('WebMCP.toolsRemoved', {
+        tools: [{toolId: 'T2', name: 'search', frameId: 'F2'}],
+      });
+    mockContext.driver.defaultSession.sendCommand
+      .mockResponse('WebMCP.enable')
+      .mockResponse('WebMCP.disable');
+
+    await gatherer.startInstrumentation(mockContext.asContext());
+    await setTimeout(0);
+    await gatherer.stopInstrumentation(mockContext.asContext());
+
+    const artifact = await gatherer.getArtifact(mockContext.asContext());
+    expect(artifact.tools.map(t => t.toolId)).toEqual(['T1']);
+  });
+
   it('returns isSupported false when WebMCP.enable fails', async () => {
     const gatherer = new WebMCP();
     const mockContext = createMockContext();
@@ -162,6 +234,36 @@ describe('WebMCP Gatherer', () => {
     const artifact = await gatherer.getArtifact(mockContext.asContext());
     expect(artifact.isSupported).toEqual(false);
     expect(artifact.tools.length).toEqual(0);
+  });
+
+  it('returns isSupported true when only window.toolManager is defined', async () => {
+    const gatherer = new WebMCP();
+    const mockContext = createMockContext();
+    mockContext.driver._executionContext.evaluate.mockImplementation(fn => fn());
+    mockContext.driver.defaultSession.sendCommand.mockResponse('WebMCP.enable');
+
+    const hadWindow = 'window' in globalThis;
+    const hadDocument = 'document' in globalThis;
+    const prevWindow = globalThis.window;
+    const prevDocument = globalThis.document;
+    /** @type {any} */ (globalThis).window = {toolManager: {}};
+    /** @type {any} */ (globalThis).document = {};
+    try {
+      await gatherer.startInstrumentation(mockContext.asContext());
+      const artifact = await gatherer.getArtifact(mockContext.asContext());
+      expect(artifact.isSupported).toEqual(true);
+    } finally {
+      if (hadWindow) {
+        globalThis.window = prevWindow;
+      } else {
+        delete (/** @type {any} */ (globalThis)).window;
+      }
+      if (hadDocument) {
+        globalThis.document = prevDocument;
+      } else {
+        delete (/** @type {any} */ (globalThis)).document;
+      }
+    }
   });
 
   it('returns empty array when no tools are registered', async () => {

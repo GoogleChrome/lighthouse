@@ -97,14 +97,19 @@ async function evaluateInSession(session, fn, deps) {
  * @param {puppeteer.CDPSession} session
  * @param {() => (R|Promise<R>)} fn
  * @param {Function[]} [deps]
+ * @param {number} [timeoutMs]
  * @return {Promise<R>}
  */
-async function waitForFunction(session, fn, deps) {
+async function waitForFunction(session, fn, deps, timeoutMs = 60_000) {
+  const startTime = Date.now();
   let iterations = 0;
   while (true) {
     try {
       return await evaluateInSession(session, fn, deps);
     } catch (err) {
+      if (Date.now() - startTime >= timeoutMs) {
+        throw err;
+      }
       // Random transient errors are common when first booting up.
       // Only surface errors if this fails 10 times in a row (~5s)
       if (iterations > 10) {
@@ -168,7 +173,9 @@ async function waitForLighthouseReady() {
 
   const panel = LighthousePanel.LighthousePanel.instance();
 
-  const button = panel.contentElement.querySelector('.vbox.flex-auto').shadowRoot.querySelector('devtools-button,button');
+  const startView = panel.contentElement.querySelector('.vbox.flex-auto devtools-widget')
+    || panel.contentElement.querySelector('.vbox.flex-auto');
+  const button = startView.shadowRoot.querySelector('devtools-button,button');
   if (button.disabled) throw new Error('Start button disabled');
 
   const targetManager = TargetManager.TargetManager.instance();
@@ -230,7 +237,9 @@ async function runLighthouse() {
   // In CI clicking the start button just once is flaky and can cause a timeout.
   // Therefore, keep clicking the button until we detect that the run started.
   const intervalHandle = setInterval(() => {
-    const button = panel.contentElement.querySelector('.vbox.flex-auto').shadowRoot.querySelector('devtools-button,button');
+    const startView = panel.contentElement.querySelector('.vbox.flex-auto devtools-widget')
+      || panel.contentElement.querySelector('.vbox.flex-auto');
+    const button = startView.shadowRoot.querySelector('devtools-button,button');
     button.click();
   }, 100);
 

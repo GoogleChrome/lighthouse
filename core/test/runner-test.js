@@ -1057,7 +1057,7 @@ describe('Runner', () => {
       {...baseArtifacts, AgentResourceDiscovery: {manifest: null, discoverySignals: {}}},
       {resolvedConfig, computedCache: new Map()}
     );
-    assert.strictEqual(withArd.lhr.environment.credits['ard'], '0.91 (03063a3)');
+    assert.strictEqual(withArd.lhr.environment.credits['ard'], '0.91 (ed38eb8)');
   });
 
   it('redacts extraHeaders values in LHR and reports without mutating settings', async () => {

@@ -16,8 +16,8 @@ Lighthouse-specific adaptations listed in `third-party/ard/README.md`.
 | `conformance/bin/conformance-test` → `validate_manifest` and helpers | `third-party/ard/ard.js` | `ConformanceTester` (`validate_manifest`, `run_json_schema_validation`, `add_error/warning/info`), `parse_media_type`, `classify_media_type`, `format_schema_error`. Keep upstream `snake_case` names and **word-for-word message text**. |
 | `spec/schemas/ard-entry.schema.json` | `third-party/ard/spec/schemas/ard-entry.schema.json` | Must stay byte-identical to upstream. |
 | (generated) | `third-party/ard/schema-validator.js` | Precompiled Ajv standalone validator, built by `build/build-ard-schema.js` (`yarn build-ard-schema`). Never hand-edit. |
-| `spec/ard.md` §5.1 Discovery Mechanisms (+ `resolve_publisher` in the script) | `core/gather/gatherers/agentic/ard.js` | Candidate order: robots.txt `agentmap` → `<link rel="ard">` → `Link` header → `/.well-known/ard.json` → legacy `ai-catalog` equivalents. Source names in `Artifacts.ArdDiscoverySource` (`types/artifacts.d.ts`). |
-| severity / scoring (Lighthouse-only) | `core/audits/agentic/ard-schema.js` | errors → score 0; warnings/legacy/broken-link → 0.9; clean → 1. `infos` are not surfaced. |
+| `spec/ard.md` §5.1 Discovery Mechanisms (+ `resolve_publisher` in the script) | `core/gather/gatherers/agentic/ard.js` | Candidate order: robots.txt `agentmap` → `Link` header → `<link>` → both well-known paths, with the `ai-catalog` name before `ard` in each. Both well-known paths are fetched when no advertised location loads. Source names in `Artifacts.ArdDiscoverySource` (`types/artifacts.d.ts`). |
+| severity / scoring (Lighthouse-only) | `core/audits/agentic/ard-schema.js` | errors → score 0; warnings/broken-link/differing well-known bodies → 0.9; clean → 1. `infos` are not surfaced. |
 | pinned SHA + reviewed hashes + deviation list | `third-party/ard/README.md` | `**Pinned Commit SHA**` and the `**Reviewed Upstream Files**` SHA-256 lines are parsed/written by the update script. Never edit the hashes by hand — they are the proof that the port was reviewed against that exact upstream content. |
 
 Tests:
@@ -70,8 +70,9 @@ For every hunk in the upstream `conformance-test` diff decide whether it touches
 - **Severity** (error ↔ warning ↔ info) → mirror it; this changes audit scoring.
 - **Message text** → copy exactly; the audit shows these strings to users and tests
   assert on them.
-- **CLI/ANSI output, argparse, `main()`, `resolve_publisher`** → not ported (see README
-  deviations); skip unless the discovery logic itself changed (then see step 4).
+- **CLI/ANSI output, argparse, `main()`, `resolve_publisher`, `validate_registry`,
+  `validate_filter_keys`** → not ported (see README deviations); skip unless the discovery
+  logic itself changed (then see step 4).
 - **`format_schema_error`** → only adapt if upstream changes how schema errors are
   phrased. Ajv's messages differ from Python `jsonschema`; keep the
   `'x' is a required property` mapping.
@@ -83,9 +84,12 @@ Rules to preserve:
 - Only `ARD_VERSION`, `ConformanceTester` and `classify_media_type` are exported; add exports only if
   tests need them.
 
-If `classify_media_type` / `parse_media_type` changed, run a parity check against the
-real Python script on a list of tricky inputs (params, quoted strings, casing,
-deprecated/unknown `application/*` types) and fix any mismatch.
+If `classify_media_type` / `parse_media_type` changed, or a helper leans on a Python
+built-in (`datetime`, the `idna` codec, `json.dumps`), run a parity check against the
+real Python script: load it as a module, run `validate_manifest` over a list of tricky
+manifests (params, quoted strings, casing, deprecated/unknown `application/*` types,
+timestamps, hosts), and diff its `errors`/`warnings`/`infos` against the port's. Fix any
+mismatch.
 
 ### 4. If `spec/ard.md` changed
 
@@ -94,8 +98,8 @@ mechanisms, well-known path, `rel` names, header names, or precedence changed:
 - Update the candidate list/order in `core/gather/gatherers/agentic/ard.js`
   (`resolveManifest`) and the `getArdLinksInDOM` rel names.
 - Update `Artifacts.ArdDiscoverySource` and `discoverySignals` in `types/artifacts.d.ts`.
-- Update `LEGACY_SOURCES` / UIStrings in `core/audits/agentic/ard-schema.js` if what counts
-  as legacy changed.
+- Update the UIStrings in `core/audits/agentic/ard-schema.js` if the names or the
+  discovery-related rows changed.
 
 ### 5. Rebuild the validator (only if the schema changed)
 
@@ -161,10 +165,10 @@ Do not commit or open a PR unless asked.
   nothing changed upstream, not that someone looked. `upgrade-deps.sh` only runs
   `--check`; it cannot acknowledge changes.
 - `run_command` rejects `grep`; use `grep_search`, `awk`, or `sed`.
-- Upstream v0.91 has no `specVersion` check, logs unknown root members only, warns on
-  `collections` (removed by ADR-0003), does not check HTTPS, and does not validate
-  `capabilities`. Do not add Lighthouse-only checks to the port — put them in the audit
-  if ever wanted.
+- Upstream warns when `specVersion` is absent and errors when it is not a string, logs
+  unknown root members only, warns on `collections` (removed by ADR-0003), does not check
+  HTTPS, and does not validate `capabilities`. Do not add Lighthouse-only checks to the
+  port — put them in the audit if ever wanted.
 - The `[label]` prefix upstream prepends to entry messages is carried in `element`, not
   in `message`.
 - The gatherer, not the port, decides which manifest URL is validated; the port only
