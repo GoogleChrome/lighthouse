@@ -106,6 +106,13 @@ async function gotoURL(driver, requestor, options) {
     {msg: 'Navigating using a user defined function', id: 'lh:driver:navigate'};
   log.time(status);
 
+  const waitForNavigated = options.waitUntil.includes('navigated');
+  const waitForLoad = options.waitUntil.includes('load');
+  const waitForFcp = options.waitUntil.includes('fcp');
+  if (waitForFcp && !waitForLoad) {
+    throw new Error('Cannot wait for FCP without waiting for page load');
+  }
+
   const session = driver.defaultSession;
   const networkMonitor = driver.networkMonitor;
 
@@ -122,9 +129,13 @@ async function gotoURL(driver, requestor, options) {
     waitForNavigationTriggered = requestor();
   }
 
-  const waitForNavigated = options.waitUntil.includes('navigated');
-  const waitForLoad = options.waitUntil.includes('load');
-  const waitForFcp = options.waitUntil.includes('fcp');
+  // No navigation is coming if it could not be triggered (e.g. `Page.navigate` rejected the URL),
+  // so fail right away rather than once the wait conditions below have timed out.
+  // See https://github.com/GoogleChrome/lighthouse/issues/13956.
+  /** @type {Promise<never>} */
+  const navigationTriggerFailedPromise = new Promise((_, reject) => {
+    Promise.resolve(waitForNavigationTriggered).catch(reject);
+  });
 
   /** @type {Array<Promise<{timedOut: boolean}>>} */
   const waitConditionPromises = [];
@@ -152,15 +163,18 @@ async function gotoURL(driver, requestor, options) {
 
   if (waitForLoad) {
     const waitOptions = resolveWaitForFullyLoadedOptions(options);
+    // Aborted in the cleanups so the load wait never outlives this function, whatever ended it
+    // (including `options.signal`, which is handled by `abortPromise` above).
+    const loadWaitController = new AbortController();
+    cleanups.push(() => loadWaitController.abort());
     waitConditionPromises.push(
-      waitForFullyLoaded(session, networkMonitor, waitOptions, options.signal)
+      waitForFullyLoaded(session, networkMonitor, waitOptions, loadWaitController.signal)
     );
-  } else if (waitForFcp) {
-    throw new Error('Cannot wait for FCP without waiting for page load');
   }
 
   const waitConditionsRace = [
     session.onCrashPromise(),
+    navigationTriggerFailedPromise,
     Promise.all(waitConditionPromises),
   ];
   if (options.signal) waitConditionsRace.push(abortPromise);
