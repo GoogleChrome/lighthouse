@@ -57,6 +57,12 @@ const UIStrings = {
   explanationWithError: 'Fetch of robots.txt failed: {error}',
   /** Explanatory message stating that there was a failure in an audit caused by Lighthouse not being able to download the robots.txt file for the site.  Note: "robots.txt" is a canonical filename and should not be translated. */
   explanation: 'Fetch of robots.txt failed',
+  /** Label for a column in a data table; entries will be the line number in the robots.txt file where a validation error was found. Note: "robots.txt" is a canonical filename and should not be translated. */
+  columnLineNumber: 'Line #',
+  /** Label for a column in a data table; entries will be the text of a line in the robots.txt file that has a validation error. Note: "robots.txt" is a canonical filename and should not be translated. */
+  columnContent: 'Content',
+  /** Label for a column in a data table; entries will be a description of a validation error found in a line of the robots.txt file. Note: "robots.txt" is a canonical filename and should not be translated. */
+  columnError: 'Error',
 };
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
@@ -239,9 +245,9 @@ class RobotsTxt extends Audit {
 
     /** @type {LH.Audit.Details.Table['headings']} */
     const headings = [
-      {key: 'index', valueType: 'text', label: 'Line #'},
-      {key: 'line', valueType: 'code', label: 'Content'},
-      {key: 'message', valueType: 'code', label: 'Error'},
+      {key: 'index', valueType: 'text', label: str_(UIStrings.columnLineNumber)},
+      {key: 'line', valueType: 'code', label: str_(UIStrings.columnContent)},
+      {key: 'message', valueType: 'code', label: str_(UIStrings.columnError)},
     ];
 
     const details = Audit.makeTableDetails(headings, validationErrors);
