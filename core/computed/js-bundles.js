@@ -90,7 +90,7 @@ class JSBundles {
       if (!SourceMap.map) continue;
       const {scriptId, map: rawMap} = SourceMap;
 
-      if (!rawMap.mappings) continue;
+      if (!rawMap.mappings && !rawMap.sections?.length) continue;
 
       const script = Scripts.find(s => s.scriptId === scriptId);
       if (!script) continue;

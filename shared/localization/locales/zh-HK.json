@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "沒有表格欄位含有多個標籤"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "螢幕閱讀器使用者依賴頁框標題來瞭解內容。請檢查標題相同的頁框是否具有相同用途。[進一步瞭解獨特頁框標題](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)。"
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "相同標題的頁框可能有不同用途。"
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "相同標題的頁框具有相同用途。"
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "螢幕閱讀器使用者依賴頁框標題來瞭解頁框內容。[進一步瞭解頁框標題](https://dequeuniversity.com/rules/axe/4.14/frame-title)。"
   },
@@ -635,9 +644,6 @@
   "core/audits/agentic/ard-schema.js | itemSeverityError": {
     "message": "錯誤"
   },
-  "core/audits/agentic/ard-schema.js | legacyDiscovery": {
-    "message": "資訊清單只在舊版位置出現 (`/.well-known/ai-catalog.json` 或 `rel=\"ai-catalog\"`)，但 ARD 使用者無需檢查這些位置，因此可能無法探索你的資源。請在 `/.well-known/ard.json` 提供資訊清單，或使用 `rel=\"ard\"` 連結資訊清單。"
-  },
   "core/audits/agentic/ard-schema.js | sourceFetchFailed": {
     "message": "無法載入所宣傳的 ARD 資訊清單位置。"
   },
@@ -648,7 +654,7 @@
     "message": "ARD 資訊清單有效"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "如果 llms.txt 檔案不符合建議，大型語言模型可能無法理解你偏好的網站檢索方式或訓練用途。[llms.txt](https://llmstxt.org/) 檔案應為 Markdown 檔案，且包含至少一個 H1 標題。[進一步瞭解 llms.txt 審核](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)。"
+    "message": "[llms.txt](https://llmstxt.org/) 檔案為大型語言模型提供網站的 Markdown 摘要，以在回答問題時使用。檔案應包含至少一個 H1 標頭。[進一步瞭解 llms.txt 審核](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)。"
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "要求失敗，HTTP 狀態為 {statusCode}"
@@ -661,6 +667,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt 不符合建議"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "收到 HTML 網頁而非 llms.txt 檔案。伺服器可能因檔案遺失而傳回備用頁面，或者 CDN 或機械人防護可能改為提供驗證頁面。"
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "檔案缺少必要的 H1 標題 (例如「# 標題」)。"
@@ -1230,7 +1239,7 @@
     "message": "文件並無有效的 `hreflang`"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "相對 href 數值"
+    "message": "href 不應是相對網址"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "文件具備有效的 `hreflang`"
@@ -1792,6 +1801,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "文件"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "找不到元素 (可能已移除)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"
@@ -2802,7 +2814,7 @@
     "message": "包含外掛程式的網頁目前不符合向前/返回快取的資格"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentDiscarded": {
-    "message": "未定義"
+    "message": "由於 Chrome 已捨棄網頁，因此無法從向前/返回快取中還原"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentFileChooser": {
     "message": "使用 FileChooser API 的網頁不符合向前/返回快取的資格"

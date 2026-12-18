@@ -53,7 +53,7 @@ function getProtoRoundTrip() {
 
 /**
  * @param {string} name
- * @return {{map: LH.Artifacts.RawSourceMap, content: string}}
+ * @return {{map: LH.Artifacts.StandardSourceMap, content: string}}
  */
 function loadSourceMapFixture(name) {
   const dir = `${LH_ROOT}/core/test/fixtures/source-maps`;
@@ -67,7 +67,7 @@ function loadSourceMapFixture(name) {
 
 /**
  * @param {string} name
- * @return {{map: LH.Artifacts.RawSourceMap, content: string, usage: LH.Crdp.Profiler.ScriptCoverage}}
+ * @return {{map: LH.Artifacts.StandardSourceMap, content: string, usage: LH.Crdp.Profiler.ScriptCoverage}}
  */
 function loadSourceMapAndUsageFixture(name) {
   const dir = `${LH_ROOT}/core/test/fixtures/source-maps`;

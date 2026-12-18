@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Ningún campo del formulario tiene varias etiquetas"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Los usuarios de lectores de pantalla necesitan que los marcos tengan títulos para comprender su contenido. Verifica que los marcos con el mismo título tengan el mismo propósito. [Obtén más información sobre los títulos únicos para marcos](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Los marcos con el mismo título pueden tener diferentes propósitos."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Los marcos con el mismo título tienen el mismo propósito."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Los usuarios de lectores de pantalla necesitan que los marcos tengan títulos para que se describa su contenido. [Obtén más información sobre los títulos de los marcos](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -635,9 +644,6 @@
   "core/audits/agentic/ard-schema.js | itemSeverityError": {
     "message": "Error"
   },
-  "core/audits/agentic/ard-schema.js | legacyDiscovery": {
-    "message": "El manifiesto solo se encontró a través de una ubicación heredada (`/.well-known/ai-catalog.json` o `rel=\"ai-catalog\"`), que los consumidores de ARD no están obligados a verificar, por lo que es posible que no descubran tus recursos. Entrega el manifiesto en `/.well-known/ard.json` o vincúlalo con `rel=\"ard\"`."
-  },
   "core/audits/agentic/ard-schema.js | sourceFetchFailed": {
     "message": "No se pudo cargar la ubicación del manifiesto de ARD anunciado."
   },
@@ -648,7 +654,7 @@
     "message": "El manifiesto de ARD es válido"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Si el archivo llms.txt no sigue las recomendaciones, es posible que los modelos de lenguaje grandes no puedan interpretar cómo quieres que se rastree tu sitio web o se use para el entrenamiento. El archivo [llms.txt](https://llmstxt.org/) debe ser un archivo de Markdown que contenga al menos un encabezado H1. [Obtén más información sobre la auditoría de llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "Un archivo [llms.txt](https://llmstxt.org/) les proporciona a los modelos de lenguaje grandes un resumen de tu sitio en Markdown que pueden usar para responder preguntas. El archivo debe contener al menos un encabezado H1. [Obtén más información sobre la auditoría de llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Falló con el estado HTTP {statusCode}"
@@ -661,6 +667,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt no sigue las recomendaciones"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Se recibió una página HTML en lugar del archivo llms.txt. Es posible que el servidor haya devuelto una página de resguardo porque falta el archivo, o bien que una CDN o una protección contra bots hayan mostrado una página de desafío en su lugar."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "Falta un encabezado H1 obligatorio en el archivo (p. ej., \"# Título\")."
@@ -1230,7 +1239,7 @@
     "message": "El documento no tiene un atributo `hreflang` válido"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Valor de href relativo"
+    "message": "href no debe ser una URL relativa"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "El documento tiene un atributo `hreflang` válido"
@@ -1792,6 +1801,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Documento"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "No se encontró el elemento (es posible que se haya quitado)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"
@@ -2802,7 +2814,7 @@
     "message": "Las páginas que tienen complementos no son aptas actualmente para el almacenamiento en la memoria caché atrás/adelante"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentDiscarded": {
-    "message": "Sin definir"
+    "message": "No se pudo restablecer la página de la memoria caché atrás/adelante porque Chrome la descartó"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentFileChooser": {
     "message": "Las páginas que usan la API de FileChooser no son aptas para la memoria caché atrás/adelante"

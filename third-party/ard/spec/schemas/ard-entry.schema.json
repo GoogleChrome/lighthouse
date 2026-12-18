@@ -23,12 +23,11 @@
         },
         "identifier": {
           "type": "string",
-          "pattern": "^urn:air:[a-zA-Z0-9.-]+:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+(:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+)?$",
-          "description": "Globally unique discovery handle. Domain-anchored URN in AI Catalog's grammar: urn:air:<publisher>:<name>[:<kind>] (Appendix C). The <publisher> component, everything before the first colon after urn:air:, is the authority anchor used for publisher-authority binding."
+          "description": "Discovery handle for the resource, an absolute URI, the same across its versions; with version it names one entry (ARD §4.6). The urn:air:<publisher>:<name>[:<kind>] form of Appendix C is the convention ARD identifiers follow and is not enforced here; the conformance tool reports a departure from it (§D.2). Where an identifier is in that form, the <publisher> component, everything before the first colon after urn:air:, is the authority anchor used for the binding of §4.5.1."
         },
         "displayName": {
           "type": "string",
-          "description": "Human-readable name."
+          "description": "Human-readable name for the entry. SHOULD be set whenever the entry is the only place a human-readable name for the resource can be found, which is the case for an artifact that embeds no canonical name of its own. A present value is authoritative for display. Consumers resolve a name in the order given in §4.2."
         },
         "type": {
           "type": "string",
@@ -64,12 +63,12 @@
         },
         "version": {
           "type": "string",
-          "description": "Version of the artifact."
+          "description": "Version of the artifact (ARD §4.6). Within one document, identifier and version together are unique, and an entry without version is the only entry with its identifier. Versions are ordered by Semantic Versioning 2.0.0 precedence when every version of an identifier is a SemVer string, and otherwise by updatedAt, which orders them only when every entry has an RFC 3339 date-time with a UTC offset."
         },
         "updatedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "ISO 8601 timestamp of the last modification."
+          "description": "RFC 3339 date-time of the last modification, with a UTC offset, as in AI Catalog. Orders the versions of an identifier when they are not all Semantic Versioning strings (ARD §4.6)."
         },
         "metadata": {
           "type": "object",
@@ -78,8 +77,10 @@
             "type": ["string", "number", "boolean", "null"]
           }
         },
-        "TrustManifest": {
-          "$ref": "#/$defs/TrustManifest"
+        "trustManifests": {
+          "type": "array",
+          "description": "Trust manifests for the artifact, each attributed to one contributor (§4.5). Order carries no trust or precedence, and an absent array is equivalent to an empty one.",
+          "items": { "$ref": "#/$defs/TrustManifest" }
         }
       },
       "additionalProperties": true,
@@ -88,7 +89,7 @@
     "ArdEntry": {
       "description": "A complete ARD entry, as published. Requires the discovery-critical terms and exactly one of url/data.",
       "allOf": [{ "$ref": "#/$defs/EntryFields" }],
-      "required": ["identifier", "displayName", "type"],
+      "required": ["identifier", "type"],
       "oneOf": [
         {
           "required": ["url"],
@@ -102,9 +103,25 @@
     },
     "ArdManifest": {
       "type": "object",
-      "description": "The document published at /.well-known/ard.json (or any entry source). ARD requires only an `entries` array of ARD entries; any other top-level members are transport-defined and ignored by ARD, so additionalProperties is open.",
+      "description": "The document published at /.well-known/ai-catalog.json, at /.well-known/ard.json, or at any other entry source (ARD §5.1). It is an `application/ai-catalog+json` document: `entries` is required, `specVersion` is SHOULD and `host` is optional, and any other top-level member is transport-defined and ignored by ARD, so additionalProperties is open. The members are the `AICatalog` rule of spec/schemas/ai-catalog.cddl, with `entries` narrowed to ARD entries; ARD leaves `specVersion` unrequired so that a document published against an earlier revision keeps validating (ADR-0016).",
       "required": ["entries"],
       "properties": {
+        "specVersion": {
+          "type": "string",
+          "description": "The version of the document format the manifest conforms to, in Major.Minor form (for example \"0.9\"). A document SHOULD carry it (§5.1), and a conformance tool reports its absence as a warning. ARD defines neither the values nor their compatibility rules, and the grammar types it as a string."
+        },
+        "host": {
+          "type": "object",
+          "description": "The operator of this document. The member list is the `HostInfo` rule of spec/schemas/ai-catalog.cddl, which requires `displayName` and leaves the rest optional, and which is open, so additionalProperties is open here too. ARD reads nothing from it.",
+          "required": ["displayName"],
+          "properties": {
+            "displayName": { "type": "string" },
+            "identifier": { "type": "string" },
+            "documentationUrl": { "type": "string" },
+            "logoUrl": { "type": "string" }
+          },
+          "additionalProperties": true
+        },
         "entries": {
           "type": "array",
           "items": { "$ref": "#/$defs/ArdEntry" }
@@ -114,27 +131,63 @@
     },
     "TrustManifest": {
       "type": "object",
-      "description": "Identity, compliance, and provenance envelope. ARD requires only `identity` (for publisher-authority binding) and does not constrain the internal schema; validation is intentionally permissive (additionalProperties: true) so a trust manifest defined by any framework is structurally valid, including members ARD does not enumerate such as trustSchema. This does not mean consumers ignore it: a federated registry is expected to inspect the manifest and verify it per the framework named in trustSchema (attestations, provenance, signature). Signing and verification procedures are defined by that framework, not by ARD.",
-      "required": ["identity"],
+      "description": "One contributor's identity, compliance, and provenance claims about the artifact (ARD §4.5). ARD requires only `contributor`, for the binding rule of §4.5.1, and does not define the verification procedure, which the framework named in trustSchema defines. The member list is closed and mirrors the TrustManifest rule of spec/schemas/ai-catalog.cddl: a manifest carrying a member not named here is rejected by the grammar (§D.1), so additionalProperties is false here rather than true. Per-framework detail goes in extensions.",
+      "required": ["contributor"],
       "properties": {
-        "identity": {
+        "contributor": {
           "type": "string",
-          "description": "Globally unique cryptographic workload identifier (SPIFFE ID, DID, or HTTPS FQDN URI). Its trust domain MUST align with the <publisher> segment of the entry's identifier."
+          "format": "uri",
+          "description": "Absolute URI identifying the party to whom this manifest's claims are attributed (a SPIFFE ID, a DID, or an HTTPS FQDN URI). Where it denotes the <publisher> domain of the entry's identifier, this is the entry's publisher manifest (§4.5.1)."
         },
-        "identityType": {
-          "type": "string",
-          "description": "Hint for the cryptographic format of the identity (e.g. spiffe, did, https)."
+        "subject": {
+          "type": "object",
+          "description": "The artifact these claims are about. It carries at least one of digest and url, and MAY carry both; a subject identified by digest cannot be reattached to a modified artifact, so a subject naming only url binds the claims to a location rather than to content.",
+          "required": ["identifier", "type"],
+          "anyOf": [
+            { "required": ["digest"] },
+            { "required": ["url"] }
+          ],
+          "properties": {
+            "identifier": { "type": "string" },
+            "type": { "type": "string" },
+            "digest": { "type": "string" },
+            "url": { "type": "string", "format": "uri" },
+            "version": { "type": "string" },
+            "extensionDigests": {
+              "type": "object",
+              "description": "Digests of the subject's extension documents, keyed as the entry's extensions are.",
+              "additionalProperties": { "type": "string" }
+            }
+          },
+          "additionalProperties": false
+        },
+        "signature": {
+          "type": "object",
+          "description": "Detached signature over this manifest, per the framework named in trustSchema. Its `signer` MUST equal the manifest's `contributor` (§4.5.1).",
+          "required": ["signer", "profile", "issuedAt", "jws"],
+          "properties": {
+            "signer": { "type": "string" },
+            "profile": { "type": "string" },
+            "issuedAt": { "type": "string", "format": "date-time" },
+            "expiresAt": { "type": "string", "format": "date-time" },
+            "jws": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "additionalSignatures": {
+          "description": "Further signatures over this manifest, for a countersigning or multi-party scheme."
         },
         "trustSchema": {
           "type": "object",
           "description": "The trust framework the manifest conforms to, and the source of its verification procedure.",
+          "required": ["identifier", "version"],
           "properties": {
             "identifier": { "type": "string" },
             "version": { "type": "string" },
             "governanceUri": { "type": "string", "format": "uri" },
             "verificationMethods": { "type": "array", "items": { "type": "string" } }
           },
-          "additionalProperties": true
+          "additionalProperties": false
         },
         "attestations": {
           "type": "array",
@@ -145,10 +198,11 @@
             "properties": {
               "type": { "type": "string" },
               "uri": { "type": "string", "format": "uri" },
-              "mediaType": { "type": "string" },
-              "digest": { "type": "string" }
+              "digest": { "type": "string" },
+              "size": { "type": "integer", "minimum": 0 },
+              "description": { "type": "string" }
             },
-            "additionalProperties": true
+            "additionalProperties": false
           }
         },
         "provenance": {
@@ -160,17 +214,20 @@
             "properties": {
               "relation": { "type": "string" },
               "sourceId": { "type": "string" },
-              "sourceDigest": { "type": "string" }
+              "sourceDigest": { "type": "string" },
+              "registryUri": { "type": "string", "format": "uri" },
+              "statementUri": { "type": "string", "format": "uri" },
+              "signatureRef": { "type": "string" }
             },
-            "additionalProperties": true
+            "additionalProperties": false
           }
         },
-        "signature": {
-          "type": "string",
-          "description": "Detached signature over the trust manifest content, per the framework named in trustSchema."
+        "extensions": {
+          "type": "object",
+          "description": "Framework-specific members, keyed as the catalog entry's own extensions are. The member list above is closed, so anything a framework adds goes here."
         }
       },
-      "additionalProperties": true
+      "additionalProperties": false
     }
   }
 }

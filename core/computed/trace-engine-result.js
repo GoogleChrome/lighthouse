@@ -39,13 +39,34 @@ const LIGHTHOUSE_TRACE_HANDLERS = /** @type {typeof TraceEngine.TraceHandlers} *
 );
 
 /**
+ * Non-`-insight` audits that consume `TraceEngineResult.insights` (directly,
+ * via `NavigationInsights`, via `TimingSummary`, or via `TraceElements` trace-engine nodes).
+ */
+const INSIGHT_CONSUMER_AUDITS = new Set([
+  'layout-shifts',
+  'metrics',
+  'server-response-time',
+]);
+
+/**
+ * Built-in categories known not to contain any insight or insight-consuming audits.
+ * Custom/plugin categories are not in this set, so they conservatively compute insights.
+ */
+const NON_INSIGHT_BUILTIN_CATEGORIES = new Set([
+  'accessibility',
+  'best-practices',
+  'seo',
+  'agentic-browsing',
+]);
+
+/**
  * @fileoverview Processes trace with the shared trace engine.
  */
 class TraceEngineResult {
   /**
-   * Returns false when the run configuration explicitly excludes all Performance
-   * insight audits (e.g. `onlyCategories` without `performance` and no `-insight`
-   * audits in `onlyAudits`).
+   * Returns false when the run configuration explicitly excludes all audits that
+   * consume insights (e.g. `onlyCategories` with only known non-insight built-in
+   * categories and no `-insight` or insight-consuming audits in `onlyAudits`).
    *
    * @param {Partial<LH.Artifacts.ComputedSettings>} settings
    * @return {boolean}
@@ -56,9 +77,13 @@ class TraceEngineResult {
       return true;
     }
 
-    const includesPerformanceCategory = Boolean(onlyCategories?.includes('performance'));
-    const includesInsightAudit = Boolean(onlyAudits?.some(id => id.endsWith('-insight')));
-    return includesPerformanceCategory || includesInsightAudit;
+    const includesPotentialInsightCategory = Boolean(
+      onlyCategories?.some(id => !NON_INSIGHT_BUILTIN_CATEGORIES.has(id))
+    );
+    const includesInsightAudit = Boolean(
+      onlyAudits?.some(id => id.endsWith('-insight') || INSIGHT_CONSUMER_AUDITS.has(id))
+    );
+    return includesPotentialInsightCategory || includesInsightAudit;
   }
 
   /**

@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Niciun câmp de formular nu are etichete multiple"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Utilizatorii cititoarelor de ecran se bazează pe titlurile cadrelor pentru a înțelege conținutul acestora. Verifică dacă mai multe cadre cu același titlu au același scop. [Află mai multe despre titlurile unice ale cadrelor](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Cadrele cu același titlu pot avea scopuri diferite."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Cadrele cu același titlu au același scop."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Utilizatorii cititoarelor de ecran se bazează pe titlurile cadrelor pentru a descrie conținutul cadrelor. [Află mai multe despre titlurile cadrelor](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -635,9 +644,6 @@
   "core/audits/agentic/ard-schema.js | itemSeverityError": {
     "message": "Eroare"
   },
-  "core/audits/agentic/ard-schema.js | legacyDiscovery": {
-    "message": "Manifestul a fost găsit numai într-o locație veche (`/.well-known/ai-catalog.json` sau `rel=\"ai-catalog\"`). Consumatorii ARD nu sunt obligați să le verifice, prin urmare este posibil să nu-ți descopere resursele. Difuzează manifestul la `/.well-known/ard.json` sau conectează-l cu `rel=\"ard\"`."
-  },
   "core/audits/agentic/ard-schema.js | sourceFetchFailed": {
     "message": "Locația manifestului ARD promovată nu a putut fi încărcată."
   },
@@ -648,7 +654,7 @@
     "message": "Manifestul ARD este valid"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Dacă fișierul llms.txt nu respectă recomandările, este posibil ca modelele lingvistice mari să nu poată înțelege cum vrei să fie site-ul tău accesat cu crawlere sau folosit pentru instruire. Fișierul [llms.txt](https://llmstxt.org/) trebuie să fie un fișier Markdown care conține cel puțin un antet H1. [Află mai multe despre verificarea fișierului llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "Un fișier [llms.txt](https://llmstxt.org/) oferă modelelor lingvistice mari un rezumat în Markdown al site-ului tău, pe care îl pot folosi când răspund la întrebări. Fișierul trebuie să conțină cel puțin un antet H1. [Află mai multe despre verificarea fișierului llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Nu a reușit cu starea HTTP {statusCode}"
@@ -661,6 +667,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "Fișierul llms.txt nu respectă recomandările"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "S-a primit o pagină HTML în locul fișierului llms.txt. Este posibil ca serverul să fi returnat o pagină alternativă deoarece fișierul lipsește sau o rețea CDN ori o protecție împotriva aplicațiilor bot să fi difuzat o pagină de verificare."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "Din fișier lipsește un antet H1 obligatoriu (de exemplu, „# Titlu”)."
@@ -1230,7 +1239,7 @@
     "message": "Document nu are un `hreflang` valid"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Valoare href relativă"
+    "message": "href nu trebuie să fie o adresă URL relativă"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Documentul are un `hreflang` valid"
@@ -1792,6 +1801,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Document"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Elementul nu a fost găsit (este posibil să fi fost eliminat)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"
@@ -2802,7 +2814,7 @@
     "message": "Paginile care conțin pluginuri nu sunt eligibile momentan pentru memoria cache înainte-înapoi"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentDiscarded": {
-    "message": "Nedefinit"
+    "message": "Pagina nu a putut fi restabilită din memoria cache înainte/înapoi deoarece Chrome a eliminat pagina"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentFileChooser": {
     "message": "Paginile care folosesc API-ul FileChooser nu sunt eligibile pentru memoria cache înainte-înapoi"

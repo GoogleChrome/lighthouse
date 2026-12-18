@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "אין שדות טופס עם תוויות מרובות"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "משתמשים שנעזרים בקוראי מסך מסתמכים על כותרות כדי להבין מה מופיע בכל מסגרת. צריך לוודא שלמסגרות עם אותה כותרת יש גם מטרה זהה. [מידע נוסף על כותרות ייחודיות של מסגרות](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)"
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "למסגרות עם אותה כותרת יכולות להיות מטרות שונות."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "למסגרות עם אותה כותרת יש גם אותה מטרה."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "משתמשים הנעזרים בקוראי מסך מסתמכים על כותרות של מסגרות כדי להבין מה תוכן המסגרות. [מידע נוסף על כותרות של מסגרות](https://dequeuniversity.com/rules/axe/4.14/frame-title)"
   },
@@ -635,9 +644,6 @@
   "core/audits/agentic/ard-schema.js | itemSeverityError": {
     "message": "שגיאה"
   },
-  "core/audits/agentic/ard-schema.js | legacyDiscovery": {
-    "message": "המניפסט נמצא רק במיקום מיושן (`/.well-known/ai-catalog.json` או `rel=\"ai-catalog\"`). צרכני ARD לא נדרשים לבדוק את המיקומים האלה, ולכן יכול להיות שהם לא יגלו את המשאבים שלך. עליך להציג את המניפסט במיקום `/.well-known/ard.json` או לקשר אותו באמצעות `rel=\"ard\"`."
-  },
   "core/audits/agentic/ard-schema.js | sourceFetchFailed": {
     "message": "הייתה בעיה בטעינת מיקום המניפסט של ARD שפורסם"
   },
@@ -648,7 +654,7 @@
     "message": "המניפסט של ARD תקין"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "אם קובץ ה-llms.txt לא עומד בדרישות, יכול להיות שמודלים גדולים של שפה (LLM) לא יבינו איך לסרוק את האתר שלך או להשתמש בו לאימון. קובץ [llms.txt](https://llmstxt.org/) צריך להיות קובץ Markdown שמכיל כותרת H1 אחת לפחות. [מידע נוסף על הבדיקה של קובץ llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
+    "message": "קובץ [llms.txt](https://llmstxt.org/) מספק למודלים גדולים של שפה (LLM) סיכום של האתר בפורמט Markdown כדי שיוכלו להשתמש בו כשהם עונים על שאלות. הקובץ צריך להכיל כותרת H1 אחת לפחות. [מידע נוסף על הבדיקה של קובץ llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)"
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "הבקשה נכשלה עם סטטוס HTTP ‏{statusCode}"
@@ -661,6 +667,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "הקובץ llms.txt לא עומד בדרישות"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "התקבל דף HTML במקום קובץ llms.txt. יכול להיות שהשרת החזיר דף חלופי כי הקובץ חסר, או כי CDN או ההגנה מפני בוטים הציגו דף אתגר במקומו."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "בקובץ חסרה כותרת H1 נדרשת (למשל, \"# כותרת\")."
@@ -1230,7 +1239,7 @@
     "message": "למסמך אין `hreflang` חוקי"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "ערך href יחסי"
+    "message": "המאפיין href לא יכול להיות כתובת URL יחסית"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "למסמך יש `hreflang` חוקי"
@@ -1792,6 +1801,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "מסמך"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "הרכיב לא נמצא (יכול להיות שהוא הוסר)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"
@@ -2799,7 +2811,7 @@
     "message": "בשלב הזה, דפים שמכילים פלאגינים לא מתאימים לשמירה במטמון לדף הקודם/הבא (bfcache)"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentDiscarded": {
-    "message": "לא מוגדרת"
+    "message": "הדף לא שוחזר מהמטמון לדף הקודם/הבא כי Chrome מחק את הדף"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentFileChooser": {
     "message": "דפים שיש בהם שימוש ב-FileChooser API לא מתאימים לשמירה במטמון לדף הקודם/הבא (bfcache)"

@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "ఫారమ్ ఫీల్డ్‌లు వేటికీ బహుళ లేబుళ్లు లేవు"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "స్క్రీన్ రీడర్ యూజర్‌లు, ఫ్రేమ్‌ల కంటెంట్‌లను అర్థం చేసుకోవడానికి ఫ్రేమ్ టైటిల్స్‌పై ఆధారపడతారు. ఒకే టైటిల్ ఉన్న ఫ్రేమ్‌లు ఒకే ప్రయోజనాన్ని కలిగి ఉన్నాయో లేదో చెక్ చేయండి. [ప్రత్యేకమైన ఫ్రేమ్ టైటిల్స్ గురించి మరింత తెలుసుకోండి](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "ఒకే టైటిల్ ఉన్న ఫ్రేమ్‌లు వేర్వేరు ప్రయోజనాలను కలిగి ఉండవచ్చు."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "ఒకే టైటిల్ ఉన్న ఫ్రేమ్‌లకు ఒకే ప్రయోజనం ఉంటుంది."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "స్క్రీన్ రీడర్ యూజర్‌లు, ఫ్రేమ్‌ల కంటెంట్‌లను వివరించడానికి ఫ్రేమ్ టైటిల్స్‌పై ఆధారపడతారు. [ఫ్రేమ్ టైటిల్స్ గురించి మరింత తెలుసుకోండి](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -635,9 +644,6 @@
   "core/audits/agentic/ard-schema.js | itemSeverityError": {
     "message": "ఎర్రర్"
   },
-  "core/audits/agentic/ard-schema.js | legacyDiscovery": {
-    "message": "మ్యానిఫెస్ట్ లెగసీ లొకేషన్ (`/.well-known/ai-catalog.json` లేదా `rel=\"ai-catalog\"`) ద్వారా మాత్రమే కనుగొనబడింది. ARD కన్జ్యూమర్‌లు వీటిని చెక్ చేయాల్సిన అవసరం లేదు, కాబట్టి ARD కన్జ్యూమర్‌లు మీ రిసోర్స్‌లను కనుగొనలేకపోవచ్చు. మ్యానిఫెస్ట్‌ను `/.well-known/ard.json` వద్ద అందించండి లేదా `rel=\"ard\"`‌తో లింక్ చేయండి."
-  },
   "core/audits/agentic/ard-schema.js | sourceFetchFailed": {
     "message": "అడ్వర్టయిజ్ చేసిన ARD మ్యానిఫెస్ట్ లొకేషన్‌ను లోడ్ చేయడం సాధ్యపడలేదు."
   },
@@ -648,7 +654,7 @@
     "message": "ARD మ్యానిఫెస్ట్ చెల్లుబాటు అవుతుంది"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "మీ llms.txt ఫైల్, సిఫార్సులను పాటించకపోతే, మీ వెబ్‌సైట్‌ను ఎలా క్రాల్ చేయాలి లేదా ట్రెయినింగ్ కోసం ఎలా ఉపయోగించాలి అన్నది లార్జ్ లాంగ్వేజ్ మోడల్స్‌కు అర్థం కాకపోవచ్చు. ఈ [llms.txt](https://llmstxt.org/) ఫైల్, కనీసం ఒక H1 హెడర్‌ను కలిగి ఉన్న మార్క్‌డౌన్ ఫైల్ అయి ఉండాలి. [llms.txt ఆడిట్ గురించి మరింత తెలుసుకోండి](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "[llms.txt](https://llmstxt.org/) ఫైల్, లార్జ్ లాంగ్వేజ్ మోడల్స్‌కు మీ సైట్ మార్క్‌డౌన్ సారాంశాన్ని అందిస్తుంది, ప్రశ్నలకు సమాధానం ఇచ్చేటప్పుడు అవి దీన్ని ఉపయోగించవచ్చు. ఫైల్‌లో కనీసం ఒక H1 హెడర్ ఉండాలి. [llms.txt ఆడిట్ గురించి మరింత తెలుసుకోండి](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "HTTP స్టేటస్ {statusCode}‌తో విఫలమైంది"
@@ -661,6 +667,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "llms.txt, సిఫార్సులను ఫాలో అవ్వడం లేదు"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "llms.txt ఫైల్‌కు బదులుగా HTML పేజీ వచ్చింది. ఫైల్ మిస్ అయినందున సర్వర్ ఫాల్‌బ్యాక్ పేజీని రిటర్న్ చేసి ఉండవచ్చు, లేదా CDN లేదా బాట్ ప్రొటెక్షన్ బదులుగా ఛాలెంజ్ పేజీని అందించి ఉండవచ్చు."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "ఫైల్‌లో అవసరమైన H1 హెడర్ లేదు (ఉదా., \"# టైటిల్\")."
@@ -1230,7 +1239,7 @@
     "message": "డాక్యుమెంట్‌లో చెల్లుబాటు అయ్యే ``hreflang`` లేదు"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "సంబంధిత href విలువ"
+    "message": "href అనేది సంబంధిత URL అయి ఉండకూడదు"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "డాక్యుమెంట్‌లో చెల్లుబాటు అయ్యే '`hreflang`' ఉంది"
@@ -1792,6 +1801,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "డాక్యుమెంట్‌"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "ఎలిమెంట్ దొరకలేదు (తిసేసి ఉండవచ్చు)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"
@@ -2802,7 +2814,7 @@
     "message": "ప్లగ్ఇన్‌లు ఉన్న పేజీలకు ప్రస్తుతం బ్యాక్/ఫార్వర్డ్ కాష్‌కు అర్హత ఉండదు"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentDiscarded": {
-    "message": "నిర్వచించబడనిది"
+    "message": "Chrome పేజీని విస్మరించినందున బ్యాక్/ఫార్వర్డ్ కాష్ నుండి పేజీని రీస్టోర్ చేయడం సాధ్యపడలేదు"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentFileChooser": {
     "message": "FileChooser APIని ఉపయోగించే పేజీలకు బ్యాక్/ఫార్వర్డ్ కాష్ సపోర్ట్ లేదు"
