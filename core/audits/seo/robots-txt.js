@@ -57,11 +57,11 @@ const UIStrings = {
   explanationWithError: 'Fetch of robots.txt failed: {error}',
   /** Explanatory message stating that there was a failure in an audit caused by Lighthouse not being able to download the robots.txt file for the site.  Note: "robots.txt" is a canonical filename and should not be translated. */
   explanation: 'Fetch of robots.txt failed',
-  /** Label for a column in a data table; entries will be the line number in the robots.txt file where a validation error was found. Note: "robots.txt" is a canonical filename and should not be translated. */
+  /** Label for a column in a data table; entries will be the line number in the robots.txt file where a validation error was found. */
   columnLineNumber: 'Line #',
-  /** Label for a column in a data table; entries will be the text of a line in the robots.txt file that has a validation error. Note: "robots.txt" is a canonical filename and should not be translated. */
+  /** Label for a column in a data table; entries will be the text of a line in the robots.txt file that has a validation error. */
   columnContent: 'Content',
-  /** Label for a column in a data table; entries will be a description of a validation error found in a line of the robots.txt file. Note: "robots.txt" is a canonical filename and should not be translated. */
+  /** Label for a column in a data table; entries will be a description of an error. */
   columnError: 'Error',
 };
 

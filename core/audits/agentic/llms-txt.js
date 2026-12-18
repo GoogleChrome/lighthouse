@@ -42,7 +42,7 @@ const UIStrings = {
   tooShort: 'File is suspiciously short.',
   /** Message indicating that the file is missing links. */
   missingLinks: 'File does not appear to contain any links.',
-  /** Label for a column in a data table; entries will be a description of a problem found in the site's llms.txt file. Note: "llms.txt" is a canonical filename and should not be translated. */
+  /** Label for a column in a data table; entries will be a description of an error. */
   columnError: 'Error',
 };
 
