@@ -127,6 +127,51 @@ describe('.evaluateAsync', () => {
     await expect(evaluatePromise).rejects.toBeTruthy();
   });
 
+  it('respects a tightened session default protocol timeout', async () => {
+    const setNextProtocolTimeout = sessionMock.setNextProtocolTimeout = fnAny();
+    sessionMock.hasNextProtocolTimeout = fnAny().mockReturnValue(false);
+    sessionMock.getDefaultProtocolTimeout = fnAny().mockReturnValue(5000);
+    sessionMock.sendCommand.mockRejectedValue(new Error('Timeout'));
+
+    const evaluatePromise = makePromiseInspectable(executionContext.evaluateAsync('1 + 1'));
+
+    await flushAllTimersAndMicrotasks();
+    expect(setNextProtocolTimeout).toHaveBeenCalledWith(5000);
+    expect(evaluatePromise).toBeDone();
+    await expect(evaluatePromise).rejects.toBeTruthy();
+  });
+
+  it('prefers explicit next protocol timeout over tightened default timeout', async () => {
+    const setNextProtocolTimeout = sessionMock.setNextProtocolTimeout = fnAny();
+    sessionMock.hasNextProtocolTimeout = fnAny().mockReturnValue(true);
+    sessionMock.getNextProtocolTimeout = fnAny().mockReturnValue(2500);
+    sessionMock.getDefaultProtocolTimeout = fnAny().mockReturnValue(5000);
+    sessionMock.sendCommand.mockRejectedValue(new Error('Timeout'));
+
+    const evaluatePromise = makePromiseInspectable(executionContext.evaluateAsync('1 + 1'));
+
+    await flushAllTimersAndMicrotasks();
+    expect(setNextProtocolTimeout).toHaveBeenCalledWith(2500);
+    expect(evaluatePromise).toBeDone();
+    await expect(evaluatePromise).rejects.toBeTruthy();
+  });
+
+  it('respects a custom session default protocol timeout in evaluateOnObject', async () => {
+    const setNextProtocolTimeout = sessionMock.setNextProtocolTimeout = fnAny();
+    sessionMock.hasNextProtocolTimeout = fnAny().mockReturnValue(false);
+    sessionMock.getDefaultProtocolTimeout = fnAny().mockReturnValue(5000);
+    sessionMock.sendCommand.mockRejectedValue(new Error('Timeout'));
+
+    const evaluatePromise = makePromiseInspectable(
+      executionContext.evaluateOnObject(() => 1, {objectId: 'obj-1', args: []})
+    );
+
+    await flushAllTimersAndMicrotasks();
+    expect(setNextProtocolTimeout).toHaveBeenCalledWith(5000);
+    expect(evaluatePromise).toBeDone();
+    await expect(evaluatePromise).rejects.toBeTruthy();
+  });
+
   it('uses the specific timeout given', async () => {
     const expectedTimeout = 5000;
     const setNextProtocolTimeout = sessionMock.setNextProtocolTimeout = fnAny();

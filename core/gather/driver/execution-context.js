@@ -8,6 +8,7 @@
 
 import * as LH from '../../../types/lh.js';
 import {pageFunctions} from '../../lib/page-functions.js';
+import {DEFAULT_PROTOCOL_TIMEOUT} from '../session.js';
 
 class ExecutionContext {
   /** @param {LH.Gatherer.ProtocolSession} session */
@@ -163,6 +164,22 @@ class ExecutionContext {
   }
 
   /**
+   * Determines the protocol timeout for an evaluation: uses an explicit next-command timeout if set,
+   * otherwise respects a custom session default timeout when active, or 60000ms by default.
+   * @return {number}
+   */
+  _getEvaluationTimeout() {
+    if (this._session.hasNextProtocolTimeout()) {
+      return this._session.getNextProtocolTimeout();
+    }
+    const defaultTimeout = this._session.getDefaultProtocolTimeout();
+    if (defaultTimeout !== DEFAULT_PROTOCOL_TIMEOUT) {
+      return defaultTimeout;
+    }
+    return 60000;
+  }
+
+  /**
    * Evaluate an expression in the context of the current page. If useIsolation is true, the expression
    * will be evaluated in a content script that has access to the page's DOM but whose JavaScript state
    * is completely separate.
@@ -175,11 +192,7 @@ class ExecutionContext {
    * @return {Promise<*>}
    */
   async evaluateAsync(expression, options = {}) {
-    // Use a higher than default timeout if the user hasn't specified a specific timeout.
-    // Otherwise, use whatever was requested.
-    const timeout = this._session.hasNextProtocolTimeout() ?
-      this._session.getNextProtocolTimeout() :
-      60000;
+    const timeout = this._getEvaluationTimeout();
     const contextId = options.useIsolation ? await this._getOrCreateIsolatedContextId() : undefined;
 
     try {
@@ -272,9 +285,7 @@ class ExecutionContext {
    * @return {Promise<*>}
    */
   async _callFunctionOn(functionDeclaration, options) {
-    const timeout = this._session.hasNextProtocolTimeout() ?
-      this._session.getNextProtocolTimeout() :
-      60000;
+    const timeout = this._getEvaluationTimeout();
 
     const evaluationParams = {
       functionDeclaration: `function wrapInNativePromise() {

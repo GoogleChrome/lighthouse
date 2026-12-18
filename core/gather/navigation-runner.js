@@ -39,6 +39,9 @@ import {NetworkRecords} from '../computed/network-records.js';
 
 const DEFAULT_HOSTNAME = '127.0.0.1';
 const DEFAULT_PORT = 9222;
+// Tighter per-command protocol timeout during getArtifact after maxWaitForLoad fires,
+// so saturated renderers fail fast on individual gatherers instead of hanging for 30-60s each.
+const TIMED_OUT_PROTOCOL_TIMEOUT_MS = 5000;
 
 /**
  * @param {{driver: Driver, resolvedConfig: LH.Config.ResolvedConfig, requestor: LH.NavigationRequestor}} args
@@ -77,13 +80,13 @@ async function _cleanupNavigation({driver}) {
 
 /**
  * @param {NavigationContext} navigationContext
- * @return {Promise<{requestedUrl: string, mainDocumentUrl: string, navigationError: LH.LighthouseError | undefined}>}
+ * @return {Promise<{requestedUrl: string, mainDocumentUrl: string, timedOut: boolean, navigationError: LH.LighthouseError | undefined}>}
  */
 async function _navigate(navigationContext) {
   const {driver, resolvedConfig, requestor, signal} = navigationContext;
 
   try {
-    const {requestedUrl, mainDocumentUrl, warnings} = await gotoURL(driver, requestor, {
+    const {requestedUrl, mainDocumentUrl, warnings, timedOut} = await gotoURL(driver, requestor, {
       ...resolvedConfig.settings,
       waitUntil: resolvedConfig.settings.pauseAfterFcpMs ? ['fcp', 'load'] : ['load'],
       signal,
@@ -91,7 +94,7 @@ async function _navigate(navigationContext) {
 
     navigationContext.baseArtifacts.LighthouseRunWarnings.push(...warnings);
 
-    return {requestedUrl, mainDocumentUrl, navigationError: undefined};
+    return {requestedUrl, mainDocumentUrl, timedOut: Boolean(timedOut), navigationError: undefined};
   } catch (err) {
     if (!(err instanceof LighthouseError)) throw err;
     if (err.code !== 'NO_FCP' && err.code !== 'PAGE_HUNG' && err.code !== 'TARGET_CRASHED') {
@@ -103,6 +106,7 @@ async function _navigate(navigationContext) {
     return {
       requestedUrl: requestor,
       mainDocumentUrl: requestor,
+      timedOut: false,
       navigationError: err,
     };
   }
@@ -172,7 +176,18 @@ async function _computeNavigationResult(
 
     return artifacts;
   } else {
-    await collectPhaseArtifacts({phase: 'getArtifact', ...phaseState});
+    if (navigateResult.timedOut) {
+      const {defaultSession} = navigationContext.driver;
+      const previousTimeout = defaultSession.getDefaultProtocolTimeout();
+      defaultSession.setDefaultProtocolTimeout(TIMED_OUT_PROTOCOL_TIMEOUT_MS);
+      try {
+        await collectPhaseArtifacts({phase: 'getArtifact', ...phaseState});
+      } finally {
+        defaultSession.setDefaultProtocolTimeout(previousTimeout);
+      }
+    } else {
+      await collectPhaseArtifacts({phase: 'getArtifact', ...phaseState});
+    }
 
     return await awaitArtifacts(phaseState.artifactState);
   }
@@ -226,7 +241,12 @@ async function _navigation(navigationContext) {
   // (`Trace`, `DevtoolsLog`) has already stopped.
   await _cleanupNavigation(navigationContext);
 
-  await collectPhaseArtifacts({phase: 'stopInstrumentation', ...phaseState});
+  // Skip non-sensitive stopInstrumentation (e.g. Profiler.takePreciseCoverage in JsUsage)
+  // when navigation already failed; Trace and DevtoolsLog were stopped above and
+  // _computeNavigationResult will set PageLoadError and discard all other artifacts.
+  if (!navigateResult.navigationError) {
+    await collectPhaseArtifacts({phase: 'stopInstrumentation', ...phaseState});
+  }
 
   // bf-cache-failures can emit `Page.frameNavigated` at the end of the run.
   // This can cause us to issue protocol commands after the target closes.

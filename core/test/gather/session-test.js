@@ -239,4 +239,64 @@ describe('ProtocolSession', () => {
       expect(session.getNextProtocolTimeout()).toBe(2147483597);
     });
   });
+
+  describe('.get/setDefaultProtocolTimeout', () => {
+    it('returns the default timeout initially and updates via setDefaultProtocolTimeout', () => {
+      expect(session.getDefaultProtocolTimeout()).toBe(DEFAULT_TIMEOUT);
+
+      session.setDefaultProtocolTimeout(5_000);
+      expect(session.getDefaultProtocolTimeout()).toBe(5_000);
+      expect(session.hasNextProtocolTimeout()).toBe(false);
+      expect(session.getNextProtocolTimeout()).toBe(5_000);
+
+      session.setDefaultProtocolTimeout(DEFAULT_TIMEOUT);
+      expect(session.getDefaultProtocolTimeout()).toBe(DEFAULT_TIMEOUT);
+      expect(session.getNextProtocolTimeout()).toBe(DEFAULT_TIMEOUT);
+    });
+
+    it('applies to multiple commands while still allowing per-command overrides', async () => {
+      const sendPromise1 = createDecomposedPromise();
+      const sendPromise2 = createDecomposedPromise();
+      const sendPromise3 = createDecomposedPromise();
+      puppeteerSession.send = fnAny()
+        .mockReturnValueOnce(sendPromise1.promise)
+        .mockReturnValueOnce(sendPromise2.promise)
+        .mockReturnValueOnce(sendPromise3.promise);
+
+      session.setDefaultProtocolTimeout(5_000);
+
+      // First command uses custom default timeout (5s).
+      const result1 = makePromiseInspectable(session.sendCommand('Page.captureScreenshot'));
+      await timers.advanceTimersByTime(5_001);
+      await flushAllTimersAndMicrotasks();
+      expect(result1).toBeDone();
+      await expect(result1).rejects.toMatchObject({code: 'PROTOCOL_TIMEOUT'});
+
+      // Second command explicitly sets a shorter per-command timeout (1s).
+      session.setNextProtocolTimeout(1_000);
+      const result2 = makePromiseInspectable(session.sendCommand('Runtime.evaluate', {
+        expression: '"ping"',
+      }));
+      await timers.advanceTimersByTime(1_001);
+      await flushAllTimersAndMicrotasks();
+      expect(result2).toBeDone();
+      await expect(result2).rejects.toMatchObject({code: 'PROTOCOL_TIMEOUT'});
+
+      // Third command falls back to the custom default timeout (5s), not 30s.
+      const result3 = makePromiseInspectable(session.sendCommand('DOM.getDocument'));
+      await timers.advanceTimersByTime(4_000);
+      await flushAllTimersAndMicrotasks();
+      expect(result3).not.toBeDone();
+
+      await timers.advanceTimersByTime(1_001);
+      await flushAllTimersAndMicrotasks();
+      expect(result3).toBeDone();
+      await expect(result3).rejects.toMatchObject({code: 'PROTOCOL_TIMEOUT'});
+    });
+
+    it('clamps infinite default timeout to MAX_TIMEOUT', () => {
+      session.setDefaultProtocolTimeout(Infinity);
+      expect(session.getDefaultProtocolTimeout()).toBe(2147483597);
+    });
+  });
 });
