@@ -310,6 +310,8 @@ describe('ConsoleMessages', () => {
         stackTrace: {
           callFrames: [
             {
+              functionName: '',
+              scriptId: '14',
               url: 'http://www.example.com/fancybox.js',
               lineNumber: 28,
               columnNumber: 20,
@@ -333,6 +335,11 @@ describe('ConsoleMessages', () => {
     assert.equal(
       artifact[0].text,
       'Error! Error! TypeError: test exception\n    at http://localhost:8000/test.html:8:15');
+    // The location comes from the top call frame, including the script it belongs to.
+    assert.equal(artifact[0].url, 'http://www.example.com/fancybox.js');
+    assert.equal(artifact[0].scriptId, '14');
+    assert.equal(artifact[0].lineNumber, 28);
+    assert.equal(artifact[0].columnNumber, 20);
   });
 
   it('ignores console.log calls', async () => {
