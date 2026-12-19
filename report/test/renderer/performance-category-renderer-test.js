@@ -163,6 +163,19 @@ describe('PerfCategoryRenderer', () => {
     assert.ok(!disclaimerEl);
   });
 
+  it('renders when the LHR has no category groups', () => {
+    // `categoryGroups` is absent if the config defined a performance category but no groups.
+    const ungroupedCategory = JSON.parse(JSON.stringify(category));
+    for (const auditRef of ungroupedCategory.auditRefs) {
+      delete auditRef.group;
+    }
+
+    const categoryDOM = renderer.render(ungroupedCategory, undefined);
+    assert.equal(categoryDOM.id, 'performance');
+    assert.ok(categoryDOM.querySelector('.lh-category-header'));
+    assert.equal(categoryDOM.querySelectorAll('.lh-audit-group').length, 0);
+  });
+
   it('ignores hidden audits', () => {
     const categoryDOM = renderer.render(category, sampleResults.categoryGroups);
 
