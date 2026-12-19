@@ -271,6 +271,75 @@ describe('SourceMaps gatherer', () => {
     ]);
   });
 
+  it('parses map from a base64 data url', async () => {
+    const mapsAndEvents = [
+      {
+        script: {
+          name: 'http://www.example.com/bundle.js',
+          sourceMapURL: makeJsonDataUrl(mapJson),
+        },
+      },
+    ];
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual([
+      {
+        scriptUrl: mapsAndEvents[0].script.name,
+        sourceMapUrl: undefined,
+        map: JSON.parse(mapJson),
+      },
+    ]);
+  });
+
+  it('parses map from a data url that is not base64 encoded', async () => {
+    const mapsAndEvents = [
+      {
+        script: {
+          name: 'http://www.example.com/bundle-1.js',
+          sourceMapURL: 'data:application/json;charset=utf-8,' + encodeURIComponent(mapJson),
+        },
+      },
+      {
+        // Not percent-encoded at all, and the JSON itself contains commas.
+        script: {
+          name: 'http://www.example.com/bundle-2.js',
+          sourceMapURL: 'data:application/json,' + mapJson,
+        },
+      },
+    ];
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual([
+      {
+        scriptUrl: mapsAndEvents[0].script.name,
+        sourceMapUrl: undefined,
+        map: JSON.parse(mapJson),
+      },
+      {
+        scriptUrl: mapsAndEvents[1].script.name,
+        sourceMapUrl: undefined,
+        map: JSON.parse(mapJson),
+      },
+    ]);
+  });
+
+  it('generates an error message when a data url has no data', async () => {
+    const mapsAndEvents = [
+      {
+        script: {
+          name: 'http://www.example.com/bundle.js',
+          sourceMapURL: 'data:application/json;base64',
+        },
+      },
+    ];
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual([
+      {
+        scriptUrl: mapsAndEvents[0].script.name,
+        sourceMapUrl: undefined,
+        errorMessage: 'Error: Map data URL has no data',
+      },
+    ]);
+  });
+
   it('accepts index maps', async () => {
     const sectionMap = JSON.parse(mapJson);
     const indexMapJson = JSON.stringify({
