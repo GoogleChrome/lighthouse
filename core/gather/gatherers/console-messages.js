@@ -64,7 +64,7 @@ class ConsoleMessages extends BaseGatherer {
       return;
     }
 
-    const {url, lineNumber, columnNumber} =
+    const {url, scriptId, lineNumber, columnNumber} =
       event.stackTrace?.callFrames[0] || {};
     /** @type {LH.Artifacts.ConsoleMessage} */
     const consoleMessage = {
@@ -75,6 +75,7 @@ class ConsoleMessages extends BaseGatherer {
       stackTrace: event.stackTrace,
       timestamp: event.timestamp,
       url,
+      scriptId,
       lineNumber,
       columnNumber,
     };
