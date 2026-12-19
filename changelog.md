@@ -1,3 +1,48 @@
+<a name="13.9.1"></a>
+# 13.9.1 (2026-12-18)
+[Full Changelog](https://github.com/GoogleChrome/lighthouse/compare/v13.9.0...v13.9.1)
+
+
+We expect this release to ship in the DevTools of [Chrome 162](https://chromiumdash.appspot.com/schedule), and to PageSpeed Insights within 2 weeks.
+
+## New contributors
+
+Thanks to our new contributors 👽🐷🐰🐯🐻!
+
+- Tarun Tata @TarunT27
+- anshhhgupta @anshhhgupta
+
+## Notable Changes
+
+* **WAF & rate-limit navigation error detection**: Detected WAF and rate-limit HTTP 403/429 responses in `navigation-error` ([#17705](https://github.com/GoogleChrome/lighthouse/pull/17705)).
+* **Report**: Added a seasonal snowy/frozen Lighthouse logo effect ([#17716](https://github.com/GoogleChrome/lighthouse/pull/17716)).
+
+## Core
+
+* navigation-error: detect WAF and rate-limit 403/429s ([#17705](https://github.com/GoogleChrome/lighthouse/pull/17705))
+
+## Report
+
+* add snowy/frozen lighthouse logo effect ([#17716](https://github.com/GoogleChrome/lighthouse/pull/17716))
+
+## Deps
+
+* bump flatted and lodash ([#17697](https://github.com/GoogleChrome/lighthouse/pull/17697))
+* legacy-javascript: bump lodash and @rollup/plugin-terser ([#17698](https://github.com/GoogleChrome/lighthouse/pull/17698))
+
+## I18n
+
+* localize table headings in SEO and llms-txt audits ([#17710](https://github.com/GoogleChrome/lighthouse/pull/17710))
+
+## Tests
+
+* image-size-responsive: test SVG via mimeType ([#17715](https://github.com/GoogleChrome/lighthouse/pull/17715))
+
+## Misc
+
+* release: deploy viewer and treemap in publish workflow ([#17695](https://github.com/GoogleChrome/lighthouse/pull/17695))
+* release: remove defunct release scripts and simplify releasing.md ([#17694](https://github.com/GoogleChrome/lighthouse/pull/17694))
+
 <a name="13.9.0"></a>
 # 13.9.0 (2026-12-17)
 [Full Changelog](https://github.com/GoogleChrome/lighthouse/compare/v13.8.0...v13.9.0)
