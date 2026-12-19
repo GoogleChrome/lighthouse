@@ -51,9 +51,12 @@ class ResourceSummary {
       'total': {count: 0, resourceSize: 0, transferSize: 0},
       'third-party': {count: 0, resourceSize: 0, transferSize: 0},
     };
+    // Entity domains from third-party-web can already be wildcards (e.g. `*.youtube.com`).
+    // Normalize to the bare domain, which matches itself and all of its subdomains.
     /** @type {ReadonlyArray<string>} */
-    const firstPartyHosts = classifiedEntities.firstParty?.domains.map(domain => `*.${domain}`) ||
-      [`*.${UrlUtils.getRootDomain(URLArtifact.finalDisplayedUrl)}`];
+    const firstPartyDomains = (classifiedEntities.firstParty?.domains ||
+      [UrlUtils.getRootDomain(URLArtifact.finalDisplayedUrl)])
+      .map(domain => domain.startsWith('*.') ? domain.slice(2) : domain);
 
     networkRecords.filter(record => {
       // Ignore favicon.co
@@ -76,12 +79,9 @@ class ResourceSummary {
       resourceSummary.total.resourceSize += record.resourceSize;
       resourceSummary.total.transferSize += record.transferSize;
 
-      const isFirstParty = firstPartyHosts.some((hostExp) => {
-        const url = new URL(record.url);
-        if (hostExp.startsWith('*.')) {
-          return url.hostname.endsWith(hostExp.slice(2));
-        }
-        return url.hostname === hostExp;
+      const hostname = new URL(record.url).hostname;
+      const isFirstParty = firstPartyDomains.some(domain => {
+        return hostname === domain || hostname.endsWith(`.${domain}`);
       });
 
       if (!isFirstParty) {
