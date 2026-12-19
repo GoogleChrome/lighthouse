@@ -474,6 +474,27 @@ describe('NetworkRequest', () => {
         responseHeaders: [{name: 'content-encoding', value: 'zstd'}],
       })).toBe(true);
     });
+    it('ignores the case of the encoding', () => {
+      expect(isContentEncoded({
+        responseHeaders: [{name: 'Content-Encoding', value: 'GZIP'}],
+      })).toBe(true);
+    });
+    it('handles surrounding whitespace and multiple encodings', () => {
+      expect(isContentEncoded({
+        responseHeaders: [{name: 'content-encoding', value: ' gzip '}],
+      })).toBe(true);
+      expect(isContentEncoded({
+        responseHeaders: [{name: 'content-encoding', value: 'identity, br'}],
+      })).toBe(true);
+    });
+    it('does not identify unknown encodings as compression', () => {
+      expect(isContentEncoded({
+        responseHeaders: [{name: 'content-encoding', value: 'identity'}],
+      })).toBe(false);
+      expect(isContentEncoded({
+        responseHeaders: [{name: 'content-encoding', value: 'not-gzip'}],
+      })).toBe(false);
+    });
   });
 
   describe('renderBlocking', () => {
