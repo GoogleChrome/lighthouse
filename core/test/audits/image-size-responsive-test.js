@@ -57,7 +57,7 @@ describe('Images: size audit', () => {
           innerHeight: HEIGHT,
           devicePixelRatio: data.devicePixelRatio || 1,
         },
-        devtoolsLogs: generateDevToolsLogs(),
+        DevtoolsLog: generateDevToolsLogs(),
       }, {computedCache: new Map()});
       let details = '';
       if (result.score === 0) {
@@ -108,6 +108,39 @@ describe('Images: size audit', () => {
     clientSize: [100, 100],
     naturalSize: [5, 5],
   }, 'https://google.com/logo.svg');
+
+  it('identifies SVG images served with a PNG extension', async () => {
+    const src = 'https://google.com/logo.png';
+
+    const result = await ImageSizeResponsiveAudit.audit({
+      ImageElements: [
+        generateImage(
+          {displayedWidth: 100, displayedHeight: 100},
+          {width: 5, height: 5},
+          {},
+          src
+        ),
+      ],
+      ViewportDimensions: {
+        innerWidth: WIDTH,
+        innerHeight: HEIGHT,
+        devicePixelRatio: 1,
+      },
+      DevtoolsLog: networkRecordsToDevtoolsLog([
+        {
+          url: src,
+          mimeType: 'image/svg+xml',
+          responseHeaders: [
+            {name: 'content-type', value: 'image/svg+xml'},
+          ],
+          statusCode: 200,
+          finished: true,
+        },
+      ]),
+    }, {computedCache: new Map()});
+
+    assert.equal(result.score, 1);
+  });
 
   testImage('is a css image', {
     score: 1,
@@ -409,7 +442,7 @@ describe('Images: size audit', () => {
         innerHeight: HEIGHT,
         devicePixelRatio: 1,
       },
-      devtoolsLogs: generateDevToolsLogs(),
+      DevtoolsLog: generateDevToolsLogs(),
     }, {computedCache: new Map()});
     assert.equal(result.details.items.length, 1);
     assert.equal(result.details.items[0].expectedSize, '160 x 80');
@@ -442,7 +475,7 @@ describe('Images: size audit', () => {
         innerHeight: HEIGHT,
         devicePixelRatio: 1,
       },
-      devtoolsLogs: generateDevToolsLogs(),
+      DevtoolsLog: generateDevToolsLogs(),
     }, {computedCache: new Map()});
     assert.equal(result.details.items.length, 3);
     const srcs = result.details.items.map(item => item.url);
@@ -462,7 +495,7 @@ describe('Images: size audit', () => {
         innerHeight: HEIGHT,
         devicePixelRatio: 2.71,
       },
-      devtoolsLogs: generateDevToolsLogs(),
+      DevtoolsLog: generateDevToolsLogs(),
     }, {computedCache: new Map()});
     assert.equal(result.details.items.length, 1);
     assert.equal(result.details.items[0].expectedSize, '160 x 80');

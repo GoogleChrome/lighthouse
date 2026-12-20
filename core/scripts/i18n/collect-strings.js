@@ -742,6 +742,8 @@ function checkKnownFixedCollisions(strings) {
       'Element',
       'Error',
       'Error',
+      'Error',
+      'Error',
       'Est Savings',
       'Est Savings',
       'Failing Elements',
