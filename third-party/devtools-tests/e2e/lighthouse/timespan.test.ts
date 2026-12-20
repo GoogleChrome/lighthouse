@@ -105,7 +105,7 @@ describe('Timespan', function() {
 
     const {auditResults, erroredAudits, failedAudits} =
         getAuditsBreakdown(lhr, ['interaction-to-next-paint', 'total-blocking-time']);
-    assert.lengthOf(auditResults, 49);
+    assert.lengthOf(auditResults, 50);
     assert.deepEqual(erroredAudits, []);
     assert.deepEqual(failedAudits.map(audit => audit.id), []);
 
