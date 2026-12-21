@@ -184,12 +184,13 @@ describe('SEO: Is page crawlable audit', () => {
     });
   });
 
-  it('ignores UA specific directives', () => {
+  it('ignores directives specific to an unknown UA', () => {
     const mainDocumentUrl = 'https://example.com/';
     const mainResource = {
       url: mainDocumentUrl,
       responseHeaders: [
-        {name: 'x-robots-tag', value: 'googlebot: unavailable_after: 25 Jun 2007 15:00:00 PST'},
+        {name: 'x-robots-tag', value: 'otherbot: unavailable_after: 25 Jun 2007 15:00:00 PST'},
+        {name: 'x-robots-tag', value: 'otherbot: noindex'},
         {name: 'x-robots-tag', value: 'unavailable_after: 25 Jun 2045 15:00:00 PST'},
       ],
     };
@@ -412,6 +413,25 @@ describe('SEO: Is page crawlable audit', () => {
         responseHeaders: [],
         metaElements: [{name: 'archive.org_bot', content: 'noindex', node: {}}],
         expectedWarning: 'blocked from crawling: DuckDuckBot, archive.org_bot.',
+      },
+      {
+        // Purposefully use lowercase 'googlebot' here.
+        robots: '',
+        responseHeaders: [
+          {name: 'x-robots-tag', value: 'googlebot: noindex'},
+        ],
+        metaElements: [],
+        expectedWarning: 'blocked from crawling: Googlebot.',
+      },
+      {
+        robots: '',
+        responseHeaders: [
+          {name: 'x-robots-tag', value: 'BingBot: nofollow, noindex'},
+          {name: 'x-robots-tag', value: 'googlebot: unavailable_after: 25 Jun 2007 15:00:00 PST'},
+          {name: 'x-robots-tag', value: 'unavailable_after: 25 Jun 2045 15:00:00 PST'},
+        ],
+        metaElements: [],
+        expectedWarning: 'blocked from crawling: Googlebot, bingbot.',
       },
     ];
 
