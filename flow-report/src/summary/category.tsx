@@ -58,8 +58,8 @@ const SummaryTooltipAudits: FunctionComponent<{category: LH.ReportResult.Categor
       audit.group !== 'metrics' &&
       // Audits in group "hidden" should not be counted.
       audit.group !== 'hidden' &&
-      // We don't want unweighted audits except for performance diagnostics.
-      (audit.weight > 0 || audit.group === 'diagnostics') &&
+      // We don't want unweighted audits except for performance insights and diagnostics.
+      (audit.weight > 0 || audit.group === 'insights' || audit.group === 'diagnostics') &&
       // Passing audits should never be high impact.
       !ReportUtils.showAsPassed(audit.result);
   }
