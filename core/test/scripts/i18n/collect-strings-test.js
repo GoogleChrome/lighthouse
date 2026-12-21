@@ -488,12 +488,14 @@ describe('Convert Message to Placeholder', () => {
   it('converts custom-formatted ICU to placholders', () => {
     const message = 'Hello World took {timeInMs, number, milliseconds} ms, ' +
       '{timeInSec, number, seconds} s, used {bytes, number, bytes} KB, ' +
-      '{perc, number, percent} of {percEx, number, extendedPercent}.';
+      '{perc, number, percent} of {percEx, number, extendedPercent}, ' +
+      'score {score, number, decimal}.';
 
     const res = collect.convertMessageToCtc(message);
     const expectation = 'Hello World took $CUSTOM_ICU_0$ ms, ' +
     '$CUSTOM_ICU_1$ s, used $CUSTOM_ICU_2$ KB, ' +
-    '$CUSTOM_ICU_3$ of $CUSTOM_ICU_4$.';
+    '$CUSTOM_ICU_3$ of $CUSTOM_ICU_4$, ' +
+    'score $CUSTOM_ICU_5$.';
     expect(res.message).toBe(expectation);
     expect(res.placeholders).toEqual({
       CUSTOM_ICU_0: {
@@ -515,6 +517,10 @@ describe('Convert Message to Placeholder', () => {
       CUSTOM_ICU_4: {
         content: '{percEx, number, extendedPercent}',
         example: '37.92%',
+      },
+      CUSTOM_ICU_5: {
+        content: '{score, number, decimal}',
+        example: '0.123',
       },
     });
   });

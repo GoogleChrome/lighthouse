@@ -333,7 +333,7 @@ function _processPlaceholderCustomFormattedIcu(icu) {
     if (!format.match(/^number$/)) {
       throw Error(`Unsupported custom-formatted ICU format var "${format}" in message "${icu.message}"`);
     }
-    if (!formatType.match(/milliseconds|seconds|bytes|percent|extendedPercent/)) {
+    if (!formatType.match(/milliseconds|seconds|bytes|percent|extendedPercent|decimal/)) {
       throw Error(`Unsupported custom-formatted ICU type var "${formatType}" in message "${icu.message}"`);
     }
 
@@ -370,6 +370,9 @@ function _processPlaceholderCustomFormattedIcu(icu) {
       case 'milliseconds':
       case 'bytes':
         example = '499';
+        break;
+      case 'decimal':
+        example = '0.123';
         break;
       default:
         // This shouldn't be possible, but if the above formatType regex fails, this is fallback.

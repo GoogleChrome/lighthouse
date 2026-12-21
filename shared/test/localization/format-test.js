@@ -315,6 +315,7 @@ describe('format', () => {
       helloSecWorld: 'Hello {in, number, seconds} World',
       helloTimeInMsWorld: 'Hello {timeInMs, number, seconds} World',
       helloPercentWorld: 'Hello {in, number, extendedPercent} World',
+      helloDecimalWorld: 'Hello {in, number, decimal} World',
       helloWorldMultiReplace: '{hello} {world}',
       helloPlural: '{itemCount, plural, =1{1 hello} other{hellos}}',
       helloPluralNestedICU: '{itemCount, plural, ' +
@@ -362,6 +363,13 @@ describe('format', () => {
     it('formats a message with extended percent', () => {
       const helloPercentStr = str_(UIStrings.helloPercentWorld, {in: 0.43078});
       expect(helloPercentStr).toBeDisplayString('Hello 43.08% World');
+    });
+
+    it('formats a message with decimal', () => {
+      expect(str_(UIStrings.helloDecimalWorld, {in: 0})).toBeDisplayString('Hello 0 World');
+      expect(str_(UIStrings.helloDecimalWorld, {in: 0.1})).toBeDisplayString('Hello 0.1 World');
+      expect(str_(UIStrings.helloDecimalWorld, {in: 2.268816}))
+        .toBeDisplayString('Hello 2.269 World');
     });
 
     it('throws an error when values are needed but not provided', () => {
