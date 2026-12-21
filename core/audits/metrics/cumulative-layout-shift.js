@@ -15,6 +15,10 @@ const UIStrings = {
   description: 'Cumulative Layout Shift measures the movement of visible ' +
                'elements within the viewport. ' +
                '[Learn more about the Cumulative Layout Shift metric](https://web.dev/articles/cls).',
+  /** Formatted Cumulative Layout Shift score shown as the metric's display value. The `{score}` placeholder will be replaced with a unitless decimal score (e.g. 0.123). */
+  displayValue: '{score, number, decimal}',
+  /** Formatted Cumulative Layout Shift score when the page has a tiny non-zero layout shift smaller than the display granularity. The `{granularity}` placeholder will be replaced with the minimum displayed score (e.g. 0.001). */
+  displayValueLessThan: '<{granularity, number, decimal}',
 };
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
@@ -71,9 +75,10 @@ class CumulativeLayoutShift extends Audit {
     const scoringOptions = {p10: context.options.p10, median: context.options.median};
 
     // Match the precision of the layout shift tables without displaying a small shift as zero.
-    const formatter = new Intl.NumberFormat(context.settings.locale);
-    const displayValue = cumulativeLayoutShift > 0 && cumulativeLayoutShift < CLS_GRANULARITY ?
-      `<${formatter.format(CLS_GRANULARITY)}` : formatter.format(cumulativeLayoutShift);
+    const displayValue = cumulativeLayoutShift > 0 &&
+      Math.round(cumulativeLayoutShift / CLS_GRANULARITY) === 0 ?
+      str_(UIStrings.displayValueLessThan, {granularity: CLS_GRANULARITY}) :
+      str_(UIStrings.displayValue, {score: cumulativeLayoutShift});
 
     return {
       score: Audit.computeLogNormalScore(

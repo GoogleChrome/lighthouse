@@ -65,6 +65,9 @@ const formats = {
       maximumFractionDigits: 2,
       style: 'percent',
     },
+    decimal: {
+      maximumFractionDigits: 3,
+    },
   },
 };
 

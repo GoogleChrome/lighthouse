@@ -7,12 +7,19 @@
 import CumulativeLayoutShift from '../../../audits/metrics/cumulative-layout-shift.js';
 import {createTestTrace} from '../../create-test-trace.js';
 import {readJson} from '../../test-utils.js';
+import {getFormatted} from '../../../../shared/localization/format.js';
 
 const jumpyClsTrace = readJson('../../fixtures/traces/jumpy-cls-m90.json', import.meta);
 
 describe('Cumulative Layout Shift', () => {
-  for (const [score, displayValue] of [[0, '0'], [0.00001, '<0,001'], [0.001, '0,001']]) {
-    it(`displays a CLS of ${score} as ${displayValue} in German`, async () => {
+  for (const [score, displayValue, pseudoLocalized] of [
+    [0, '0', '0'],
+    [0.00001, '<0.001', '<0,001'],
+    [0.0004, '<0.001', '<0,001'],
+    [0.0005, '0.001', '0,001'],
+    [0.001, '0.001', '0,001'],
+  ]) {
+    it(`displays a CLS of ${score} as ${displayValue}`, async () => {
       const trace = createTestTrace({traceEnd: 2000});
       if (score) {
         trace.traceEvents.push({
@@ -30,12 +37,14 @@ describe('Cumulative Layout Shift', () => {
       }
 
       const result = await CumulativeLayoutShift.audit({Trace: trace}, {
-        settings: {locale: 'de'},
+        settings: {},
         computedCache: new Map(),
         options: CumulativeLayoutShift.defaultOptions,
       });
       expect(result.numericValue).toEqual(score);
-      expect(result.displayValue).toEqual(displayValue);
+      expect(result.displayValue).toBeDisplayString(displayValue);
+      // en-XL uses de-DE number formatting, exercising ICU localization.
+      expect(getFormatted(result.displayValue, 'en-XL')).toEqual(pseudoLocalized);
     });
   }
 
@@ -46,7 +55,7 @@ describe('Cumulative Layout Shift', () => {
     };
 
     const context = {
-      settings: {throttlingMethod: 'simulate', locale: 'en-US'},
+      settings: {throttlingMethod: 'simulate'},
       computedCache: new Map(),
       options: CumulativeLayoutShift.defaultOptions,
     };
@@ -55,7 +64,6 @@ describe('Cumulative Layout Shift', () => {
       score: 0,
       numericValue: expect.toBeApproximately(2.268816, 6),
       numericUnit: 'unitless',
-      displayValue: '2.269',
       details: {
         type: 'debugdata',
         items: [{
@@ -63,5 +71,6 @@ describe('Cumulative Layout Shift', () => {
         }],
       },
     });
+    expect(result.displayValue).toBeDisplayString('2.269');
   });
 });
