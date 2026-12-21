@@ -130,6 +130,19 @@ describe('Resource summary computed', () => {
       expect(result['third-party'].count).toBe(1);
     });
 
+    it('matches the entity classification for overlapping entities', async () => {
+      // `payments.amazon.com` belongs to Amazon Pay, while `*.amazon.com` belongs to
+      // Amazon Web Services, so it is not first-party on `www.amazon.com`.
+      artifacts = mockArtifacts([
+        {url: 'https://www.amazon.com/', resourceType: 'Document', transferSize: 30},
+        {url: 'https://api-cdn.amazon.com/app.js', resourceType: 'Script', transferSize: 10},
+        {url: 'https://payments.amazon.com/checkout.js', resourceType: 'Script', transferSize: 40},
+      ]);
+      const result = await ResourceSummary.request(artifacts, context);
+      expect(result['third-party'].transferSize).toBe(40);
+      expect(result['third-party'].count).toBe(1);
+    });
+
     describe('when firstPartyHostnames is not set', () => {
       it('the root domain and all subdomains are considered first-party', async () => {
         const result = await ResourceSummary.request(artifacts, context);

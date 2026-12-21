@@ -8,7 +8,6 @@ import {EntityClassification} from './entity-classification.js';
 import {makeComputedArtifact} from './computed-artifact.js';
 import {NetworkRecords} from './network-records.js';
 import {NetworkRequest} from '../lib/network-request.js';
-import UrlUtils from '../lib/url-utils.js';
 
 /** @typedef {{count: number, resourceSize: number, transferSize: number}} ResourceEntry */
 /** @typedef {'stylesheet'|'image'|'media'|'font'|'script'|'document'|'other'|'third-party'|'total'} ResourceType */
@@ -34,11 +33,10 @@ class ResourceSummary {
 
   /**
    * @param {Array<LH.Artifacts.NetworkRequest>} networkRecords
-   * @param {LH.Artifacts.URL} URLArtifact
    * @param {LH.Artifacts.EntityClassification} classifiedEntities
    * @return {Record<ResourceType, ResourceEntry>}
    */
-  static summarize(networkRecords, URLArtifact, classifiedEntities) {
+  static summarize(networkRecords, classifiedEntities) {
     /** @type {Record<ResourceType, ResourceEntry>} */
     const resourceSummary = {
       'stylesheet': {count: 0, resourceSize: 0, transferSize: 0},
@@ -51,12 +49,6 @@ class ResourceSummary {
       'total': {count: 0, resourceSize: 0, transferSize: 0},
       'third-party': {count: 0, resourceSize: 0, transferSize: 0},
     };
-    // Entity domains from third-party-web can already be wildcards (e.g. `*.youtube.com`).
-    // Normalize to the bare domain, which matches itself and all of its subdomains.
-    /** @type {ReadonlyArray<string>} */
-    const firstPartyDomains = (classifiedEntities.firstParty?.domains ||
-      [UrlUtils.getRootDomain(URLArtifact.finalDisplayedUrl)])
-      .map(domain => domain.startsWith('*.') ? domain.slice(2) : domain);
 
     networkRecords.filter(record => {
       // Ignore favicon.co
@@ -79,12 +71,7 @@ class ResourceSummary {
       resourceSummary.total.resourceSize += record.resourceSize;
       resourceSummary.total.transferSize += record.transferSize;
 
-      const hostname = new URL(record.url).hostname;
-      const isFirstParty = firstPartyDomains.some(domain => {
-        return hostname === domain || hostname.endsWith(`.${domain}`);
-      });
-
-      if (!isFirstParty) {
+      if (!classifiedEntities.isFirstParty(record.url)) {
         resourceSummary['third-party'].count++;
         resourceSummary['third-party'].resourceSize += record.resourceSize;
         resourceSummary['third-party'].transferSize += record.transferSize;
@@ -102,7 +89,7 @@ class ResourceSummary {
     const networkRecords = await NetworkRecords.request(data.devtoolsLog, context);
     const classifiedEntities = await EntityClassification.request(
       {URL: data.URL, devtoolsLog: data.devtoolsLog}, context);
-    return ResourceSummary.summarize(networkRecords, data.URL, classifiedEntities);
+    return ResourceSummary.summarize(networkRecords, classifiedEntities);
   }
 }
 
