@@ -209,7 +209,9 @@ class LinkText extends Audit {
           const searchTerm = trimmedText.toLowerCase();
           // Use language if detected, otherwise look at everything.
           if (link.textLang) {
-            const lang = link.textLang.split('-')[0];
+            // Language tags are case-insensitive, e.g. `EN` and `en-US` are both English.
+            // https://www.rfc-editor.org/rfc/rfc5646#section-2.1.1
+            const lang = link.textLang.split('-')[0].toLowerCase();
             if (nonDescriptiveLinkTexts[lang] && nonDescriptiveLinkTexts[lang].has(searchTerm)) {
               return true;
             }
