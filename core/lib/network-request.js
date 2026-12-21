@@ -694,9 +694,13 @@ class NetworkRequest {
       /^x-content-encoding-over-network$/i,
     ];
     const compressionTypes = ['gzip', 'br', 'deflate', 'zstd'];
-    return record.responseHeaders.some(header =>
-      patterns.some(p => header.name.match(p)) && compressionTypes.includes(header.value)
-    );
+    return record.responseHeaders.some(header => {
+      if (!patterns.some(p => header.name.match(p))) return false;
+      // The value is a comma-separated list of codings, which are case-insensitive.
+      // https://www.rfc-editor.org/rfc/rfc9110.html#name-content-encoding
+      return header.value.split(',')
+        .some(coding => compressionTypes.includes(coding.trim().toLowerCase()));
+    });
   }
 
   /**
