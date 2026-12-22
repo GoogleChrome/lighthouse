@@ -358,7 +358,7 @@ describe('FullPageScreenshot gatherer', () => {
   // To verify a node rect is correct, each pixel in its area is looked at in the screenshot data, and is checked
   // for the expected color. Due to compression artifacts, there are thresholds involved instead of exact matches.
   describe('end-to-end integration test', () => {
-    const port = 10503;
+    const port = 0;
     let serverBaseUrl = ''
     /** @type {StaticServer} */;
     let server;

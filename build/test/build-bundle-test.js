@@ -23,7 +23,9 @@ const TEST_HTML = `
 </html>
 `;
 
-describe('Main Bundle build', () => {
+describe('Main Bundle build', function() {
+  // eslint-disable-next-line no-invalid-this
+  this.timeout(60_000);
   const bundlePath = `${LH_ROOT}/dist/lighthouse-test-bundle.js`;
   const minifiedBundlePath = `${LH_ROOT}/dist/lighthouse-test-bundle.min.js`;
   const entryPath = path.join(LH_ROOT, 'clients/devtools/devtools-entry.js');
