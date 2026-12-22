@@ -190,7 +190,8 @@ export class DetailsRenderer {
   _renderNumeric(details) {
     const granularity = details.granularity || 0.1;
     // Small positive values (e.g. layout shifts) should be distinguishable from zero.
-    const value = details.value > 0 && details.value < granularity ?
+    const roundsToZero = Math.round(details.value / granularity) === 0;
+    const value = granularity < 1 && details.value > 0 && roundsToZero ?
       `<${Globals.i18n.formatNumber(granularity, granularity)}` :
       Globals.i18n.formatNumber(details.value, granularity);
     const element = this._dom.createElement('div', 'lh-numeric');

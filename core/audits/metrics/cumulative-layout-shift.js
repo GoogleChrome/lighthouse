@@ -72,7 +72,8 @@ class CumulativeLayoutShift extends Audit {
 
     // Match the precision of the layout shift tables without displaying a small shift as zero.
     const formatter = new Intl.NumberFormat(context.settings.locale);
-    const displayValue = cumulativeLayoutShift > 0 && cumulativeLayoutShift < CLS_GRANULARITY ?
+    const roundsToZero = Math.round(cumulativeLayoutShift / CLS_GRANULARITY) === 0;
+    const displayValue = cumulativeLayoutShift > 0 && roundsToZero ?
       `<${formatter.format(CLS_GRANULARITY)}` : formatter.format(cumulativeLayoutShift);
 
     return {

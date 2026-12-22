@@ -11,7 +11,9 @@ import {readJson} from '../../test-utils.js';
 const jumpyClsTrace = readJson('../../fixtures/traces/jumpy-cls-m90.json', import.meta);
 
 describe('Cumulative Layout Shift', () => {
-  for (const [score, displayValue] of [[0, '0'], [0.00001, '<0,001'], [0.001, '0,001']]) {
+  for (const [score, displayValue] of [
+    [0, '0'], [0.00001, '<0,001'], [0.000499, '<0,001'], [0.0005, '0,001'], [0.0008, '0,001'],
+  ]) {
     it(`displays a CLS of ${score} as ${displayValue} in German`, async () => {
       const trace = createTestTrace({traceEnd: 2000});
       if (score) {
