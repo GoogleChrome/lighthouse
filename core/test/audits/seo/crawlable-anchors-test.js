@@ -173,21 +173,22 @@ describe('SEO: Crawlable anchors audit', () => {
     const assertionMessage = 'onclick attribute with only space characters';
     assert.equal(runAudit({rawHref: ' ', onclick: ' '}), 1, assertionMessage);
     assert.equal(
-      runAudit({rawHref: 'JAVASCRIPT:void(0)'}),
-      0,
-      'uppercase JavaScript scheme should fail'
-    );
-
-    assert.equal(
       runAudit({rawHref: 'FILE:///image.png'}),
       0,
       'uppercase file scheme should fail'
+    );
+    assert.equal(
+      runAudit({rawHref: 'File:///image.png'}),
+      0,
+      'mixed-case file scheme should fail'
     );
   });
 
   it('handles javascript:void expressions in the onclick attribute', () => {
     const expectedAuditFailures = [
       'javascript:void(0)',
+      'JAVASCRIPT:void(0)',
+      'JavaScript:void(0)',
       'javascript: void(0)',
       'javascript : void(0)',
       'javascript : void ( 0 )',
@@ -229,6 +230,16 @@ describe('SEO: Crawlable anchors audit', () => {
         runAudit({rawHref: 'mailto:name@example.com', onclick: 'window.open()'}),
         1,
         'window.open in an onclick and mailto: in a href is a pass'
+    );
+    assert.equal(
+        runAudit({rawHref: 'MAILTO:name@example.com?body=javascript:void(0)'}),
+        1,
+        'uppercase mailto scheme should be ignored even with failing pattern'
+    );
+    assert.equal(
+        runAudit({rawHref: 'Mailto:name@example.com', href: ''}),
+        1,
+        'mixed-case mailto scheme should be ignored'
     );
   });
 });

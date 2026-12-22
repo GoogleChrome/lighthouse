@@ -53,19 +53,20 @@ class CrawlableAnchors extends Audit {
       listeners = [],
     }) => {
       rawHref = rawHref.replace( /\s/g, '');
+      const lowerRawHref = rawHref.toLowerCase();
       name = name.trim();
       role = role.trim();
 
       if (role.length > 0) return;
       // Ignore mailto links even if they use one of the failing patterns. See https://github.com/GoogleChrome/lighthouse/issues/11443#issuecomment-694898412
-      if (rawHref.startsWith('mailto:')) return;
+      if (lowerRawHref.startsWith('mailto:')) return;
 
       // Ignore `<a id="something">` elements acting as an anchor.
       if (rawHref === '' && id) return;
 
       const javaScriptVoidRegExp = /javascript:void(\(|)0(\)|)/i;
 
-      if (rawHref.toLowerCase().startsWith('file:')) return true;
+      if (lowerRawHref.startsWith('file:')) return true;
       if (name.length > 0) return;
 
       // If the a element has no href attribute, then the element represents a
