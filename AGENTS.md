@@ -6,7 +6,7 @@ For deeper background on architecture and audit/gatherer checklists, see [`CONTR
 
 Always validate changes before finishing:
 
-- **Unit tests (targeted):** `yarn mocha <path/to/test-file.js>` — do **not** run `yarn unit` (it takes too long).
+- **Unit tests:** `yarn mocha <path/to/test-file.js>` (targeted) or `yarn unit` (full suite).
 - **Smoke tests (targeted):** `yarn smoke <test-id>` (e.g., `yarn smoke a11y`).
 - **Type-check & lint:** `yarn type-check` and `yarn lint --fix`.
 - **Golden LHR & i18n strings:** run `yarn update:sample-json` after changes that affect LHR output or `UIStrings` (this also runs `yarn i18n:collect-strings` and updates `core/test/results/sample_v2.json` and flow fixtures).
