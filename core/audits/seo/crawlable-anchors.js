@@ -63,9 +63,9 @@ class CrawlableAnchors extends Audit {
       // Ignore `<a id="something">` elements acting as an anchor.
       if (rawHref === '' && id) return;
 
-      const javaScriptVoidRegExp = /javascript:void(\(|)0(\)|)/;
+      const javaScriptVoidRegExp = /javascript:void(\(|)0(\)|)/i;
 
-      if (rawHref.startsWith('file:')) return true;
+      if (rawHref.toLowerCase().startsWith('file:')) return true;
       if (name.length > 0) return;
 
       // If the a element has no href attribute, then the element represents a

@@ -172,6 +172,17 @@ describe('SEO: Crawlable anchors audit', () => {
     assert.equal(runAudit({rawHref: ' '}), 1, 'href attribute with only space characters');
     const assertionMessage = 'onclick attribute with only space characters';
     assert.equal(runAudit({rawHref: ' ', onclick: ' '}), 1, assertionMessage);
+    assert.equal(
+      runAudit({rawHref: 'JAVASCRIPT:void(0)'}),
+      0,
+      'uppercase JavaScript scheme should fail'
+    );
+
+    assert.equal(
+      runAudit({rawHref: 'FILE:///image.png'}),
+      0,
+      'uppercase file scheme should fail'
+    );
   });
 
   it('handles javascript:void expressions in the onclick attribute', () => {
