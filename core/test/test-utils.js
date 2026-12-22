@@ -297,10 +297,13 @@ async function importMock(modulePath, importMeta) {
   return mock;
 }
 
+/** @type {Map<string, any>} */
+const readJsonGzCache = new Map();
+
 /**
  * Return parsed json object.
  * Resolves path relative to importMeta.url (if provided) or LH_ROOT (if not provided).
- * Supports `.json.gz`
+ * Supports `.json.gz` (cached by resolved path; callers must not mutate cached `.json.gz` fixtures).
  *
  * Note: Do not use this in core/ outside tests or scripts, as it
  * will not be inlined when bundled. Instead, use `fs.readFileSync`.
@@ -312,7 +315,14 @@ function readJson(filePath, importMeta) {
   const dir = importMeta ? importMeta.dirname : LH_ROOT;
   filePath = path.resolve(dir, filePath);
   if (filePath.endsWith('.gz')) {
-    return JSON.parse(gunzipSync(fs.readFileSync(filePath)).toString('utf-8'));
+    if (readJsonGzCache.has(filePath)) return readJsonGzCache.get(filePath);
+    const parsed = JSON.parse(gunzipSync(fs.readFileSync(filePath)).toString('utf-8'));
+    if (parsed && typeof parsed === 'object') {
+      if (Array.isArray(parsed.traceEvents)) Object.freeze(parsed.traceEvents);
+      Object.freeze(parsed);
+    }
+    readJsonGzCache.set(filePath, parsed);
+    return parsed;
   }
   return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
 }
