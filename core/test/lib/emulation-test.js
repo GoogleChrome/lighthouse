@@ -158,7 +158,7 @@ describe('emulation', () => {
         userAgent: chromeTablet,
         userAgentMetadata: {
           mobile: false,
-          // Incorrect. See TODO in emulation.js
+          // The desktop defaults, since `emulatedUserAgentMetadata` is not set.
           platform: 'macOS',
           architecture: 'x86',
         },
@@ -180,6 +180,135 @@ describe('emulation', () => {
           platform: 'macOS',
           architecture: 'x86',
         },
+      });
+    });
+
+    describe('emulatedUserAgentMetadata', () => {
+      const brands = [
+        {brand: 'Chromium', version: '136'},
+        {brand: 'Google Chrome', version: '136'},
+      ];
+
+      it('uses the mobile defaults when not set', async () => {
+        const settings = getSettings('mobile', metrics.mobile);
+        settings.emulatedUserAgentMetadata = null;
+        await emulation.emulate(session, settings);
+
+        const uaArgs = session.sendCommand.findInvocation('Network.setUserAgentOverride');
+        expect(uaArgs).toEqual({
+          userAgent: constants.userAgents.mobile,
+          userAgentMetadata: {
+            brands,
+            fullVersion: '136.0.0.0',
+            platform: 'Android',
+            platformVersion: '11.0',
+            architecture: '',
+            model: 'moto g power (2022)',
+            mobile: true,
+          },
+        });
+      });
+
+      it('uses the desktop defaults when not set', async () => {
+        const settings = getSettings('desktop', metrics.desktop);
+        settings.emulatedUserAgentMetadata = null;
+        await emulation.emulate(session, settings);
+
+        const uaArgs = session.sendCommand.findInvocation('Network.setUserAgentOverride');
+        expect(uaArgs).toEqual({
+          userAgent: constants.userAgents.desktop,
+          userAgentMetadata: {
+            brands,
+            fullVersion: '136.0.0.0',
+            platform: 'macOS',
+            platformVersion: '10.15.7',
+            architecture: 'x86',
+            model: '',
+            mobile: false,
+          },
+        });
+      });
+
+      it('overrides the mobile defaults', async () => {
+        const settings = getSettings('mobile', metrics.mobile);
+        const pixelUA = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36'; // eslint-disable-line max-len
+        settings.emulatedUserAgent = pixelUA;
+        settings.emulatedUserAgentMetadata = {platformVersion: '13.0.0', model: 'Pixel 7'};
+        await emulation.emulate(session, settings);
+
+        const uaArgs = session.sendCommand.findInvocation('Network.setUserAgentOverride');
+        expect(uaArgs).toEqual({
+          userAgent: pixelUA,
+          userAgentMetadata: {
+            brands,
+            fullVersion: '136.0.0.0',
+            platform: 'Android',
+            platformVersion: '13.0.0',
+            architecture: '',
+            model: 'Pixel 7',
+            mobile: true,
+          },
+        });
+      });
+
+      it('overrides the desktop defaults', async () => {
+        const settings = getSettings('desktop', metrics.desktop);
+        const windowsUA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36'; // eslint-disable-line max-len
+        settings.emulatedUserAgent = windowsUA;
+        settings.emulatedUserAgentMetadata = {platform: 'Windows', platformVersion: '15.0.0'};
+        await emulation.emulate(session, settings);
+
+        const uaArgs = session.sendCommand.findInvocation('Network.setUserAgentOverride');
+        expect(uaArgs).toEqual({
+          userAgent: windowsUA,
+          userAgentMetadata: {
+            brands,
+            fullVersion: '136.0.0.0',
+            platform: 'Windows',
+            platformVersion: '15.0.0',
+            architecture: 'x86',
+            model: '',
+            mobile: false,
+          },
+        });
+      });
+
+      it('overrides a default with an empty string', async () => {
+        const settings = getSettings('mobile', metrics.mobile);
+        settings.emulatedUserAgentMetadata = {platform: 'iOS', platformVersion: '17.7', model: ''};
+        await emulation.emulate(session, settings);
+
+        const uaArgs = session.sendCommand.findInvocation('Network.setUserAgentOverride');
+        expect(uaArgs.userAgentMetadata).toMatchObject({
+          platform: 'iOS',
+          platformVersion: '17.7',
+          architecture: '',
+          model: '',
+          mobile: true,
+        });
+      });
+
+      it('sends the UA without metadata when false', async () => {
+        const settings = getSettings('mobile', metrics.mobile);
+        const iPhoneUA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'; // eslint-disable-line max-len
+        settings.emulatedUserAgent = iPhoneUA;
+        settings.emulatedUserAgentMetadata = false;
+        await emulation.emulate(session, settings);
+
+        const uaArgs = session.sendCommand.findInvocation('Network.setUserAgentOverride');
+        expect(uaArgs.userAgent).toEqual(iPhoneUA);
+        expect(uaArgs.userAgentMetadata).toBeUndefined();
+      });
+
+      it('is not applied when UA emulation is disabled', async () => {
+        const settings = getSettings('mobile', metrics.mobile, false);
+        settings.emulatedUserAgentMetadata = {platform: 'iOS'};
+        await emulation.emulate(session, settings);
+
+        expect(session.sendCommand).not.toHaveBeenCalledWith(
+          'Network.setUserAgentOverride',
+          expect.anything()
+        );
       });
     });
   });
