@@ -237,7 +237,7 @@ describe('ReportRenderer', () => {
       expect(itemsTxt).toMatch('412x823, DPR 1.75');
       expect(itemsTxt).toContain('Initial page load');
       expect(itemsTxt).toContain('Axe version: 4.11.2');
-      expect(itemsTxt).toContain('ARD version: 0.91 (03063a3)');
+      expect(itemsTxt).toContain('ARD version: 0.91 (ed38eb8)');
     });
 
     it('renders a timespan footer', () => {

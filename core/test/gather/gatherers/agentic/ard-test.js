@@ -68,25 +68,25 @@ describe('ARD Gatherer Static Helpers', () => {
     it('returns resolved absolute URLs for ard and ai-catalog links', async () => {
       const context = contextWithEvaluate(() => Promise.resolve({
         ard: '/ard.json',
-        legacy: '/legacy-catalog.json',
+        aiCatalog: '/ai-catalog.json',
       }));
       const result = await AgentResourceDiscovery.getHtmlLinksFromDom(context, finalUrl);
       expect(result).toEqual({
         ard: 'https://example.com/ard.json',
-        legacy: 'https://example.com/legacy-catalog.json',
+        aiCatalog: 'https://example.com/ai-catalog.json',
       });
     });
 
     it('returns nulls when DOM elements do not exist', async () => {
-      const context = contextWithEvaluate(() => Promise.resolve({ard: null, legacy: null}));
+      const context = contextWithEvaluate(() => Promise.resolve({ard: null, aiCatalog: null}));
       const result = await AgentResourceDiscovery.getHtmlLinksFromDom(context, finalUrl);
-      expect(result).toEqual({ard: null, legacy: null});
+      expect(result).toEqual({ard: null, aiCatalog: null});
     });
 
     it('returns nulls when evaluate throws', async () => {
       const context = contextWithEvaluate(() => Promise.reject(new Error('DOM evaluate error')));
       const result = await AgentResourceDiscovery.getHtmlLinksFromDom(context, finalUrl);
-      expect(result).toEqual({ard: null, legacy: null});
+      expect(result).toEqual({ard: null, aiCatalog: null});
     });
   });
 
@@ -124,42 +124,42 @@ describe('ARD Gatherer Static Helpers', () => {
         gatherMode: 'snapshot',
       }));
       const result = await AgentResourceDiscovery.getHttpHeaderLinks(context, finalUrl);
-      expect(result).toEqual({ard: null, legacy: null});
+      expect(result).toEqual({ard: null, aiCatalog: null});
     });
 
     it('extracts and resolves rel="ard" and rel="ai-catalog" URLs', async () => {
       const context = contextWithResponseHeaders([{
         name: 'Link',
-        value: '<https://example.com/header-ard.json>; rel="ard", </legacy.json>; rel=ai-catalog',
+        value: '<https://example.com/header-ard.json>; rel="ard", </catalog.json>; rel=ai-catalog',
       }]);
       const result = await AgentResourceDiscovery.getHttpHeaderLinks(context, finalUrl);
       expect(result).toEqual({
         ard: 'https://example.com/header-ard.json',
-        legacy: 'https://example.com/legacy.json',
+        aiCatalog: 'https://example.com/catalog.json',
       });
     });
 
     it('matches rel values case-insensitively in Link headers', async () => {
       const context = contextWithResponseHeaders([{
         name: 'link',
-        value: '<https://example.com/header-ard.json>; rel="ARD", </legacy.json>; rel="AI-Catalog"',
+        value: '<https://example.com/header-ard.json>; rel="ARD", </catalog.json>; rel="AI-Catalog"',
       }]);
       const result = await AgentResourceDiscovery.getHttpHeaderLinks(context, finalUrl);
       expect(result).toEqual({
         ard: 'https://example.com/header-ard.json',
-        legacy: 'https://example.com/legacy.json',
+        aiCatalog: 'https://example.com/catalog.json',
       });
     });
 
     it('reads both links across multiple Link header entries', async () => {
       const context = contextWithResponseHeaders([
-        {name: 'Link', value: '</legacy.json>; rel=ai-catalog'},
+        {name: 'Link', value: '</catalog.json>; rel=ai-catalog'},
         {name: 'link', value: '</header-ard.json>; rel="ard"'},
       ]);
       const result = await AgentResourceDiscovery.getHttpHeaderLinks(context, finalUrl);
       expect(result).toEqual({
         ard: 'https://example.com/header-ard.json',
-        legacy: 'https://example.com/legacy.json',
+        aiCatalog: 'https://example.com/catalog.json',
       });
     });
 
@@ -168,23 +168,23 @@ describe('ARD Gatherer Static Helpers', () => {
         {name: 'Link', value: '<https://example.com/styles.css>; rel="stylesheet"'},
       ]);
       const result = await AgentResourceDiscovery.getHttpHeaderLinks(context, finalUrl);
-      expect(result).toEqual({ard: null, legacy: null});
+      expect(result).toEqual({ard: null, aiCatalog: null});
     });
 
     it('returns nulls when there is no main document record', async () => {
       const result = await AgentResourceDiscovery.getHttpHeaderLinks(
         contextWithResponseHeaders(null), finalUrl);
-      expect(result).toEqual({ard: null, legacy: null});
+      expect(result).toEqual({ard: null, aiCatalog: null});
     });
 
     it('ignores failed and non-document records for the main document URL', async () => {
       const headers = [{name: 'Link', value: '</header-ard.json>; rel="ard"'}];
       expect(await AgentResourceDiscovery.getHttpHeaderLinks(
         contextWithResponseHeaders(headers, {failed: true}), finalUrl))
-        .toEqual({ard: null, legacy: null});
+        .toEqual({ard: null, aiCatalog: null});
       expect(await AgentResourceDiscovery.getHttpHeaderLinks(
         contextWithResponseHeaders(headers, {resourceType: 'Fetch'}), finalUrl))
-        .toEqual({ard: null, legacy: null});
+        .toEqual({ard: null, aiCatalog: null});
     });
   });
 });
@@ -192,7 +192,7 @@ describe('ARD Gatherer Static Helpers', () => {
 describe('AgentResourceDiscovery Gatherer', () => {
   const pageUrl = 'https://example.com/page';
   const wellKnown = 'https://example.com/.well-known/ard.json';
-  const legacyWellKnown = 'https://example.com/.well-known/ai-catalog.json';
+  const aiCatalogWellKnown = 'https://example.com/.well-known/ai-catalog.json';
   const manifest = {
     status: 200,
     content: '{"entries": []}',
@@ -202,7 +202,7 @@ describe('AgentResourceDiscovery Gatherer', () => {
   /**
    * @param {object} options
    * @param {string|null} [options.robotsTxtContent]
-   * @param {{ard?: string|null, legacy?: string|null}} [options.domLinks]
+   * @param {{ard?: string|null, aiCatalog?: string|null}} [options.domLinks]
    * @param {string|null} [options.linkHeader]
    * @param {Record<string, {status: number|null, content: string|null, headers?: Record<string, string>|null}|Error>} [options.responses]
    *   Responses by URL. Unlisted URLs return a 404; an Error is thrown instead of a response.
@@ -220,7 +220,7 @@ describe('AgentResourceDiscovery Gatherer', () => {
       },
       driver: {
         executionContext: {
-          evaluate: () => Promise.resolve({ard: null, legacy: null, ...domLinks}),
+          evaluate: () => Promise.resolve({ard: null, aiCatalog: null, ...domLinks}),
         },
         networkMonitor: {
           getRawRecords: () => [{
@@ -290,95 +290,148 @@ describe('AgentResourceDiscovery Gatherer', () => {
     expect(artifact.discoverySignals.httpHeaderLink).toEqual('https://example.com/header-ard.json');
   });
 
-  it('discovers catalog at /.well-known/ard.json without any other signal', async () => {
-    const {context, fetched} = getContext({responses: {[wellKnown]: manifest}});
+  it('discovers catalog via <link rel="ai-catalog"> and Link rel="ai-catalog"', async () => {
+    const {context: dom, fetched} = getContext({
+      domLinks: {aiCatalog: 'https://example.com/dom-catalog.json'},
+      responses: {'https://example.com/dom-catalog.json': manifest, [wellKnown]: manifest},
+    });
+    const domArtifact = await new AgentResourceDiscovery().getArtifact(dom);
+    expect(domArtifact.catalogUrl).toEqual('https://example.com/dom-catalog.json');
+    expect(domArtifact.discoverySource).toEqual('aiCatalogHtmlLink');
+    // An advertised location that loads is the manifest; the well-known paths are not probed.
+    expect(fetched).toEqual(['https://example.com/dom-catalog.json']);
+
+    const {context: header} = getContext({
+      linkHeader: '<https://example.com/header-catalog.json>; rel="ai-catalog"',
+      responses: {'https://example.com/header-catalog.json': manifest},
+    });
+    const headerArtifact = await new AgentResourceDiscovery().getArtifact(header);
+    expect(headerArtifact.catalogUrl).toEqual('https://example.com/header-catalog.json');
+    expect(headerArtifact.discoverySource).toEqual('aiCatalogHttpHeaderLink');
+  });
+
+  it('fetches both well-known paths when no advertised location loads', async () => {
+    for (const [url, source] of /** @type {const} */ ([
+      [wellKnown, 'wellKnown'],
+      [aiCatalogWellKnown, 'aiCatalogWellKnown'],
+    ])) {
+      const {context, fetched} = getContext({responses: {[url]: manifest}});
+
+      const artifact = await new AgentResourceDiscovery().getArtifact(context);
+
+      expect(artifact.catalogUrl).toEqual(url);
+      expect(artifact.discoverySource).toEqual(source);
+      expect(artifact.status).toEqual(200);
+      expect(artifact.failedSources).toEqual([]);
+      expect(artifact.conflictingWellKnownUrl).toBeUndefined();
+      expect(fetched).toEqual([aiCatalogWellKnown, wellKnown]);
+    }
+  });
+
+  it('uses /.well-known/ai-catalog.json when both well-known paths serve a manifest', async () => {
+    const {context} = getContext({
+      responses: {[aiCatalogWellKnown]: manifest, [wellKnown]: manifest},
+    });
 
     const artifact = await new AgentResourceDiscovery().getArtifact(context);
 
-    expect(artifact.catalogUrl).toEqual(wellKnown);
-    expect(artifact.discoverySource).toEqual('wellKnown');
-    expect(artifact.status).toEqual(200);
-    expect(fetched).toEqual([wellKnown]);
+    expect(artifact.catalogUrl).toEqual(aiCatalogWellKnown);
+    expect(artifact.discoverySource).toEqual('aiCatalogWellKnown');
+    expect(artifact.conflictingWellKnownUrl).toBeUndefined();
   });
 
-  it('prefers /.well-known/ard.json over predecessor ai-catalog signals', async () => {
-    const {context, fetched} = getContext({
-      domLinks: {legacy: 'https://example.com/dom-legacy.json'},
-      linkHeader: '<https://example.com/header-legacy.json>; rel="ai-catalog"',
+  it('records the other well-known path when the two manifests differ', async () => {
+    const {context} = getContext({
       responses: {
-        [wellKnown]: manifest,
-        'https://example.com/dom-legacy.json': manifest,
-        [legacyWellKnown]: manifest,
+        [aiCatalogWellKnown]: manifest,
+        [wellKnown]: {...manifest, content: '{"entries": [], "specVersion": "1.0"}'},
       },
     });
 
     const artifact = await new AgentResourceDiscovery().getArtifact(context);
 
+    expect(artifact.catalogUrl).toEqual(aiCatalogWellKnown);
+    expect(artifact.content).toEqual(manifest.content);
+    expect(artifact.conflictingWellKnownUrl).toEqual(wellKnown);
+  });
+
+  it('prefers a JSON manifest over a soft-404 HTML page at the other well-known path', async () => {
+    const softNotFound = {
+      status: 200,
+      content: '<!doctype html><title>Not Found</title>',
+      headers: {'content-type': 'text/html'},
+    };
+    const {context} = getContext({
+      responses: {[aiCatalogWellKnown]: softNotFound, [wellKnown]: manifest},
+    });
+
+    const artifact = await new AgentResourceDiscovery().getArtifact(context);
+
     expect(artifact.catalogUrl).toEqual(wellKnown);
     expect(artifact.discoverySource).toEqual('wellKnown');
-    expect(artifact.discoverySignals.legacyHtmlLink).toEqual('https://example.com/dom-legacy.json');
-    expect(artifact.discoverySignals.legacyHttpHeaderLink)
-      .toEqual('https://example.com/header-legacy.json');
-    expect(fetched).toEqual([wellKnown]);
+    expect(artifact.content).toEqual(manifest.content);
+    expect(artifact.conflictingWellKnownUrl).toBeUndefined();
+
+    // With no JSON at either path, the first page is reported so the audit can flag it.
+    const {context: bothSoft} = getContext({
+      responses: {
+        [aiCatalogWellKnown]: softNotFound,
+        [wellKnown]: {...softNotFound, content: '<!doctype html><title>Oops</title>'},
+      },
+    });
+    const softArtifact = await new AgentResourceDiscovery().getArtifact(bothSoft);
+    expect(softArtifact.catalogUrl).toEqual(aiCatalogWellKnown);
+    expect(softArtifact.status).toEqual(200);
+    expect(softArtifact.content).toEqual(softNotFound.content);
+    expect(softArtifact.conflictingWellKnownUrl).toBeUndefined();
   });
 
-  it('falls back to <link rel="ai-catalog"> when /.well-known/ard.json is missing', async () => {
+  it('reports a broken advertised location over a soft-404 HTML page', async () => {
     const {context} = getContext({
-      domLinks: {legacy: 'https://example.com/dom-legacy.json'},
-      responses: {'https://example.com/dom-legacy.json': manifest},
+      domLinks: {ard: 'https://example.com/dom-ard.json'},
+      responses: {
+        [aiCatalogWellKnown]: {status: 200, content: '<!doctype html><title>Not Found</title>'},
+      },
     });
 
     const artifact = await new AgentResourceDiscovery().getArtifact(context);
 
-    expect(artifact.catalogUrl).toEqual('https://example.com/dom-legacy.json');
-    expect(artifact.discoverySource).toEqual('legacyHtmlLink');
+    expect(artifact.catalogUrl).toEqual('https://example.com/dom-ard.json');
+    expect(artifact.discoverySource).toEqual('htmlLink');
+    expect(artifact.status).toEqual(404);
   });
 
-  it('falls back to Link rel="ai-catalog" when /.well-known/ard.json is missing', async () => {
-    const {context} = getContext({
-      linkHeader: '<https://example.com/header-legacy.json>; rel="ai-catalog"',
-      responses: {'https://example.com/header-legacy.json': manifest},
-    });
-
-    const artifact = await new AgentResourceDiscovery().getArtifact(context);
-
-    expect(artifact.catalogUrl).toEqual('https://example.com/header-legacy.json');
-    expect(artifact.discoverySource).toEqual('legacyHttpHeaderLink');
-  });
-
-  it('falls back to /.well-known/ai-catalog.json as a last resort', async () => {
-    const {context, fetched} = getContext({responses: {[legacyWellKnown]: manifest}});
-
-    const artifact = await new AgentResourceDiscovery().getArtifact(context);
-
-    expect(artifact.catalogUrl).toEqual(legacyWellKnown);
-    expect(artifact.discoverySource).toEqual('legacyWellKnown');
-    expect(artifact.status).toEqual(200);
-    expect(artifact.failedSources).toEqual([]);
-    expect(fetched).toEqual([wellKnown, legacyWellKnown]);
-  });
-
-  it('reports the /.well-known/ard.json result when nothing is found', async () => {
+  it('reports a well-known path when nothing is found', async () => {
     const {context} = getContext({});
 
     const artifact = await new AgentResourceDiscovery().getArtifact(context);
 
-    expect(artifact.catalogUrl).toEqual(wellKnown);
-    expect(artifact.discoverySource).toEqual('wellKnown');
+    expect(artifact.catalogUrl).toEqual(aiCatalogWellKnown);
+    expect(artifact.discoverySource).toEqual('aiCatalogWellKnown');
     expect(artifact.status).toEqual(404);
     expect(artifact.discoverySignals).toEqual({
       robotsTxtAgentmap: null,
       htmlLink: null,
       httpHeaderLink: null,
-      legacyHtmlLink: null,
-      legacyHttpHeaderLink: null,
+      aiCatalogHtmlLink: null,
+      aiCatalogHttpHeaderLink: null,
       wellKnown,
-      legacyWellKnown,
+      aiCatalogWellKnown,
     });
     expect(artifact.failedSources).toEqual([]);
   });
 
-  it('falls through a broken Agentmap to /.well-known/ard.json and records it', async () => {
+  it('reports the well-known path that failed with more than a client error', async () => {
+    const {context} = getContext({responses: {[wellKnown]: {status: 503, content: null}}});
+
+    const artifact = await new AgentResourceDiscovery().getArtifact(context);
+
+    expect(artifact.catalogUrl).toEqual(wellKnown);
+    expect(artifact.discoverySource).toEqual('wellKnown');
+    expect(artifact.status).toEqual(503);
+  });
+
+  it('falls through a broken Agentmap to the well-known paths and records it', async () => {
     const {context, fetched} = getContext({
       robotsTxtContent: 'Agentmap: https://example.com/stale.json\n',
       responses: {[wellKnown]: manifest},
@@ -392,27 +445,26 @@ describe('AgentResourceDiscovery Gatherer', () => {
     expect(artifact.failedSources).toEqual([
       {source: 'robotsTxtAgentmap', url: 'https://example.com/stale.json', status: 404},
     ]);
-    expect(fetched).toEqual(['https://example.com/stale.json', wellKnown]);
+    expect(fetched).toEqual(['https://example.com/stale.json', aiCatalogWellKnown, wellKnown]);
   });
 
-  it('falls through broken rel="ard" links to a legacy link, recording each', async () => {
+  it('falls through broken links to the next advertised one, recording each', async () => {
     const {context} = getContext({
-      domLinks: {ard: 'https://example.com/dom-ard.json', legacy: 'https://example.com/dom-legacy.json'},
+      domLinks: {ard: 'https://example.com/dom-ard.json', aiCatalog: 'https://example.com/dom-catalog.json'},
       linkHeader: '<https://example.com/header-ard.json>; rel="ard"',
       responses: {
-        'https://example.com/dom-ard.json': {status: 500, content: null},
-        'https://example.com/dom-legacy.json': manifest,
+        'https://example.com/dom-catalog.json': {status: 500, content: null},
+        'https://example.com/dom-ard.json': manifest,
       },
     });
 
     const artifact = await new AgentResourceDiscovery().getArtifact(context);
 
-    expect(artifact.catalogUrl).toEqual('https://example.com/dom-legacy.json');
-    expect(artifact.discoverySource).toEqual('legacyHtmlLink');
-    // The probed /.well-known/ard.json 404 is not recorded.
+    expect(artifact.catalogUrl).toEqual('https://example.com/dom-ard.json');
+    expect(artifact.discoverySource).toEqual('htmlLink');
     expect(artifact.failedSources).toEqual([
-      {source: 'htmlLink', url: 'https://example.com/dom-ard.json', status: 500},
       {source: 'httpHeaderLink', url: 'https://example.com/header-ard.json', status: 404},
+      {source: 'aiCatalogHtmlLink', url: 'https://example.com/dom-catalog.json', status: 500},
     ]);
   });
 
@@ -453,31 +505,10 @@ describe('AgentResourceDiscovery Gatherer', () => {
     }]);
   });
 
-  it('does not fall back to ai-catalog.json on a soft-404 200 HTML response', async () => {
-    const {context, fetched} = getContext({
-      responses: {
-        [wellKnown]: {
-          status: 200,
-          content: '<!doctype html><title>Not Found</title>',
-          headers: {'content-type': 'text/html'},
-        },
-        [legacyWellKnown]: manifest,
-      },
-    });
-
-    const artifact = await new AgentResourceDiscovery().getArtifact(context);
-
-    expect(artifact.catalogUrl).toEqual(wellKnown);
-    expect(artifact.discoverySource).toEqual('wellKnown');
-    expect(artifact.status).toEqual(200);
-    expect(artifact.content).toEqual('<!doctype html><title>Not Found</title>');
-    expect(fetched).toEqual([wellKnown]);
-  });
-
   it('reports the first broken advertised location when nothing loads', async () => {
     const {context, fetched} = getContext({
       robotsTxtContent: 'Agentmap: https://example.com/stale.json\n',
-      linkHeader: '<https://example.com/header-legacy.json>; rel="ai-catalog"',
+      linkHeader: '<https://example.com/header-catalog.json>; rel="ai-catalog"',
       responses: {
         'https://example.com/stale.json': {status: 410, content: null},
       },
@@ -490,13 +521,13 @@ describe('AgentResourceDiscovery Gatherer', () => {
     expect(artifact.status).toEqual(410);
     expect(artifact.failedSources).toEqual([
       {source: 'robotsTxtAgentmap', url: 'https://example.com/stale.json', status: 410},
-      {source: 'legacyHttpHeaderLink', url: 'https://example.com/header-legacy.json', status: 404},
+      {source: 'aiCatalogHttpHeaderLink', url: 'https://example.com/header-catalog.json', status: 404},
     ]);
     expect(fetched).toEqual([
       'https://example.com/stale.json',
+      'https://example.com/header-catalog.json',
+      aiCatalogWellKnown,
       wellKnown,
-      'https://example.com/header-legacy.json',
-      legacyWellKnown,
     ]);
   });
 
@@ -508,31 +539,38 @@ describe('AgentResourceDiscovery Gatherer', () => {
 
     const artifact = await new AgentResourceDiscovery().getArtifact(context);
 
-    expect(artifact.failedSources).toEqual([{source: 'htmlLink', url: wellKnown, status: 404}]);
-    expect(fetched).toEqual([wellKnown, legacyWellKnown]);
+    expect(artifact.failedSources)
+      .toEqual([{source: 'httpHeaderLink', url: wellKnown, status: 404}]);
+    expect(fetched).toEqual([wellKnown, aiCatalogWellKnown]);
+
+    const {context: otherPathLoads} = getContext({
+      domLinks: {ard: wellKnown},
+      responses: {[aiCatalogWellKnown]: manifest},
+    });
+    const loaded = await new AgentResourceDiscovery().getArtifact(otherPathLoads);
+    expect(loaded.discoverySource).toEqual('aiCatalogWellKnown');
+    expect(loaded.failedSources).toEqual([{source: 'htmlLink', url: wellKnown, status: 404}]);
   });
 
-  it('prioritizes robots.txt, then rel="ard" in the DOM, then the Link header', async () => {
-    const {context} = getContext({
+  it('tries robots.txt, the Link header, then <link>, with ai-catalog first', async () => {
+    const {context, fetched} = getContext({
       robotsTxtContent: 'Agentmap: https://example.com/robots-catalog.json\n',
-      domLinks: {ard: 'https://example.com/dom-ard.json'},
-      linkHeader: '<https://example.com/header-ard.json>; rel="ard"',
-      responses: {'https://example.com/robots-catalog.json': manifest},
+      domLinks: {ard: 'https://example.com/dom-ard.json', aiCatalog: 'https://example.com/dom-catalog.json'},
+      linkHeader: '<https://example.com/header-ard.json>; rel="ard", ' +
+        '<https://example.com/header-catalog.json>; rel="ai-catalog"',
     });
 
-    const artifact = await new AgentResourceDiscovery().getArtifact(context);
+    await new AgentResourceDiscovery().getArtifact(context);
 
-    expect(artifact.catalogUrl).toEqual('https://example.com/robots-catalog.json');
-    expect(artifact.discoverySignals.robotsTxtAgentmap).toEqual('https://example.com/robots-catalog.json');
-    expect(artifact.discoverySignals.htmlLink).toEqual('https://example.com/dom-ard.json');
-    expect(artifact.discoverySignals.httpHeaderLink).toEqual('https://example.com/header-ard.json');
-
-    const {context: noRobots} = getContext({
-      domLinks: {ard: 'https://example.com/dom-ard.json'},
-      linkHeader: '<https://example.com/header-ard.json>; rel="ard"',
-    });
-    expect((await new AgentResourceDiscovery().getArtifact(noRobots)).discoverySource)
-      .toEqual('htmlLink');
+    expect(fetched).toEqual([
+      'https://example.com/robots-catalog.json',
+      'https://example.com/header-catalog.json',
+      'https://example.com/header-ard.json',
+      'https://example.com/dom-catalog.json',
+      'https://example.com/dom-ard.json',
+      aiCatalogWellKnown,
+      wellKnown,
+    ]);
   });
 
   it('handles fetch failure gracefully and captures errorMessage', async () => {
@@ -546,7 +584,7 @@ describe('AgentResourceDiscovery Gatherer', () => {
       },
       driver: {
         executionContext: {
-          evaluate: () => Promise.resolve({ard: null, legacy: null}),
+          evaluate: () => Promise.resolve({ard: null, aiCatalog: null}),
         },
         networkMonitor: {
           getRawRecords: () => [],
@@ -559,7 +597,7 @@ describe('AgentResourceDiscovery Gatherer', () => {
 
     const artifact = await new AgentResourceDiscovery().getArtifact(context);
 
-    expect(artifact.catalogUrl).toEqual(wellKnown);
+    expect(artifact.catalogUrl).toEqual(aiCatalogWellKnown);
     expect(artifact.status).toBeNull();
     expect(artifact.content).toBeNull();
     expect(artifact.errorMessage).toEqual('Connection refused');

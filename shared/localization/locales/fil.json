@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Walang field ng form ang may maraming label"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Umaasa ang mga user ng screen reader sa mga title ng frame para maunawaan ang mga content ng mga ito. Tingnan kung pareho ang layunin ng mga frame na may parehong title. [Matuto pa tungkol sa mga natatanging title ng frame](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Posibleng magkaiba ang layunin ng mga frame na may parehong title."
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Magkakapareho ang layunin ng mga frame na may parehong title."
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Umaasa ang mga user ng screen reader sa mga pamagat ng frame para ilarawan ang mga content ng mga frame. [Matuto pa tungkol sa mga pamagat ng frame](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -635,9 +644,6 @@
   "core/audits/agentic/ard-schema.js | itemSeverityError": {
     "message": "Error"
   },
-  "core/audits/agentic/ard-schema.js | legacyDiscovery": {
-    "message": "Nakita lang ang manifest sa pamamagitan ng legacy na lokasyon (`/.well-known/ai-catalog.json` o `rel=\"ai-catalog\"`). Hindi nire-require sa mga consumer ng ARD na tingnan ang mga ito, kaya posibleng hindi matuklasan ng mga consumer ng ARD ang iyong mga resource. Ihatid ang manifest sa `/.well-known/ard.json` o i-link ito sa `rel=\"ard\"`."
-  },
   "core/audits/agentic/ard-schema.js | sourceFetchFailed": {
     "message": "Hindi ma-load ang ina-advertise na lokasyon ng manifest ng ARD."
   },
@@ -648,7 +654,7 @@
     "message": "Valid ang manifest ng ARD"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Kung hindi sinusunod ng iyong llms.txt file ang mga rekomendasyon, posibleng hindi maunawaan ng mga large language model kung paano mo gustong ma-crawl o magamit para sa pagsasanay ang iyong website. Dapat ay isang Markdown file na naglalaman ng kahit isang H1 header man lang ang [llms.txt](https://llmstxt.org/) file. [Matuto pa tungkol sa pag-audit ng llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "Ang [llms.txt](https://llmstxt.org/) file ay nagbibigay sa mga large language model ng buod ng Markdown ng iyong site na magagamit nila kapag sumasagot ng mga tanong. Dapat maglaman ang file ng kahit isang H1 header man lang. [Matuto pa tungkol sa pag-audit ng llms.txt](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Hindi nagawa na may status ng HTTP na {statusCode}"
@@ -661,6 +667,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "Hindi sumusunod sa mga rekomendasyon ang llms.txt"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Nakatanggap ng HTML page sa halip na llms.txt file. Posibleng nagbalik ang server ng fallback page dahil nawawala ang file, o sa halip ay posibleng naghatid ang isang CDN o proteksyon sa bot ng challenge page."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "Wala ang nire-require na H1 header sa file (hal., \"# Title\")."
@@ -1230,7 +1239,7 @@
     "message": "Walang valid na `hreflang` ang dokumento"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Kaugnay na value ng href"
+    "message": "Hindi dapat relative URL ang href"
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "May valid na `hreflang` ang dokumento"
@@ -1792,6 +1801,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Dokumento"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Hindi nahanap ang element (posibleng inalis na)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"
@@ -2802,7 +2814,7 @@
     "message": "Kasalukuyang hindi kwalipikado para sa back-forward cache ang mga page na naglalaman ng mga plugin"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentDiscarded": {
-    "message": "Hindi tinukoy"
+    "message": "Hindi ma-restore ang page mula sa back-forward cache dahil na-discard ng Chrome ang page"
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentFileChooser": {
     "message": "Hindi kwalipikado para sa back-forward cache ang mga page na gumagamit ng FileChooser API"

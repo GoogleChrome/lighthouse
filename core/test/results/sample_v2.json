@@ -1,5 +1,5 @@
 {
-  "lighthouseVersion": "13.8.0",
+  "lighthouseVersion": "13.9.1",
   "requestedUrl": "http://localhost:10200/dobetterweb/dbw_tester.html",
   "mainDocumentUrl": "http://localhost:10200/dobetterweb/dbw_tester.html",
   "finalDisplayedUrl": "http://localhost:10200/dobetterweb/dbw_tester.html",
@@ -14,7 +14,7 @@
     "benchmarkIndex": 2419,
     "credits": {
       "axe-core": "4.11.2",
-      "ard": "0.91 (03063a3)"
+      "ard": "0.91 (ed38eb8)"
     }
   },
   "audits": {
@@ -1836,7 +1836,7 @@
             "key": "duration",
             "valueType": "ms",
             "granularity": 1,
-            "label": "End Time"
+            "label": "Duration"
           }
         ],
         "items": [
@@ -4897,7 +4897,7 @@
     "ard-schema": {
       "id": "ard-schema",
       "title": "ARD manifest is invalid",
-      "description": "A valid Agentic Resource Discovery (ARD) manifest, served at `/.well-known/ard.json` or linked with `rel=\"ard\"`, lets AI agents and registries discover and verify your resources. [Learn more about the ARD audit](https://developer.chrome.com/docs/lighthouse/agentic-browsing/ard).",
+      "description": "A valid Agentic Resource Discovery (ARD) manifest, served at `/.well-known/ai-catalog.json` or `/.well-known/ard.json`, or linked with `rel=\"ai-catalog\"` or `rel=\"ard\"`, lets AI agents and registries discover and verify your resources. [Learn more about the ARD audit](https://developer.chrome.com/docs/lighthouse/agentic-browsing/ard).",
       "score": 0,
       "scoreDisplayMode": "binary",
       "details": {
@@ -4922,27 +4922,27 @@
         "items": [
           {
             "element": "Root",
-            "issue": "ArdManifest validation failed: must match pattern \"^urn:air:[a-zA-Z0-9.-]+:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+(:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+)?$\" at path 'entries.0.identifier'",
+            "issue": "ArdManifest validation failed: 'contributor' is a required property at path 'entries.0.trustManifests.0'",
             "severity": "Error"
           },
           {
             "element": "Invalid Service",
-            "issue": "ArdEntry validation failed: must match pattern \"^urn:air:[a-zA-Z0-9.-]+:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+(:(?:[a-zA-Z0-9._~!$&'()*+,;=@/-]|%[0-9a-fA-F]{2})+)?$\" at path 'identifier'",
+            "issue": "ArdEntry validation failed: 'contributor' is a required property at path 'trustManifests.0'",
             "severity": "Error"
           },
           {
             "element": "Invalid Service",
-            "issue": "Identifier 'invalid-urn-format' does not match the URN pattern 'urn:air:<publisher>:<name>[:<kind>]'.",
+            "issue": "'trustManifests[0]' is missing required 'contributor' (§4.5.1): its claims are attributed to nobody.",
             "severity": "Error"
+          },
+          {
+            "element": "Invalid Service",
+            "issue": "Identifier 'invalid-urn-format' does not follow the URN convention 'urn:air:<publisher>:<name>[:<kind>]' (Appendix C). The entry is conformant; it has no publisher component for the binding of §4.5.1, and a registry incorporating it elsewhere is not required to preserve the identifier.",
+            "severity": "Low"
           },
           {
             "element": "Invalid Service",
             "issue": "No 'representativeQueries'. The semantic index is built from this term, so the entry will not be found by search — it is a valid catalog entry but not a discoverable ARD entry.",
-            "severity": "Low"
-          },
-          {
-            "element": "http://localhost:10200/.well-known/ai-catalog.json",
-            "issue": "Manifest was only found through a legacy location (`/.well-known/ai-catalog.json` or `rel=\"ai-catalog\"`). ARD consumers are not required to check these, so ARD consumers may not discover your resources. Serve the manifest at `/.well-known/ard.json` or link it with `rel=\"ard\"`.",
             "severity": "Low"
           }
         ]
@@ -11348,6 +11348,12 @@
       "core/audits/seo/link-text.js | description": [
         "audits[link-text].description"
       ],
+      "core/audits/seo/link-text.js | columnLinkDestination": [
+        "audits[link-text].details.headings[0].label"
+      ],
+      "core/audits/seo/link-text.js | columnLinkText": [
+        "audits[link-text].details.headings[1].label"
+      ],
       "core/audits/seo/crawlable-anchors.js | failureTitle": [
         "audits[crawlable-anchors].title"
       ],
@@ -11363,11 +11369,23 @@
       "core/audits/seo/is-crawlable.js | description": [
         "audits[is-crawlable].description"
       ],
+      "core/audits/seo/is-crawlable.js | columnBlockingDirectiveSource": [
+        "audits[is-crawlable].details.headings[0].label"
+      ],
       "core/audits/seo/robots-txt.js | title": [
         "audits[robots-txt].title"
       ],
       "core/audits/seo/robots-txt.js | description": [
         "audits[robots-txt].description"
+      ],
+      "core/audits/seo/robots-txt.js | columnLineNumber": [
+        "audits[robots-txt].details.headings[0].label"
+      ],
+      "core/audits/seo/robots-txt.js | columnContent": [
+        "audits[robots-txt].details.headings[1].label"
+      ],
+      "core/audits/seo/robots-txt.js | columnError": [
+        "audits[robots-txt].details.headings[2].label"
       ],
       "core/audits/seo/hreflang.js | title": [
         "audits.hreflang.title"
@@ -11456,6 +11474,9 @@
       "core/audits/agentic/llms-txt.js | description": [
         "audits[llms-txt].description"
       ],
+      "core/audits/agentic/llms-txt.js | columnError": [
+        "audits[llms-txt].details.headings[0].label"
+      ],
       "core/audits/agentic/llms-txt.js | missingH1": [
         "audits[llms-txt].details.items[0].message"
       ],
@@ -11485,9 +11506,6 @@
       "core/lib/i18n/i18n.js | itemSeverityLow": [
         "audits[ard-schema].details.items[3].severity",
         "audits[ard-schema].details.items[4].severity"
-      ],
-      "core/audits/agentic/ard-schema.js | legacyDiscovery": [
-        "audits[ard-schema].details.items[4].issue"
       ],
       "core/audits/bf-cache.js | failureTitle": [
         "audits[bf-cache].title"

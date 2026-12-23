@@ -139,6 +139,10 @@ const UIStrings = {
     =1 {1 link found}
     other {# links found}
     }`,
+  /** Label for a column in a data table; entries will be the URL that a link on the page points to. */
+  columnLinkDestination: 'Link destination',
+  /** Label for a column in a data table; entries will be the visible text of a link on the page. */
+  columnLinkText: 'Link Text',
 };
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
@@ -205,7 +209,9 @@ class LinkText extends Audit {
           const searchTerm = trimmedText.toLowerCase();
           // Use language if detected, otherwise look at everything.
           if (link.textLang) {
-            const lang = link.textLang.split('-')[0];
+            // Language tags are case-insensitive, e.g. `EN` and `en-US` are both English.
+            // https://www.rfc-editor.org/rfc/rfc5646#section-2.1.1
+            const lang = link.textLang.split('-')[0].toLowerCase();
             if (nonDescriptiveLinkTexts[lang] && nonDescriptiveLinkTexts[lang].has(searchTerm)) {
               return true;
             }
@@ -230,8 +236,8 @@ class LinkText extends Audit {
 
     /** @type {LH.Audit.Details.Table['headings']} */
     const headings = [
-      {key: 'href', valueType: 'url', label: 'Link destination'},
-      {key: 'text', valueType: 'text', label: 'Link Text'},
+      {key: 'href', valueType: 'url', label: str_(UIStrings.columnLinkDestination)},
+      {key: 'text', valueType: 'text', label: str_(UIStrings.columnLinkText)},
     ];
 
     const details = Audit.makeTableDetails(headings, failingLinks);

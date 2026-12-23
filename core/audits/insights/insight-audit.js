@@ -101,6 +101,7 @@ async function adaptInsightToAuditProduct(artifacts, context, insightName, creat
     return {
       scoreDisplayMode: Audit.SCORING_MODES.NOT_APPLICABLE,
       score: null,
+      warnings: warnings.length ? warnings : undefined,
       details,
     };
   }

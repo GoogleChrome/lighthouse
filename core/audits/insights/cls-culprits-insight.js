@@ -7,6 +7,7 @@
 import {UIStrings as InsightUIStrings} from '@paulirish/trace_engine/models/trace/insights/CLSCulprits.js';
 
 import {Audit} from '../audit.js';
+import {CLS_GRANULARITY} from '../metrics/cumulative-layout-shift.js';
 import * as i18n from '../../lib/i18n/i18n.js';
 import {adaptInsightToAuditProduct, makeNodeItemForNodeId} from './insight-audit.js';
 import TraceElements from '../../gather/gatherers/trace-elements.js';
@@ -92,7 +93,7 @@ class CLSCulpritsInsight extends Audit {
       const headings = [
         /* eslint-disable max-len */
         {key: 'node', valueType: 'node', subItemsHeading: {key: 'extra'}, label: insightStr_(i18n.UIStrings.columnElement)},
-        {key: 'score', valueType: 'numeric', subItemsHeading: {key: 'cause', valueType: 'text'}, granularity: 0.001, label: str_(UIStrings.columnScore)},
+        {key: 'score', valueType: 'numeric', subItemsHeading: {key: 'cause', valueType: 'text'}, granularity: CLS_GRANULARITY, label: str_(UIStrings.columnScore)},
         /* eslint-enable max-len */
       ];
 

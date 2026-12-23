@@ -33,6 +33,8 @@ const UIStrings = {
   /** Description of a Lighthouse audit that tells the user *why* allowing search-engine crawling of their page is beneficial. This is displayed after a user expands the section to see more. No character length limits. The last sentence starting with 'Learn' becomes link text to additional documentation. */
   description: 'Search engines are unable to include your pages in search results ' +
       'if they don\'t have permission to crawl them. [Learn more about crawler directives](https://developer.chrome.com/docs/lighthouse/seo/is-crawlable/).',
+  /** Label for a column in a data table; entries will be the source of a directive, such as a robots meta tag or an X-Robots-Tag header, that blocks search engines from indexing the page. */
+  columnBlockingDirectiveSource: 'Blocking Directive Source',
 };
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
@@ -135,12 +137,13 @@ class IsCrawlable extends Audit {
     for (const header of mainResource.responseHeaders || []) {
       if (header.name.toLowerCase() !== ROBOTS_HEADER) continue;
 
-      const directiveUserAgent = getUserAgentFromHeaderDirectives(header.value);
-      if (directiveUserAgent !== userAgent && directiveUserAgent !== undefined) continue;
-
       let directiveWithoutUserAgentPrefix = header.value.trim();
-      if (userAgent && header.value.startsWith(`${userAgent}:`)) {
-        directiveWithoutUserAgentPrefix = header.value.replace(`${userAgent}:`, '');
+      const directiveUserAgent = getUserAgentFromHeaderDirectives(directiveWithoutUserAgentPrefix);
+      if (directiveUserAgent !== undefined) {
+        // User agent names are not case sensitive, e.g. `googlebot: noindex`.
+        if (directiveUserAgent.toLowerCase() !== userAgent?.toLowerCase()) continue;
+        directiveWithoutUserAgentPrefix =
+          directiveWithoutUserAgentPrefix.slice(directiveUserAgent.length + 1);
       }
       if (!hasBlockingDirective(directiveWithoutUserAgentPrefix)) continue;
 
@@ -207,7 +210,7 @@ class IsCrawlable extends Audit {
 
     /** @type {LH.Audit.Details.Table['headings']} */
     const headings = [
-      {key: 'source', valueType: 'code', label: 'Blocking Directive Source'},
+      {key: 'source', valueType: 'code', label: str_(UIStrings.columnBlockingDirectiveSource)},
     ];
     const details = Audit.makeTableDetails(headings, score === 0 ? genericBlockingDirectives : []);
 

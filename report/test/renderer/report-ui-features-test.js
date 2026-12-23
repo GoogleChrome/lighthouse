@@ -14,6 +14,7 @@ import {ReportUtils, UIStrings} from '../../renderer/report-utils.js';
 import {DOM} from '../../renderer/dom.js';
 import {DetailsRenderer} from '../../renderer/details-renderer.js';
 import {ReportUIFeatures} from '../../renderer/report-ui-features.js';
+import {isFrozenLogoDate} from '../../renderer/topbar-features.js';
 import {CategoryRenderer} from '../../renderer/category-renderer.js';
 import {ReportRenderer} from '../../renderer/report-renderer.js';
 import {readJson} from '../../../core/test/test-utils.js';
@@ -963,6 +964,38 @@ describe('ReportUIFeatures', () => {
         .filter(a => a.id !== 'script-treemap-data');
       lhr.categories['performance'].auditRefs = newAuditRefs;
       expect(render(lhr).querySelector('.lh-button.lh-report-icon--treemap')).toBeNull();
+    });
+  });
+
+  describe('frozen logo', () => {
+    it('isFrozenLogoDate only returns true for Dec 18-28', () => {
+      assert.equal(isFrozenLogoDate(new Date(2026, 10, 20)), false); // Nov 20
+      assert.equal(isFrozenLogoDate(new Date(2026, 11, 17)), false); // Dec 17
+      assert.equal(isFrozenLogoDate(new Date(2026, 11, 18)), true); // Dec 18
+      assert.equal(isFrozenLogoDate(new Date(2026, 11, 25)), true); // Dec 25
+      assert.equal(isFrozenLogoDate(new Date(2026, 11, 28)), true); // Dec 28
+      assert.equal(isFrozenLogoDate(new Date(2026, 11, 29)), false); // Dec 29
+      assert.equal(isFrozenLogoDate(new Date(2027, 0, 1)), false); // Jan 1
+    });
+
+    it('activates frozen class on logo only during Dec 18-28', () => {
+      const getMonthSpy = jestMock.spyOn(Date.prototype, 'getMonth');
+      const getDateSpy = jestMock.spyOn(Date.prototype, 'getDate');
+      try {
+        getMonthSpy.mockReturnValue(11);
+        getDateSpy.mockReturnValue(25);
+        let container = render(sampleResults);
+        let logo = dom.find('.lh-topbar__logo', container);
+        assert.ok(logo.classList.contains('lh-topbar__logo--frozen'));
+
+        getDateSpy.mockReturnValue(29);
+        container = render(sampleResults);
+        logo = dom.find('.lh-topbar__logo', container);
+        assert.ok(!logo.classList.contains('lh-topbar__logo--frozen'));
+      } finally {
+        getMonthSpy.mockRestore();
+        getDateSpy.mockRestore();
+      }
     });
   });
 
