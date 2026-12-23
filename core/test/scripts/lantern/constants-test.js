@@ -188,4 +188,35 @@ describe('Lantern script helpers', () => {
       });
     });
   });
+
+  describe('#evaluateAllMetrics', () => {
+    it('should round accuracy percentiles to the nearest thousandth', () => {
+      const siteIndex = {
+        sites: [
+          getSite({url: 'urlA', wpt3g: 1000, lantern: 1000}),
+          getSite({url: 'urlB', wpt3g: 1123, lantern: 123}),
+          getSite({url: 'urlC', wpt3g: 300, lantern: 650}),
+        ],
+      };
+      const baseline = {
+        sites: [
+          getBaseline({url: 'urlA', value: 1000}),
+          getBaseline({url: 'urlB', value: 123}),
+          getBaseline({url: 'urlC', value: 650}),
+        ],
+      };
+
+      const result = constants.evaluateAllMetrics(siteIndex, baseline);
+      expect(result.roughEstimateOfFCP).toEqual({
+        p50: 0.89,
+        p90: 1.167,
+        p95: 1.167,
+      });
+      expect(result.roughEstimateOfSI).toEqual({
+        p50: undefined,
+        p90: undefined,
+        p95: undefined,
+      });
+    });
+  });
 });
