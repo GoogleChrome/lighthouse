@@ -335,6 +335,19 @@ describe('UserFlow', () => {
       const flow = new UserFlow(mockPage.asPage());
       await expect(flow.endTimespan()).rejects.toBeTruthy();
     });
+
+    it('should allow another step after an error', async () => {
+      timespanModule.startTimespanGather.mockResolvedValue({
+        endTimespanGather: fnAny().mockRejectedValue(new Error('Timespan Error')),
+      });
+      const flow = new UserFlow(mockPage.asPage());
+
+      await flow.startTimespan();
+      await expect(flow.endTimespan()).rejects.toThrow('Timespan Error');
+
+      await flow.snapshot();
+      expect(flow._gatherSteps).toHaveLength(1);
+    });
   });
 
   describe('.snapshot()', () => {

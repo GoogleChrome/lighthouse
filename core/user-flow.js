@@ -224,10 +224,12 @@ class UserFlow {
     if (this.currentNavigation) throw new Error('Navigation already in progress');
 
     const {timespan, flags} = this.currentTimespan;
-    const gatherResult = await timespan.endTimespanGather();
-    this.currentTimespan = undefined;
-
-    this._addGatherStep(gatherResult, flags);
+    try {
+      const gatherResult = await timespan.endTimespanGather();
+      this._addGatherStep(gatherResult, flags);
+    } finally {
+      this.currentTimespan = undefined;
+    }
   }
 
   /**
