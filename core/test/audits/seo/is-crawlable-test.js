@@ -48,6 +48,24 @@ describe('SEO: Is page crawlable audit', () => {
     return Promise.all(allRuns);
   });
 
+  it('fails when any of several robots metatags blocks indexing', async () => {
+    const mainDocumentUrl = 'https://example.com/';
+    const artifacts = {
+      DevtoolsLog: networkRecordsToDevtoolsLog([{url: mainDocumentUrl, responseHeaders: []}]),
+      URL: {mainDocumentUrl},
+      MetaElements: [
+        ...makeMetaElements('max-image-preview:large'),
+        ...makeMetaElements('noindex'),
+      ],
+      RobotsTxt: {},
+    };
+
+    const auditResult = await IsCrawlableAudit.audit(artifacts, {computedCache: new Map()});
+    assert.equal(auditResult.score, 0);
+    assert.equal(auditResult.details.items.length, 1);
+    expect(auditResult.warnings).toHaveLength(0);
+  });
+
   it('succeeds when there are no blocking directives in the metatag', () => {
     const mainDocumentUrl = 'https://example.com/';
     const mainResource = {
@@ -442,6 +460,15 @@ describe('SEO: Is page crawlable audit', () => {
         ],
         metaElements: [],
         expectedWarning: 'blocked from crawling: Googlebot, bingbot.',
+      },
+      {
+        robots: '',
+        responseHeaders: [],
+        metaElements: [
+          {name: 'googlebot', content: 'nofollow', node: {}},
+          {name: 'googlebot', content: 'noindex', node: {}},
+        ],
+        expectedWarning: 'blocked from crawling: Googlebot.',
       },
     ];
 
