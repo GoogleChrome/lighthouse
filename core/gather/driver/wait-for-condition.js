@@ -600,7 +600,7 @@ async function waitForFullyLoaded(session, networkMonitor, options, signal) {
   if (log.isVerbose()) {
     resolveOnFcp.promise.then(() => {
       log.verbose('waitFor', 'resolveOnFcp fired');
-    });
+    }, () => {}); // `loadPromise` handles the rejection (no FCP, or canceled).
     resolveOnLoadEvent.promise.then(() => {
       log.verbose('waitFor', 'resolveOnLoadEvent fired');
     });

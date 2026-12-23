@@ -4,6 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import * as jestMock from 'jest-mock';
+
+import log from '../../../lib/lighthouse-logger.js';
 import {createMockDriver} from '../mock-driver.js';
 import {
   makePromiseInspectable,
@@ -258,6 +261,22 @@ describe('.gotoURL', () => {
         expect(unhandledRejections).toEqual([]);
       });
     }
+
+    it('does not leave an unhandled rejection with verbose logging', async () => {
+      const isVerboseMock = jestMock.spyOn(log, 'isVerbose').mockReturnValue(true);
+      try {
+        await driver.networkMonitor.enable();
+
+        const url = 'https://www.example.com/%00';
+        const loadPromise = gotoURL(driver, url, {waitUntil: ['load', 'fcp']});
+        await expect(loadPromise).rejects.toThrow('Cannot navigate to invalid URL');
+
+        await flushUnhandledRejections();
+        expect(unhandledRejections).toEqual([]);
+      } finally {
+        isVerboseMock.mockRestore();
+      }
+    });
 
     it('stops waiting for load when a callback requestor fails', async () => {
       await driver.networkMonitor.enable();
