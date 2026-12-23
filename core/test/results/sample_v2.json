@@ -5161,6 +5161,27 @@
       },
       "guidanceLevel": 3
     },
+    "character-set-insight": {
+      "id": "character-set-insight",
+      "title": "Declare a character encoding",
+      "description": "A character encoding declaration is required. It can be done with a meta charset tag in the first 1024 bytes of the HTML or in the Content-Type HTTP response header. [Learn more about declaring the character encoding](https://developer.chrome.com/docs/insights/charset/).",
+      "score": 1,
+      "scoreDisplayMode": "numeric",
+      "details": {
+        "type": "checklist",
+        "items": {
+          "httpCharset": {
+            "label": "Declares charset in HTTP header",
+            "value": true
+          },
+          "metaCharset": {
+            "label": "Couldn’t determine meta charset declaration from trace",
+            "value": false
+          }
+        }
+      },
+      "guidanceLevel": 3
+    },
     "cls-culprits-insight": {
       "id": "cls-culprits-insight",
       "title": "Layout shift culprits",
@@ -6280,6 +6301,11 @@
         },
         {
           "id": "cache-insight",
+          "weight": 0,
+          "group": "insights"
+        },
+        {
+          "id": "character-set-insight",
           "weight": 0,
           "group": "insights"
         },
@@ -10063,6 +10089,12 @@
       },
       {
         "startTime": 0,
+        "name": "lh:audit:character-set-insight",
+        "duration": 100,
+        "entryType": "measure"
+      },
+      {
+        "startTime": 0,
         "name": "lh:audit:cls-culprits-insight",
         "duration": 100,
         "entryType": "measure"
@@ -11544,6 +11576,18 @@
       ],
       "core/lib/i18n/i18n.js | columnCacheTTL": [
         "audits[cache-insight].details.headings[1].label"
+      ],
+      "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | title": [
+        "audits[character-set-insight].title"
+      ],
+      "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | description": [
+        "audits[character-set-insight].description"
+      ],
+      "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | passingHttpHeader": [
+        "audits[character-set-insight].details.items.httpCharset.label"
+      ],
+      "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | failedMetaCharsetUnknown": [
+        "audits[character-set-insight].details.items.metaCharset.label"
       ],
       "node_modules/@paulirish/trace_engine/models/trace/insights/CLSCulprits.js | title": [
         "audits[cls-culprits-insight].title"
