@@ -196,8 +196,11 @@ class UserFlow {
   async endNavigation() {
     if (this.currentTimespan) throw new Error('Timespan already in progress');
     if (!this.currentNavigation) throw new Error('No navigation in progress');
-    await this.currentNavigation.continueAndAwaitResult();
-    this.currentNavigation = undefined;
+    try {
+      await this.currentNavigation.continueAndAwaitResult();
+    } finally {
+      this.currentNavigation = undefined;
+    }
   }
 
   /**
