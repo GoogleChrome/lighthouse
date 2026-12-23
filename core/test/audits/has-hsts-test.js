@@ -262,6 +262,31 @@ it('Messed up directive and one more directive missing.', async () => {
   ]);
 });
 
+it('ignores empty directives, such as a trailing semicolon', async () => {
+  const artifacts = {
+    DevtoolsLog: networkRecordsToDevtoolsLog([
+      {
+        url: 'https://example.com',
+        responseHeaders: [
+          {
+            name: 'Strict-Transport-Security',
+            value: `max-age=63072000; includeSubDomains;; preload;`,
+          },
+        ],
+      },
+    ]),
+    URL: {
+      requestedUrl: 'https://example.com',
+      mainDocumentUrl: 'https://example.com',
+      finalDisplayedUrl: 'https://example.com',
+    },
+  };
+
+  const results = await HasHsts.audit(artifacts, {computedCache: new Map()});
+  expect(results.details.items).toHaveLength(0);
+  expect(results.notApplicable).toBeTruthy();
+});
+
 describe('getRawHsts', () => {
   it('basic case', async () => {
     const artifacts = {

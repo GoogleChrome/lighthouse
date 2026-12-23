@@ -187,11 +187,17 @@ export default {
    */
   evaluateAllMetrics(siteIndexWithComputed, baselineData) {
     const entries = this.combineBaselineAndComputedDatasets(siteIndexWithComputed, baselineData);
+    /** @param {number} value */
+    const roundToThousandths = value =>
+      Number.isFinite(value) ? Math.round(value * 1000) / 1000 : value;
     /** @param {keyof TargetMetrics} metric @param {keyof LanternMetrics} lanternMetric */
     const evaluate = (metric, lanternMetric) => {
-      const result = this.evaluateAccuracy(entries, metric, lanternMetric);
-      delete result.evaluations;
-      return result;
+      const {p50, p90, p95} = this.evaluateAccuracy(entries, metric, lanternMetric);
+      return {
+        p50: roundToThousandths(p50),
+        p90: roundToThousandths(p90),
+        p95: roundToThousandths(p95),
+      };
     };
 
     return {

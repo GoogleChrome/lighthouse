@@ -137,12 +137,13 @@ class IsCrawlable extends Audit {
     for (const header of mainResource.responseHeaders || []) {
       if (header.name.toLowerCase() !== ROBOTS_HEADER) continue;
 
-      const directiveUserAgent = getUserAgentFromHeaderDirectives(header.value);
-      if (directiveUserAgent !== userAgent && directiveUserAgent !== undefined) continue;
-
       let directiveWithoutUserAgentPrefix = header.value.trim();
-      if (userAgent && header.value.startsWith(`${userAgent}:`)) {
-        directiveWithoutUserAgentPrefix = header.value.replace(`${userAgent}:`, '');
+      const directiveUserAgent = getUserAgentFromHeaderDirectives(directiveWithoutUserAgentPrefix);
+      if (directiveUserAgent !== undefined) {
+        // User agent names are not case sensitive, e.g. `googlebot: noindex`.
+        if (directiveUserAgent.toLowerCase() !== userAgent?.toLowerCase()) continue;
+        directiveWithoutUserAgentPrefix =
+          directiveWithoutUserAgentPrefix.slice(directiveUserAgent.length + 1);
       }
       if (!hasBlockingDirective(directiveWithoutUserAgentPrefix)) continue;
 

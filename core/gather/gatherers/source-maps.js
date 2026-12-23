@@ -39,8 +39,25 @@ class SourceMaps extends BaseGatherer {
    * @return {LH.Artifacts.RawSourceMap}
    */
   parseSourceMapFromDataUrl(sourceMapURL) {
-    const buffer = Buffer.from(sourceMapURL.split(',')[1], 'base64');
-    return SDK.SourceMap.parseSourceMap(buffer.toString());
+    // A data URL is `data:[<media-type>][;base64],<data>`. The data is only base64-encoded if the
+    // `;base64` marker is present, otherwise it is percent-encoded text.
+    const commaIndex = sourceMapURL.indexOf(',');
+    if (commaIndex === -1) throw new Error('Map data URL has no data');
+
+    const metadata = sourceMapURL.slice(0, commaIndex);
+    const data = sourceMapURL.slice(commaIndex + 1);
+    const isBase64 = /;\s*base64\s*$/i.test(metadata);
+    if (isBase64) {
+      return SDK.SourceMap.parseSourceMap(Buffer.from(data, 'base64').toString());
+    }
+
+    let content = data;
+    try {
+      content = decodeURIComponent(data);
+    } catch {
+      // Not valid percent-encoding (e.g. a stray `%`), so use the data as is.
+    }
+    return SDK.SourceMap.parseSourceMap(content);
   }
 
   /**

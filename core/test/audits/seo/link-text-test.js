@@ -46,6 +46,29 @@ describe('SEO: link text audit', () => {
     assert.equal(auditResult.details.items[4].text, invalidLinkDeDe.text);
   });
 
+  it('matches the language of the link text case-insensitively', () => {
+    const href = 'https://example.com/otherpage.html';
+    const artifacts = {
+      URL: {
+        finalDisplayedUrl: 'https://example.com/page.html',
+      },
+      AnchorElements: [
+        {href, text: 'click here', rel: '', textLang: 'EN'},
+        {href, text: 'click here', rel: '', textLang: 'EN-us'},
+        {href, text: 'klicke hier', rel: '', textLang: 'De-DE'},
+        // Still only compared against the texts of its own language.
+        {href, text: 'klicke hier', rel: '', textLang: 'EN'},
+        {href, text: 'legit link text', rel: '', textLang: 'EN'},
+      ],
+    };
+
+    const auditResult = LinkTextAudit.audit(artifacts);
+    assert.equal(auditResult.score, 0);
+    assert.deepEqual(
+      auditResult.details.items.map(item => [item.text, item.textLang]),
+      [['click here', 'EN'], ['click here', 'EN-us'], ['klicke hier', 'De-DE']]);
+  });
+
   it('considers all non descriptive link texts with unknown language', () => {
     const artifacts = {
       URL: {
