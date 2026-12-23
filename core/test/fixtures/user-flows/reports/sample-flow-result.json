@@ -3297,6 +3297,16 @@
             "errorStack": "LighthouseError: MISSING_REQUIRED_ARTIFACT\n    at Runner._runAudit (file:///core/runner.js)\n    at Runner._runAudits (file:///core/runner.js)\n    at async Runner.audit (file:///core/runner.js)\n    at async auditGatherSteps (file:///core/user-flow.js)\n    at async Module.auditFlowArtifacts (file:///core/index.js)\n    at async generateFlowResult (file:///core/scripts/update-flow-fixtures.js)\n    at async file:///core/scripts/update-flow-fixtures.js",
             "guidanceLevel": 3
           },
+          "character-set-insight": {
+            "id": "character-set-insight",
+            "title": "Declare a character encoding",
+            "description": "A character encoding declaration is required. It can be done with a meta charset tag in the first 1024 bytes of the HTML or in the Content-Type HTTP response header. [Learn more about declaring the character encoding](https://developer.chrome.com/docs/insights/charset/).",
+            "score": null,
+            "scoreDisplayMode": "error",
+            "errorMessage": "Required HostDPR gatherer did not run.",
+            "errorStack": "LighthouseError: MISSING_REQUIRED_ARTIFACT\n    at Runner._runAudit (file:///core/runner.js)\n    at Runner._runAudits (file:///core/runner.js)\n    at async Runner.audit (file:///core/runner.js)\n    at async auditGatherSteps (file:///core/user-flow.js)\n    at async Module.auditFlowArtifacts (file:///core/index.js)\n    at async generateFlowResult (file:///core/scripts/update-flow-fixtures.js)\n    at async file:///core/scripts/update-flow-fixtures.js",
+            "guidanceLevel": 3
+          },
           "cls-culprits-insight": {
             "id": "cls-culprits-insight",
             "title": "Layout shift culprits",
@@ -3543,6 +3553,11 @@
               },
               {
                 "id": "cache-insight",
+                "weight": 0,
+                "group": "insights"
+              },
+              {
+                "id": "character-set-insight",
                 "weight": 0,
                 "group": "insights"
               },
@@ -6295,102 +6310,108 @@
             },
             {
               "startTime": 213,
-              "name": "lh:audit:cls-culprits-insight",
+              "name": "lh:audit:character-set-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 214,
-              "name": "lh:audit:document-latency-insight",
+              "name": "lh:audit:cls-culprits-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 215,
-              "name": "lh:audit:dom-size-insight",
+              "name": "lh:audit:document-latency-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 216,
-              "name": "lh:audit:duplicated-javascript-insight",
+              "name": "lh:audit:dom-size-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 217,
-              "name": "lh:audit:font-display-insight",
+              "name": "lh:audit:duplicated-javascript-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 218,
-              "name": "lh:audit:forced-reflow-insight",
+              "name": "lh:audit:font-display-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 219,
-              "name": "lh:audit:image-delivery-insight",
+              "name": "lh:audit:forced-reflow-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 220,
-              "name": "lh:audit:inp-breakdown-insight",
+              "name": "lh:audit:image-delivery-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 221,
-              "name": "lh:audit:lcp-breakdown-insight",
+              "name": "lh:audit:inp-breakdown-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 222,
-              "name": "lh:audit:lcp-discovery-insight",
+              "name": "lh:audit:lcp-breakdown-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 223,
-              "name": "lh:audit:legacy-javascript-insight",
+              "name": "lh:audit:lcp-discovery-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 224,
-              "name": "lh:audit:network-dependency-tree-insight",
+              "name": "lh:audit:legacy-javascript-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 225,
-              "name": "lh:audit:render-blocking-insight",
+              "name": "lh:audit:network-dependency-tree-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 226,
-              "name": "lh:audit:third-parties-insight",
+              "name": "lh:audit:render-blocking-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 227,
-              "name": "lh:audit:viewport-insight",
+              "name": "lh:audit:third-parties-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 228,
+              "name": "lh:audit:viewport-insight",
+              "duration": 1,
+              "entryType": "measure"
+            },
+            {
+              "startTime": 229,
               "name": "lh:runner:generate",
               "duration": 1,
               "entryType": "measure"
             }
           ],
-          "total": 229
+          "total": 230
         },
         "i18n": {
           "rendererFormattedStrings": {
@@ -6649,6 +6670,13 @@
                   "artifactName": "HostDPR"
                 },
                 "path": "audits[cache-insight].errorMessage"
+              },
+              {
+                "values": {
+                  "errorCode": "MISSING_REQUIRED_ARTIFACT",
+                  "artifactName": "HostDPR"
+                },
+                "path": "audits[character-set-insight].errorMessage"
               },
               {
                 "values": {
@@ -7753,6 +7781,12 @@
             ],
             "node_modules/@paulirish/trace_engine/models/trace/insights/Cache.js | description": [
               "audits[cache-insight].description"
+            ],
+            "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | title": [
+              "audits[character-set-insight].title"
+            ],
+            "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | description": [
+              "audits[character-set-insight].description"
             ],
             "node_modules/@paulirish/trace_engine/models/trace/insights/CLSCulprits.js | title": [
               "audits[cls-culprits-insight].title"
@@ -9411,6 +9445,16 @@
             "errorStack": "LighthouseError: MISSING_REQUIRED_ARTIFACT\n    at Runner._runAudit (file:///core/runner.js)\n    at Runner._runAudits (file:///core/runner.js)\n    at async Runner.audit (file:///core/runner.js)\n    at async auditGatherSteps (file:///core/user-flow.js)\n    at async Module.auditFlowArtifacts (file:///core/index.js)\n    at async generateFlowResult (file:///core/scripts/update-flow-fixtures.js)\n    at async file:///core/scripts/update-flow-fixtures.js",
             "guidanceLevel": 3
           },
+          "character-set-insight": {
+            "id": "character-set-insight",
+            "title": "Declare a character encoding",
+            "description": "A character encoding declaration is required. It can be done with a meta charset tag in the first 1024 bytes of the HTML or in the Content-Type HTTP response header. [Learn more about declaring the character encoding](https://developer.chrome.com/docs/insights/charset/).",
+            "score": null,
+            "scoreDisplayMode": "error",
+            "errorMessage": "Required HostDPR gatherer did not run.",
+            "errorStack": "LighthouseError: MISSING_REQUIRED_ARTIFACT\n    at Runner._runAudit (file:///core/runner.js)\n    at Runner._runAudits (file:///core/runner.js)\n    at async Runner.audit (file:///core/runner.js)\n    at async auditGatherSteps (file:///core/user-flow.js)\n    at async Module.auditFlowArtifacts (file:///core/index.js)\n    at async generateFlowResult (file:///core/scripts/update-flow-fixtures.js)\n    at async file:///core/scripts/update-flow-fixtures.js",
+            "guidanceLevel": 3
+          },
           "cls-culprits-insight": {
             "id": "cls-culprits-insight",
             "title": "Layout shift culprits",
@@ -9645,6 +9689,11 @@
               },
               {
                 "id": "cache-insight",
+                "weight": 0,
+                "group": "insights"
+              },
+              {
+                "id": "character-set-insight",
                 "weight": 0,
                 "group": "insights"
               },
@@ -10634,102 +10683,108 @@
             },
             {
               "startTime": 83,
-              "name": "lh:audit:cls-culprits-insight",
+              "name": "lh:audit:character-set-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 84,
-              "name": "lh:audit:document-latency-insight",
+              "name": "lh:audit:cls-culprits-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 85,
-              "name": "lh:audit:dom-size-insight",
+              "name": "lh:audit:document-latency-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 86,
-              "name": "lh:audit:duplicated-javascript-insight",
+              "name": "lh:audit:dom-size-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 87,
-              "name": "lh:audit:font-display-insight",
+              "name": "lh:audit:duplicated-javascript-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 88,
-              "name": "lh:audit:forced-reflow-insight",
+              "name": "lh:audit:font-display-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 89,
-              "name": "lh:audit:image-delivery-insight",
+              "name": "lh:audit:forced-reflow-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 90,
-              "name": "lh:audit:inp-breakdown-insight",
+              "name": "lh:audit:image-delivery-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 91,
-              "name": "lh:audit:lcp-breakdown-insight",
+              "name": "lh:audit:inp-breakdown-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 92,
-              "name": "lh:audit:lcp-discovery-insight",
+              "name": "lh:audit:lcp-breakdown-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 93,
-              "name": "lh:audit:legacy-javascript-insight",
+              "name": "lh:audit:lcp-discovery-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 94,
-              "name": "lh:audit:network-dependency-tree-insight",
+              "name": "lh:audit:legacy-javascript-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 95,
-              "name": "lh:audit:render-blocking-insight",
+              "name": "lh:audit:network-dependency-tree-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 96,
-              "name": "lh:audit:third-parties-insight",
+              "name": "lh:audit:render-blocking-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 97,
-              "name": "lh:audit:viewport-insight",
+              "name": "lh:audit:third-parties-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 98,
+              "name": "lh:audit:viewport-insight",
+              "duration": 1,
+              "entryType": "measure"
+            },
+            {
+              "startTime": 99,
               "name": "lh:runner:generate",
               "duration": 1,
               "entryType": "measure"
             }
           ],
-          "total": 99
+          "total": 100
         },
         "i18n": {
           "rendererFormattedStrings": {
@@ -10884,6 +10939,13 @@
                   "artifactName": "HostDPR"
                 },
                 "path": "audits[cache-insight].errorMessage"
+              },
+              {
+                "values": {
+                  "errorCode": "MISSING_REQUIRED_ARTIFACT",
+                  "artifactName": "HostDPR"
+                },
+                "path": "audits[character-set-insight].errorMessage"
               },
               {
                 "values": {
@@ -11286,6 +11348,12 @@
             ],
             "node_modules/@paulirish/trace_engine/models/trace/insights/Cache.js | description": [
               "audits[cache-insight].description"
+            ],
+            "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | title": [
+              "audits[character-set-insight].title"
+            ],
+            "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | description": [
+              "audits[character-set-insight].description"
             ],
             "node_modules/@paulirish/trace_engine/models/trace/insights/CLSCulprits.js | title": [
               "audits[cls-culprits-insight].title"
@@ -20919,6 +20987,16 @@
             "errorStack": "LighthouseError: MISSING_REQUIRED_ARTIFACT\n    at Runner._runAudit (file:///core/runner.js)\n    at Runner._runAudits (file:///core/runner.js)\n    at async Runner.audit (file:///core/runner.js)\n    at async auditGatherSteps (file:///core/user-flow.js)\n    at async Module.auditFlowArtifacts (file:///core/index.js)\n    at async generateFlowResult (file:///core/scripts/update-flow-fixtures.js)\n    at async file:///core/scripts/update-flow-fixtures.js",
             "guidanceLevel": 3
           },
+          "character-set-insight": {
+            "id": "character-set-insight",
+            "title": "Declare a character encoding",
+            "description": "A character encoding declaration is required. It can be done with a meta charset tag in the first 1024 bytes of the HTML or in the Content-Type HTTP response header. [Learn more about declaring the character encoding](https://developer.chrome.com/docs/insights/charset/).",
+            "score": null,
+            "scoreDisplayMode": "error",
+            "errorMessage": "Required HostDPR gatherer did not run.",
+            "errorStack": "LighthouseError: MISSING_REQUIRED_ARTIFACT\n    at Runner._runAudit (file:///core/runner.js)\n    at Runner._runAudits (file:///core/runner.js)\n    at async Runner.audit (file:///core/runner.js)\n    at async auditGatherSteps (file:///core/user-flow.js)\n    at async Module.auditFlowArtifacts (file:///core/index.js)\n    at async generateFlowResult (file:///core/scripts/update-flow-fixtures.js)\n    at async file:///core/scripts/update-flow-fixtures.js",
+            "guidanceLevel": 3
+          },
           "cls-culprits-insight": {
             "id": "cls-culprits-insight",
             "title": "Layout shift culprits",
@@ -21165,6 +21243,11 @@
               },
               {
                 "id": "cache-insight",
+                "weight": 0,
+                "group": "insights"
+              },
+              {
+                "id": "character-set-insight",
                 "weight": 0,
                 "group": "insights"
               },
@@ -23968,102 +24051,108 @@
             },
             {
               "startTime": 211,
-              "name": "lh:audit:cls-culprits-insight",
+              "name": "lh:audit:character-set-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 212,
-              "name": "lh:audit:document-latency-insight",
+              "name": "lh:audit:cls-culprits-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 213,
-              "name": "lh:audit:dom-size-insight",
+              "name": "lh:audit:document-latency-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 214,
-              "name": "lh:audit:duplicated-javascript-insight",
+              "name": "lh:audit:dom-size-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 215,
-              "name": "lh:audit:font-display-insight",
+              "name": "lh:audit:duplicated-javascript-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 216,
-              "name": "lh:audit:forced-reflow-insight",
+              "name": "lh:audit:font-display-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 217,
-              "name": "lh:audit:image-delivery-insight",
+              "name": "lh:audit:forced-reflow-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 218,
-              "name": "lh:audit:inp-breakdown-insight",
+              "name": "lh:audit:image-delivery-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 219,
-              "name": "lh:audit:lcp-breakdown-insight",
+              "name": "lh:audit:inp-breakdown-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 220,
-              "name": "lh:audit:lcp-discovery-insight",
+              "name": "lh:audit:lcp-breakdown-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 221,
-              "name": "lh:audit:legacy-javascript-insight",
+              "name": "lh:audit:lcp-discovery-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 222,
-              "name": "lh:audit:network-dependency-tree-insight",
+              "name": "lh:audit:legacy-javascript-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 223,
-              "name": "lh:audit:render-blocking-insight",
+              "name": "lh:audit:network-dependency-tree-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 224,
-              "name": "lh:audit:third-parties-insight",
+              "name": "lh:audit:render-blocking-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 225,
-              "name": "lh:audit:viewport-insight",
+              "name": "lh:audit:third-parties-insight",
               "duration": 1,
               "entryType": "measure"
             },
             {
               "startTime": 226,
+              "name": "lh:audit:viewport-insight",
+              "duration": 1,
+              "entryType": "measure"
+            },
+            {
+              "startTime": 227,
               "name": "lh:runner:generate",
               "duration": 1,
               "entryType": "measure"
             }
           ],
-          "total": 227
+          "total": 228
         },
         "i18n": {
           "rendererFormattedStrings": {
@@ -24322,6 +24411,13 @@
                   "artifactName": "HostDPR"
                 },
                 "path": "audits[cache-insight].errorMessage"
+              },
+              {
+                "values": {
+                  "errorCode": "MISSING_REQUIRED_ARTIFACT",
+                  "artifactName": "HostDPR"
+                },
+                "path": "audits[character-set-insight].errorMessage"
               },
               {
                 "values": {
@@ -25426,6 +25522,12 @@
             ],
             "node_modules/@paulirish/trace_engine/models/trace/insights/Cache.js | description": [
               "audits[cache-insight].description"
+            ],
+            "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | title": [
+              "audits[character-set-insight].title"
+            ],
+            "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | description": [
+              "audits[character-set-insight].description"
             ],
             "node_modules/@paulirish/trace_engine/models/trace/insights/CLSCulprits.js | title": [
               "audits[cls-culprits-insight].title"
