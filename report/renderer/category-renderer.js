@@ -250,10 +250,16 @@ export class CategoryRenderer {
       grouped.set(groupId, groupAuditRefs);
     }
 
+    // Groups render in the order they are defined in groupDefinitions, with notAGroup first.
+    const groupDefKeys = Object.keys(groupDefinitions);
+    /** @param {string} groupId */
+    const rank = groupId => groupId === notAGroup ? -1 : groupDefKeys.indexOf(groupId);
+    const sortedGroups = [...grouped].sort(([a], [b]) => rank(a) - rank(b));
+
     /** @type {Array<Element>} */
     const auditElements = [];
 
-    for (const [groupId, groupAuditRefs] of grouped) {
+    for (const [groupId, groupAuditRefs] of sortedGroups) {
       if (groupId === notAGroup) {
         // Push not-grouped audits individually.
         for (const auditRef of groupAuditRefs) {
@@ -575,5 +581,63 @@ export class CategoryRenderer {
     }
 
     return element;
+  }
+
+  /**
+   * Render a filter bar to filter the audits in a category. An 'All' choice is always added first.
+   * Filtering audit elements is done by `onFilterChange` (called with the selected choice id, or
+   * 'All'); afterwards, any audit groups (and clumps) whose audits are all hidden are hidden too.
+   * @param {Array<{id: string, label: string, title?: string}>} filterChoices
+   * @param {HTMLElement} categoryEl
+   * @param {(id: string) => void} onFilterChange
+   */
+  renderAuditFilter(filterChoices, categoryEl, onFilterChange) {
+    const allChoices = [{id: 'All', label: 'All'}, ...filterChoices];
+
+    const filterEl = this.dom.createElement('div', 'lh-metricfilter');
+    const textEl = this.dom.createChildOf(filterEl, 'span', 'lh-metricfilter__text');
+    textEl.textContent = Globals.strings.showRelevantAudits;
+
+    // Form labels need to reference unique IDs, but multiple reports rendered in the same DOM (eg PSI)
+    // would mean ID conflict.  To address this, we 'scope' these radio inputs with a unique suffix.
+    const uniqSuffix = Globals.getUniqueSuffix();
+    for (const choice of allChoices) {
+      const elemId = `auditfilter-${choice.id}-${uniqSuffix}`;
+      const radioEl = this.dom.createChildOf(filterEl, 'input', 'lh-metricfilter__radio');
+      radioEl.type = 'radio';
+      radioEl.name = `auditfilter-${uniqSuffix}`;
+      radioEl.id = elemId;
+
+      const labelEl = this.dom.createChildOf(filterEl, 'label', 'lh-metricfilter__label');
+      labelEl.htmlFor = elemId;
+      labelEl.title = choice.title || '';
+      labelEl.textContent = choice.label;
+
+      if (choice.id === 'All') {
+        radioEl.checked = true;
+        labelEl.classList.add('lh-metricfilter__label--active');
+      }
+
+      radioEl.addEventListener('input', _ => {
+        for (const elem of filterEl.querySelectorAll('label.lh-metricfilter__label')) {
+          elem.classList.toggle('lh-metricfilter__label--active', elem.htmlFor === elemId);
+        }
+        categoryEl.classList.toggle('lh-category--filtered', choice.id !== 'All');
+
+        onFilterChange(choice.id);
+
+        // Hide groups/clumps if all child audits are also hidden.
+        const groupEls = categoryEl.querySelectorAll('div.lh-audit-group, details.lh-audit-group');
+        for (const groupEl of groupEls) {
+          groupEl.hidden = false;
+          const childEls = Array.from(groupEl.querySelectorAll('div.lh-audit'));
+          const areAllHidden =
+            Boolean(childEls.length) && childEls.every(auditEl => auditEl.hidden);
+          groupEl.hidden = areAllHidden;
+        }
+      });
+    }
+
+    categoryEl.append(filterEl);
   }
 }

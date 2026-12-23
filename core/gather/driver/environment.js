@@ -52,6 +52,7 @@ async function getBenchmarkIndex(executionContext) {
   log.time(status);
   const indexVal = await executionContext.evaluate(pageFunctions.computeBenchmarkIndex, {
     args: [],
+    useIsolation: true,
   });
   log.timeEnd(status);
   return indexVal;
@@ -68,6 +69,7 @@ async function getDevicePixelRatio(executionContext) {
   // eslint-disable-next-line no-undef
   const indexVal = await executionContext.evaluate(() => devicePixelRatio, {
     args: [],
+    useIsolation: true,
   });
   log.timeEnd(status);
   return indexVal;

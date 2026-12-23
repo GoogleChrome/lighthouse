@@ -47,6 +47,7 @@ describe('TraceGatherer', () => {
 
       const categories = traceStartInvocation.categories.split(',');
       expect(categories).toContain('devtools.timeline'); // original category
+      expect(categories).toContain('navigation'); // original category
       expect(categories).toContain('madeup-category'); // additional
       expect(categories).toContain('othercategory'); // additional
     });

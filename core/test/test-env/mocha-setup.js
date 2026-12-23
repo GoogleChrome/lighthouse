@@ -20,12 +20,14 @@
 import fs from 'fs';
 
 import path from 'path';
+import debug from 'debug';
 import {expect} from 'expect';
 import * as jestMock from 'jest-mock';
 import * as td from 'testdouble';
 import {SnapshotState, toMatchSnapshot, toMatchInlineSnapshot} from 'jest-snapshot';
 
 import {LH_ROOT} from '../../../shared/root.js';
+import log from '../../lib/lighthouse-logger.js';
 import './expect-setup.js';
 import {timers} from './fake-timers.js';
 
@@ -57,6 +59,11 @@ process.env.TZ = 'UTC';
 // Expected to be set by lh-env.js
 process.env.NODE_ENV = 'test';
 
+// Capture initial debug namespaces (e.g. from DEBUG env var) so tests that call
+// `log.setLevel(...)` cannot leak logger state into subsequent tests.
+const initialDebugNamespaces = debug.disable();
+if (initialDebugNamespaces) debug.enable(initialDebugNamespaces);
+
 global.expect = expect;
 
 // Force marky to not use Node's performance, which is messed up by fake timers.
@@ -69,6 +76,7 @@ global.performance = performance;
 /** @type {Map<string, InstanceType<typeof SnapshotState>>} */
 const snapshotStatesByTestFile = new Map();
 let snapshotTestFailed = false;
+let snapshotExitHintRegistered = false;
 
 /**
  * @param {string} testFile
@@ -182,6 +190,12 @@ const rootHooks = {
   /** @this {Mocha.Context} */
   afterEach() {
     jestMocker.restoreAllMocks();
+    log.setLevel('silent');
+    if (initialDebugNamespaces) {
+      debug.enable(initialDebugNamespaces);
+    } else {
+      debug.disable();
+    }
 
     if (!this.currentTest) throw new Error('unexpected value');
 
@@ -212,8 +226,10 @@ const rootHooks = {
 
       snapshotState.save();
     }
+    snapshotStatesByTestFile.clear();
 
-    if (!process.env.SNAPSHOT_UPDATE && snapshotTestFailed) {
+    if (!process.env.SNAPSHOT_UPDATE && snapshotTestFailed && !snapshotExitHintRegistered) {
+      snapshotExitHintRegistered = true;
       process.on('exit', () => {
         console.log('To update snapshots, run again with `yarn mocha -u`');
       });
@@ -240,7 +256,7 @@ function mochaGlobalSetup() {
 
 function mochaGlobalTeardown() {
   for (const plugin of testPlugins) {
-    fs.unlinkSync(`${LH_ROOT}/node_modules/${plugin}`);
+    fs.rmSync(`${LH_ROOT}/node_modules/${plugin}`, {force: true});
   }
 }
 

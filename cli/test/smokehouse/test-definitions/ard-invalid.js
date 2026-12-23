@@ -30,18 +30,23 @@ const expectations = {
           items: [
             {
               element: 'Root',
-              issue: /ArdManifest validation failed: .* at path 'entries.0.identifier'/,
+              issue: /ArdManifest validation failed: .* at path 'entries.0.trustManifests.0'/,
               severity: 'Error',
             },
             {
               element: 'Invalid Service',
-              issue: /ArdEntry validation failed: .* at path 'identifier'/,
+              issue: /ArdEntry validation failed: .* at path 'trustManifests.0'/,
               severity: 'Error',
             },
             {
               element: 'Invalid Service',
-              issue: /Identifier 'invalid-urn-format' does not match the URN pattern/,
+              issue: /'trustManifests\[0\]' is missing required 'contributor'/,
               severity: 'Error',
+            },
+            {
+              element: 'Invalid Service',
+              issue: /Identifier 'invalid-urn-format' does not follow the URN convention/,
+              severity: 'Low',
             },
             {
               element: 'Invalid Service',
@@ -49,13 +54,8 @@ const expectations = {
               severity: 'Low',
             },
             {
-              element: 'http://localhost:10200/agentic/missing-ard.json',
+              element: 'http://localhost:10200/agentic/missing-catalog.json',
               issue: /Advertised ARD manifest location could not be loaded \(HTTP status 404\)/,
-              severity: 'Low',
-            },
-            {
-              element: 'http://localhost:10200/agentic/ai-catalog-invalid.json',
-              issue: /Manifest was only found through a legacy location/,
               severity: 'Low',
             },
           ],

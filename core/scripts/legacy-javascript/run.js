@@ -323,6 +323,12 @@ async function main() {
     });
   }
 
+  createVariant({
+    group: 'non-core-js-only-polyfill',
+    name: 'fetch',
+    code: 'require("../../../../node_modules/whatwg-fetch/dist/fetch.umd.js")',
+  });
+
   const allPolyfillCode = polyfills.map(polyfill => {
     return makeRequireCodeForPolyfill(polyfill.coreJs3Module);
   }).join('\n');

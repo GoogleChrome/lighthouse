@@ -5,8 +5,9 @@
  */
 
 import * as jestMock from 'jest-mock';
-import {JSDOM, VirtualConsole} from 'jsdom';
 import * as preact from 'preact';
+
+import {createJsdom} from '../../../core/test/test-env/jsdom-setup.js';
 
 const rootHooks = {
   beforeAll() {
@@ -14,17 +15,8 @@ const rootHooks = {
     global.React = preact;
   },
   beforeEach() {
-    const virtualConsole = new VirtualConsole();
-    // jsdom 12 is old and cannot parse modern CSS (e.g. @container, cqi).
-    // We suppress these errors because they create a lot of noise and don't fail the tests.
-    virtualConsole.on('error', (err) => {
-      if (err.message && err.message.includes('Could not parse CSS stylesheet')) return;
-      console.error(err);
-    });
-
-    const {window} = new JSDOM(undefined, {
+    const {window} = createJsdom(undefined, {
       url: 'file:///Users/example/report.html/',
-      virtualConsole,
     });
     global.window = window as any;
     global.document = window.document;

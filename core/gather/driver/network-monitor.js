@@ -46,7 +46,16 @@ class NetworkMonitor extends NetworkMonitorEventEmitter {
     /** @param {LH.Protocol.RawEventMessage} event */
     this._onProtocolMessage = event => {
       if (!this._networkRecorder) return;
+      const wasCriticalIdle = event.method === 'Network.resourceChangedPriority' ?
+        this.isCriticalIdle() :
+        undefined;
       this._networkRecorder.dispatch(event);
+      if (wasCriticalIdle !== undefined) {
+        const isCriticalIdle = this.isCriticalIdle();
+        if (isCriticalIdle !== wasCriticalIdle) {
+          this.emit(isCriticalIdle ? 'network-critical-idle' : 'network-critical-busy');
+        }
+      }
     };
   }
 

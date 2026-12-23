@@ -133,7 +133,10 @@ class FullPageScreenshot extends BaseGatherer {
       }
 
       // Now that new resources are (probably) fetched, wait long enough for a layout.
-      await context.driver.executionContext.evaluate(waitForDoubleRaf, {args: []});
+      await context.driver.executionContext.evaluate(waitForDoubleRaf, {
+        args: [],
+        useIsolation: true,
+      });
       return;
     }
 
@@ -147,7 +150,10 @@ class FullPageScreenshot extends BaseGatherer {
 
       // Viewport dimensions did not change, so no new below-the-fold content entered view.
       // Wait for layout/repaint after normalizing DPR.
-      await context.driver.executionContext.evaluate(waitForDoubleRaf, {args: []});
+      await context.driver.executionContext.evaluate(waitForDoubleRaf, {
+        args: [],
+        useIsolation: true,
+      });
     } finally {
       context.driver.networkMonitor.off('requeststarted', onRequestStarted);
     }
@@ -162,7 +168,10 @@ class FullPageScreenshot extends BaseGatherer {
       } finally {
         waitForNetworkIdleResult.cancel();
       }
-      await context.driver.executionContext.evaluate(waitForDoubleRaf, {args: []});
+      await context.driver.executionContext.evaluate(waitForDoubleRaf, {
+        args: [],
+        useIsolation: true,
+      });
     }
   }
 

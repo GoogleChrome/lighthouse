@@ -346,6 +346,10 @@ class ImageElements extends BaseGatherer {
     // lol.  Irrelevant though b/c Chrome (at least) doesn't ignore. It rejects this as a non-conforming value.
     if (attrValue.startsWith('+')) return false;
 
+    // Percentage attributes (e.g. "100%") are not valid non-negative integers per the HTML spec
+    // and do not synthesize an aspect-ratio or reliably reserve height.
+    if (attrValue.includes('%')) return false;
+
     // parseInt isn't exactly the same as the html's spec for parsing integers, but it's close enough
     // https://tc39.es/ecma262/#sec-parseint-string-radix
     const int = parseInt(attrValue, 10);

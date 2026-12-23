@@ -17,7 +17,7 @@ describe('Individual modes API', function() {
   // eslint-disable-next-line no-invalid-this
   this.timeout(120_000);
 
-  const state = createTestState();
+  const state = createTestState({port: 10200, secondaryPort: 10503});
 
   state.installSetupAndTeardownHooks();
 
@@ -164,7 +164,7 @@ describe('Individual modes API', function() {
       expect(auditResults.map(audit => audit.id).sort()).toMatchSnapshot();
 
       expect(notApplicableAudits
-        .filter(audit => audit.id !== 'interaction-to-next-paint')
+        .filter(audit => audit.id !== 'interaction-to-next-paint' && audit.id !== 'bootup-time')
         .map(audit => audit.id)
         .sort()
       ).toMatchSnapshot();

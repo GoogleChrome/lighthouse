@@ -248,6 +248,7 @@ async function _navigation(navigationContext) {
     artifactState,
     baseArtifacts: navigationContext.baseArtifacts,
     settings: navigationContext.resolvedConfig.settings,
+    audits: navigationContext.resolvedConfig.audits,
   };
 
   const disableAsyncStacks =

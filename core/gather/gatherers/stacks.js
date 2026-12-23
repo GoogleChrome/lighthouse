@@ -102,6 +102,7 @@ class Stacks extends BaseGatherer {
 
     const jsLibraries = await executionContext.evaluate(detectLibraries, {
       args: [],
+      useIsolation: false,
       deps: [libDetectorSource],
     });
 

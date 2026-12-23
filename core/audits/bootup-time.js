@@ -10,7 +10,11 @@ import {taskGroups} from '../lib/tracehouse/task-groups.js';
 import * as i18n from '../lib/i18n/i18n.js';
 import {NetworkRecords} from '../computed/network-records.js';
 import {MainThreadTasks} from '../computed/main-thread-tasks.js';
-import {getExecutionTimingsByURL} from '../lib/tracehouse/task-summary.js';
+import {
+  NON_URL_ATTRIBUTIONS,
+  getExecutionTimingsByURL,
+} from '../lib/tracehouse/task-summary.js';
+import {NetworkRequest} from '../lib/network-request.js';
 import {TBTImpactTasks} from '../computed/tbt-impact-tasks.js';
 import {Sentry} from '../lib/sentry.js';
 
@@ -110,10 +114,15 @@ class BootupTime extends Audit {
     // Exclude our own tasks.
     executionTimings.delete('_lighthouse-eval.js');
 
+    // Stylesheets aren't JS, but script work in the same task as a `ParseAuthorStyleSheet` event
+    // can still be attributed to the stylesheet URL, so the JS time check below isn't enough.
+    const stylesheetURLs = new Set(networkRecords
+      .filter(r => r.resourceType === NetworkRequest.TYPES.Stylesheet)
+      .map(r => r.url));
+
     const tbtImpact = await this.getTbtImpact(artifacts, context);
 
     let hadExcessiveChromeExtension = false;
-    let totalBootupTime = 0;
     const results = Array.from(executionTimings)
       .map(([url, timingByGroupId]) => {
         // Add up the totalExecutionTime for all the taskGroups
@@ -126,11 +135,6 @@ class BootupTime extends Audit {
         const scriptingTotal = timingByGroupId[taskGroups.scriptEvaluation.id] || 0;
         const parseCompileTotal = timingByGroupId[taskGroups.scriptParseCompile.id] || 0;
 
-        // Add up all the JavaScript time of shown URLs
-        if (totalExecutionTimeForURL >= context.options.thresholdInMs) {
-          totalBootupTime += scriptingTotal + parseCompileTotal;
-        }
-
         hadExcessiveChromeExtension = hadExcessiveChromeExtension ||
           (url.startsWith('chrome-extension:') && scriptingTotal > 100);
 
@@ -142,9 +146,21 @@ class BootupTime extends Audit {
           scriptParseCompile: parseCompileTotal,
         };
       })
-      .filter(result => result.total >= context.options.thresholdInMs)
+      .filter(result => {
+        // Hide entries that are too small to matter.
+        if (result.total < context.options.thresholdInMs) return false;
+        // Always show the Browser / Browser GC / Unattributable buckets.
+        if (NON_URL_ATTRIBUTIONS.has(result.url)) return true;
+        // Never show stylesheets. Any JS time attributed to them is dropped from the total.
+        if (stylesheetURLs.has(result.url)) return false;
+        // Only show other URLs if they spent time running JS.
+        return result.scripting + result.scriptParseCompile > 0;
+      })
       .sort((a, b) => b.total - a.total);
 
+    // Add up all the JavaScript time of shown URLs
+    const totalBootupTime = results.reduce(
+      (sum, result) => sum + result.scripting + result.scriptParseCompile, 0);
 
     // TODO: consider moving this to core gathering so you don't need to run the audit for warning
     let runWarnings;

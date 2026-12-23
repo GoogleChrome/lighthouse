@@ -11,8 +11,8 @@ import {Server} from './static-server.js';
 describe('Server', () => {
   let server;
   before(async () => {
-    server = new Server(10200);
-    await server.listen(10200, 'localhost');
+    server = new Server(0);
+    await server.listen(0, 'localhost');
   });
 
   after(async () => {

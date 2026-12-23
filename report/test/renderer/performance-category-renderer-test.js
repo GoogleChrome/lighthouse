@@ -6,9 +6,7 @@
 
 import assert from 'assert/strict';
 
-import jsdom from 'jsdom';
-
-import {createQuietConsole} from './jsdom-setup.js';
+import {createJsdom} from '../../../core/test/test-env/jsdom-setup.js';
 import {ReportUtils} from '../../renderer/report-utils.js';
 import {I18nFormatter} from '../../renderer/i18n-formatter.js';
 import {DOM} from '../../renderer/dom.js';
@@ -31,7 +29,7 @@ describe('PerfCategoryRenderer', () => {
       reportJson: null,
     });
 
-    const window = new jsdom.JSDOM(undefined, {virtualConsole: createQuietConsole()}).window;
+    const {window} = createJsdom();
     const document = window.document;
     global.HTMLElement = window.HTMLElement;
     global.CustomEvent = window.CustomEvent;
@@ -163,6 +161,19 @@ describe('PerfCategoryRenderer', () => {
     );
     const disclaimerEl = categoryDOM.querySelector('.lh-metrics__disclaimer');
     assert.ok(!disclaimerEl);
+  });
+
+  it('renders when the LHR has no category groups', () => {
+    // `categoryGroups` is absent if the config defined a performance category but no groups.
+    const ungroupedCategory = JSON.parse(JSON.stringify(category));
+    for (const auditRef of ungroupedCategory.auditRefs) {
+      delete auditRef.group;
+    }
+
+    const categoryDOM = renderer.render(ungroupedCategory, undefined);
+    assert.equal(categoryDOM.id, 'performance');
+    assert.ok(categoryDOM.querySelector('.lh-category-header'));
+    assert.equal(categoryDOM.querySelectorAll('.lh-audit-group').length, 0);
   });
 
   it('ignores hidden audits', () => {

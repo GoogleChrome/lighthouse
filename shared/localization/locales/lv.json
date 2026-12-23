@@ -299,6 +299,15 @@
   "core/audits/accessibility/form-field-multiple-labels.js | title": {
     "message": "Nevienā veidlapas laukā nav vairāku iezīmju"
   },
+  "core/audits/accessibility/frame-title-unique.js | description": {
+    "message": "Ekrāna lasītāji izmanto ietvaru nosaukumus, lai izprastu ietvaru saturu. Pārbaudiet, vai ietvariem ar vienādu nosaukumu ir vienāds mērķis. [Uzziniet vairāk par unikāliem ietvaru nosaukumiem](https://dequeuniversity.com/rules/axe/4.14/frame-title-unique)."
+  },
+  "core/audits/accessibility/frame-title-unique.js | failureTitle": {
+    "message": "Ietvariem ar vienādu nosaukumu var būt atšķirīgi mērķi"
+  },
+  "core/audits/accessibility/frame-title-unique.js | title": {
+    "message": "Ietvariem ar vienādu nosaukumu ir vienāds mērķis"
+  },
   "core/audits/accessibility/frame-title.js | description": {
     "message": "Ekrāna lasītāji izmanto ietvaru nosaukumus, lai raksturotu ietvaru saturu. [Uzziniet vairāk par ietvaru nosaukumiem](https://dequeuniversity.com/rules/axe/4.14/frame-title)."
   },
@@ -635,9 +644,6 @@
   "core/audits/agentic/ard-schema.js | itemSeverityError": {
     "message": "Kļūda"
   },
-  "core/audits/agentic/ard-schema.js | legacyDiscovery": {
-    "message": "Manifests tika atrasts tikai mantotā atrašanās vietā (`/.well-known/ai-catalog.json` vai `rel=\"ai-catalog\"`). ARD patērētājiem nav jāpārbauda šīs atrašanās vietas, tādējādi ARD patērētāji, iespējams, neatklās jūsu resursus. Nodrošiniet manifestu atrašanās vietā `/.well-known/ard.json` vai saistiet to ar atrašanās vietu `rel=\"ard\"`."
-  },
   "core/audits/agentic/ard-schema.js | sourceFetchFailed": {
     "message": "Nevarēja ielādēt norādīto ARD manifesta atrašanās vietu."
   },
@@ -648,7 +654,7 @@
     "message": "ARD manifests ir derīgs"
   },
   "core/audits/agentic/llms-txt.js | description": {
-    "message": "Ja jūsu fails llms.txt neatbilst ieteikumiem, lielie valodu modeļi, iespējams, nevarēs saprast, kā vajadzētu pārmeklēt vai izmantot apmācībai jūsu tīmekļa vietni atbilstoši jūsu vēlmēm. Failam [llms.txt](https://llmstxt.org/) ir jābūt Markdown failam, kurā ir vismaz viena H1 galvene. [Uzziniet vairāk par faila llms.txt pārbaudi](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
+    "message": "Fails [llms.txt](https://llmstxt.org/) nodrošina lielajiem valodu modeļiem jūsu vietnes kopsavilkumu Markdown formātā, ko tie var izmantot, atbildot uz jautājumiem. Failā ir jābūt vismaz vienai H1 galvenei. [Uzziniet vairāk par faila llms.txt pārbaudi](https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt)."
   },
   "core/audits/agentic/llms-txt.js | displayValueHttpBadCode": {
     "message": "Pieprasījums neizdevās; HTTP statuss: {statusCode}"
@@ -661,6 +667,9 @@
   },
   "core/audits/agentic/llms-txt.js | failureTitle": {
     "message": "Fails llms.txt neatbilst ieteikumiem"
+  },
+  "core/audits/agentic/llms-txt.js | htmlResponse": {
+    "message": "Faila llms.txt vietā tika saņemta HTML lapa. Iespējams, serveris atgrieza atkāpšanās lapu, jo trūkst faila, vai arī CDN vai robotu aizsardzības sistēma atgrieza verifikācijas lapu."
   },
   "core/audits/agentic/llms-txt.js | missingH1": {
     "message": "Failā trūkst obligātās H1 galvenes (piemēram, “# Nosaukums”)."
@@ -1230,7 +1239,7 @@
     "message": "Dokumentā nav derīga atribūta “`hreflang`”"
   },
   "core/audits/seo/hreflang.js | notFullyQualified": {
-    "message": "Relatīva “href” vērtība"
+    "message": "Atribūta “href” vērtība nedrīkst būt saistītais URL."
   },
   "core/audits/seo/hreflang.js | title": {
     "message": "Dokumentam ir derīgs atribūts “`hreflang`”"
@@ -1792,6 +1801,9 @@
   },
   "core/lib/i18n/i18n.js | documentResourceType": {
     "message": "Dokuments"
+  },
+  "core/lib/i18n/i18n.js | elementNotFound": {
+    "message": "Elements netika atrasts (iespējams, tas ir noņemts)"
   },
   "core/lib/i18n/i18n.js | firstContentfulPaintMetric": {
     "message": "First Contentful Paint"
@@ -2802,7 +2814,7 @@
     "message": "Lapas ar spraudņiem pašlaik nevar pilnīgi saglabāt kešatmiņā."
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentDiscarded": {
-    "message": "Nav definēts"
+    "message": "Lapa nevarēja tikt atjaunota no pilnīgi saglabātas kešatmiņas, jo pārlūkā Chrome lapa tika atmesta."
   },
   "node_modules/@paulirish/trace_engine/panels/application/components/BackForwardCacheStrings.js | contentFileChooser": {
     "message": "Lapas, kurās tiek izmantota saskarne FileChooser API, nevar pilnīgi saglabāt kešatmiņā."

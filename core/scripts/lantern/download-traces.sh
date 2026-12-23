@@ -20,7 +20,7 @@ if ! [[ -f lantern-data/version ]] || [[ "$VERSION" != "$(cat lantern-data/versi
   rm -rf lantern-data/
 fi
 
-if [[ -f lantern-data/site-index-plus-golden-expectations.json ]] && ! [[ "$FORCE" ]]; then
+if [[ -f lantern-data/site-index-plus-golden-expectations.json ]] && ! [[ "$FORCE" ]] && (! [[ "$FULL" ]] || [[ -f lantern-data/full ]]); then
   echo "Lantern data already detected, done."
   exit 0
 fi
@@ -30,6 +30,15 @@ mkdir -p lantern-data/ && cd lantern-data
 
 curl -f -L -o golden-lantern-traces.zip https://github.com/GoogleChrome/lighthouse/releases/download/lantern-test-data/golden-lantern-traces-$VERSION.zip
 
-unzip -q golden-lantern-traces.zip
+if [[ "$FULL" ]]; then
+  unzip -q golden-lantern-traces.zip
+  touch full
+else
+  # Only extract files read by run-on-all-assets.js and debug-url.js (~2.7 GB vs ~8.2 GB).
+  unzip -q golden-lantern-traces.zip \
+    'site-index-plus-golden-expectations.json' \
+    '*-unthrottled-trace.json' \
+    '*-unthrottled-devtoolsLog.json'
+fi
 rm golden-lantern-traces.zip
 echo $VERSION > version

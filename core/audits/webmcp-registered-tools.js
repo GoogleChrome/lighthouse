@@ -26,6 +26,8 @@ const UIStrings = {
   columnDeclarativeElement: 'Element',
   /** Label for a column in a data table; entries will be the input schema of a WebMCP tool. */
   columnInputSchema: 'Input schema',
+  /** Label for a column in a data table; entries will be the output schema of a WebMCP tool. */
+  columnOutputSchema: 'Output schema',
   /** Title for the table listing imperative WebMCP tools. */
   titleImperativeTools: 'Imperative Tools',
   /** Title for the table listing declarative WebMCP tools. */
@@ -110,6 +112,8 @@ class WebMCPRegisteredTools extends Audit {
         imperativeResults.push({
           ...item,
           source,
+          outputSchema: tool.outputSchema ?
+            JSON.stringify(tool.outputSchema, null, 2) : undefined,
         });
       }
     }
@@ -125,6 +129,11 @@ class WebMCPRegisteredTools extends Audit {
           label: str_(UIStrings.columnImperativeLocation)},
         {key: 'inputSchema', valueType: 'code', label: str_(UIStrings.columnInputSchema)},
       ];
+      // Only declared by imperative tools, and only on Chrome versions that report it.
+      if (imperativeResults.some(item => item.outputSchema)) {
+        headings.push(
+          {key: 'outputSchema', valueType: 'code', label: str_(UIStrings.columnOutputSchema)});
+      }
       const table = Audit.makeTableDetails(headings, imperativeResults);
       list.push(Audit.makeListDetailSectionItem(table, str_(UIStrings.titleImperativeTools)));
     }

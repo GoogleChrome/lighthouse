@@ -72,8 +72,6 @@ describe('Lighthouse Viewer', () => {
     viewerPage.on('pageerror', e => pageErrors.push(`${e.message} ${e.stack}`));
     viewerPage.on('console', (e) => {
       if (e.type() === 'error' || e.type() === 'warning') {
-        // TODO gotta upgrade our own stuff.
-        if (e.text().includes('Please adopt the new report API')) return;
         // Rendering a report from localhost page will attempt to display unreachable resources.
         if (e.location().url.includes('lighthouse-480x318.jpg')) return;
 

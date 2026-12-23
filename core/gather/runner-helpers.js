@@ -15,6 +15,7 @@
  * @property {LH.Gatherer.GatherMode} gatherMode
  * @property {Map<string, LH.ArbitraryEqualityMap>} computedCache
  * @property {LH.Config.Settings} settings
+ * @property {LH.Config.ResolvedConfig['audits']=} audits
  */
 
 /** @typedef {Record<string, Promise<any>>} IntermediateArtifacts */
@@ -24,7 +25,21 @@
 /** @typedef {LH.Gatherer.Context<LH.Gatherer.DependencyKey>['dependencies']} Dependencies */
 
 import log from '../lib/lighthouse-logger.js';
+import {LighthouseError} from '../lib/lh-error.js';
 import {Sentry} from '../lib/sentry.js';
+import {throwIfPageHung} from './driver/wait-for-condition.js';
+
+/** Errors that mean the page can no longer be gathered from, so remaining gatherers are skipped. */
+const FATAL_GATHER_ERROR_CODES = new Set(['PAGE_HUNG', 'TARGET_CRASHED']);
+
+/**
+ * @param {unknown} err
+ * @return {boolean}
+ */
+function mightBePageHang(err) {
+  if (err instanceof LighthouseError) return err.code === 'PROTOCOL_TIMEOUT';
+  return /** @type {any} */ (err)?.protocolError === 'Execution was terminated';
+}
 
 /**
  *
@@ -61,6 +76,41 @@ const phaseToPriorPhase = {
 };
 
 /**
+ * Finds the audits that require an artifact, so its gatherer can skip work no audit will read.
+ * Returns undefined when the gatherer must do all of its work: no audit list was given, the
+ * artifact is always gathered, the artifacts are being saved for a later run or another artifact
+ * depends on this one.
+ *
+ * @param {LH.Config.AnyArtifactDefn} artifactDefn
+ * @param {CollectPhaseArtifactOptions} options
+ * @return {string[]|undefined}
+ */
+function getAuditIdsForArtifact(artifactDefn, options) {
+  const {audits, artifactDefinitions, settings} = options;
+  if (!audits) return undefined;
+
+  // An artifact that is always gathered keeps its full output, whichever audits are in the run.
+  if (artifactDefn.alwaysGather) return undefined;
+
+  // Artifacts saved with `-G` can be audited later with different filters.
+  if (settings.gatherMode) return undefined;
+
+  const isDependency = artifactDefinitions.some(defn => {
+    return Object.values(defn.dependencies || {}).some(dep => dep.id === artifactDefn.id);
+  });
+  if (isDependency) return undefined;
+
+  return audits
+    .map(audit => audit.implementation.meta)
+    .filter(meta => {
+      /** @type {string[]} */
+      const artifactIds = [...meta.requiredArtifacts, ...(meta.__internalOptionalArtifacts || [])];
+      return artifactIds.includes(artifactDefn.id);
+    })
+    .map(meta => meta.id);
+}
+
+/**
  * Runs the gatherer methods for a particular navigation phase (startInstrumentation/getArtifact/etc).
  * All gatherer method return values are stored on the artifact state object, organized by phase.
  * This method collects required dependencies, runs the applicable gatherer methods, and saves the
@@ -83,10 +133,19 @@ async function collectPhaseArtifacts(options) {
   const priorPhase = phaseToPriorPhase[phase];
   const priorPhaseArtifacts = (priorPhase && artifactState[priorPhase]) || {};
   const isFinalPhase = phase === 'getArtifact';
+  /** @type {Promise<any> | undefined} */
+  let fatalGatherErrorPromise;
 
   for (const artifactDefn of artifactDefinitions) {
+    if (fatalGatherErrorPromise) {
+      // Reuse the already-handled rejection rather than creating new (unhandled) ones.
+      artifactState[phase][artifactDefn.id] = fatalGatherErrorPromise;
+      continue;
+    }
+
     log.verbose(`artifacts:${phase}`, artifactDefn.id);
     const gatherer = artifactDefn.gatherer.instance;
+    const auditIds = getAuditIdsForArtifact(artifactDefn, options);
 
     const priorArtifactPromise = priorPhaseArtifacts[artifactDefn.id] || Promise.resolve();
     const artifactPromise = priorArtifactPromise.then(async () => {
@@ -102,24 +161,34 @@ async function collectPhaseArtifacts(options) {
         log.time(status);
       }
 
-      const artifact = await gatherer[phase]({
-        gatherMode,
-        driver,
-        page,
-        baseArtifacts,
-        dependencies,
-        computedCache,
-        settings,
-      });
-
-      if (isFinalPhase) {
-        log.timeEnd(status);
+      try {
+        return await gatherer[phase]({
+          gatherMode,
+          driver,
+          page,
+          baseArtifacts,
+          dependencies,
+          computedCache,
+          settings,
+          __internalAuditIds: auditIds,
+        });
+      } catch (err) {
+        if (isFinalPhase && mightBePageHang(err)) {
+          log.warn(artifactDefn.id, 'Gatherer timed out. Checking if page is hung...');
+          await throwIfPageHung(driver.defaultSession, err);
+        }
+        throw err;
+      } finally {
+        if (isFinalPhase) log.timeEnd(status);
       }
-
-      return artifact;
     });
 
     await artifactPromise.catch((err) => {
+      if (isFinalPhase && err instanceof LighthouseError &&
+          FATAL_GATHER_ERROR_CODES.has(err.code)) {
+        baseArtifacts.LighthouseRunWarnings.push(err.friendlyMessage);
+        fatalGatherErrorPromise = artifactPromise;
+      }
       Sentry.captureException(err, {
         tags: {gatherer: artifactDefn.id, phase},
         level: 'error',

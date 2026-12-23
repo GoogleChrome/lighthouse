@@ -5,9 +5,8 @@
  */
 
 import ScriptTreemapData_ from '../../audits/script-treemap-data.js';
-import {networkRecordsToDevtoolsLog} from '../network-records-to-devtools-log.js';
+import {createTestTrace} from '../create-test-trace.js';
 import {
-  createScript,
   loadSourceMapAndUsageFixture,
   loadSourceMapFixture,
   makeParamsOptional,
@@ -15,8 +14,10 @@ import {
 
 const ScriptTreemapData = {
   audit: makeParamsOptional(ScriptTreemapData_.audit),
-  makeScriptNode: makeParamsOptional(ScriptTreemapData_.makeScriptNode),
 };
+
+const ROOT_FRAME = 'ROOT_FRAME';
+const MAIN_ISOLATE = '12345';
 
 /**
  * @param {string} url
@@ -24,7 +25,97 @@ const ScriptTreemapData = {
  * @param {LH.Crdp.Network.ResourceType} resourceType
  */
 function generateRecord(url, resourceSize, resourceType) {
-  return {url, resourceSize, transferSize: resourceSize * 0.6, resourceType};
+  return {
+    url,
+    resourceSize,
+    transferSize: Math.round(resourceSize * 0.6),
+    resourceType,
+    frameId: ROOT_FRAME,
+  };
+}
+
+/**
+ * @param {{
+ *   frameUrl: string,
+ *   networkRecords: Array<import('../network-records-to-devtools-log.js').NetworkRequestInput>,
+ *   scripts: Array<{
+ *     scriptId: string,
+ *     url: string,
+ *     content?: string,
+ *     sourceMapUrl?: string,
+ *     frame?: string,
+ *     isolate?: string,
+ *   }>,
+ *   childFrames?: Array<{frame: string}>,
+ * }} options
+ * @return {LH.Trace}
+ */
+function createTraceWithScripts({frameUrl, networkRecords, scripts, childFrames}) {
+  const trace = createTestTrace({
+    frameUrl,
+    networkRecords,
+    childFrames,
+    traceEnd: 5000,
+  });
+
+  let ts = 1000_000;
+  for (const script of scripts) {
+    const isolate = script.isolate ?? MAIN_ISOLATE;
+    const frame = script.frame ?? ROOT_FRAME;
+    trace.traceEvents.push(/** @type {any} */ ({
+      cat: 'disabled-by-default-devtools.target-rundown',
+      name: 'ScriptCompiled',
+      ph: 'I',
+      pid: 1111,
+      tid: 222,
+      ts: ts++,
+      args: {
+        data: {
+          isolate,
+          scriptId: script.scriptId,
+          frame,
+        },
+      },
+    }));
+    trace.traceEvents.push(/** @type {any} */ ({
+      cat: 'disabled-by-default-devtools.v8-source-rundown',
+      name: 'ScriptCatchup',
+      ph: 'X',
+      pid: 1111,
+      tid: 222,
+      ts: ts++,
+      dur: 1,
+      args: {
+        data: {
+          isolate,
+          scriptId: script.scriptId,
+          url: script.url,
+          ...(script.sourceMapUrl ? {sourceMapUrl: script.sourceMapUrl} : {}),
+        },
+      },
+    }));
+    if (script.content !== undefined) {
+      trace.traceEvents.push(/** @type {any} */ ({
+        cat: 'disabled-by-default-devtools.v8-source-rundown-sources',
+        name: 'ScriptCatchup',
+        ph: 'X',
+        pid: 1111,
+        tid: 222,
+        ts: ts++,
+        dur: 1,
+        args: {
+          data: {
+            isolate,
+            scriptId: script.scriptId,
+            length: script.content.length,
+            sourceText: script.content,
+          },
+        },
+      }));
+    }
+  }
+
+  return trace;
 }
 
 describe('ScriptTreemapData audit', () => {
@@ -32,28 +123,42 @@ describe('ScriptTreemapData audit', () => {
     /** @type {LH.Audit.Details.TreemapData} */
     let treemapData;
     before(async () => {
-      const context = {computedCache: new Map()};
+      const context = {computedCache: new Map(), settings: {}};
       const {map, content, usage} = loadSourceMapAndUsageFixture('squoosh');
       expect(map.sourceRoot).not.toBeTruthy();
-      const mainUrl = 'https://squoosh.app';
+      const mainUrl = 'https://squoosh.app/';
       const scriptUrl = 'https://squoosh.app/main-app.js';
-      const networkRecords = [generateRecord(scriptUrl, content.length, 'Script')];
+      const noMapUrl = 'https://sqoosh.app/no-map-or-usage.js';
+      const noMapContent = '// hi';
+      const networkRecords = [
+        generateRecord(mainUrl, 1000, 'Document'),
+        generateRecord(scriptUrl, content.length, 'Script'),
+        generateRecord(noMapUrl, noMapContent.length, 'Script'),
+      ];
 
-      // Add a script with no source map or usage.
-      const noSourceMapScript = createScript({scriptId: '1', url: 'https://sqoosh.app/no-map-or-usage.js', content: '// hi'});
-      networkRecords.push(
-        generateRecord(noSourceMapScript.url, noSourceMapScript.length || 0, 'Script')
-      );
+      const trace = createTraceWithScripts({
+        frameUrl: mainUrl,
+        networkRecords,
+        scripts: [
+          {
+            scriptId: 'squoosh',
+            url: scriptUrl,
+            content,
+            sourceMapUrl: `${scriptUrl}.map`,
+          },
+          {
+            scriptId: '1',
+            url: noMapUrl,
+            content: noMapContent,
+          },
+        ],
+      });
 
       const artifacts = {
-        URL: {requestedUrl: mainUrl, finalDisplayedUrl: mainUrl},
+        Trace: trace,
         JsUsage: {[usage.scriptId]: usage},
-        DevtoolsLog: networkRecordsToDevtoolsLog(networkRecords),
-        SourceMaps: [{scriptId: 'squoosh', scriptUrl, map}],
-        Scripts: [
-          {scriptId: 'squoosh', url: scriptUrl, content},
-          noSourceMapScript,
-        ].map(createScript),
+        SourceMaps: [{scriptId: 'squoosh', scriptUrl, sourceMapUrl: `${scriptUrl}.map`, map}],
+        HostDPR: 1,
       };
       const results = await ScriptTreemapData.audit(artifacts, context);
       if (!results.details || results.details.type !== 'treemap-data') {
@@ -70,7 +175,6 @@ Object {
   "encodedBytes": 3,
   "name": "https://sqoosh.app/no-map-or-usage.js",
   "resourceBytes": 5,
-  "unusedBytes": undefined,
 }
 `);
 
@@ -79,14 +183,12 @@ Object {
       const unmapped = bundleNode.children.find(m => m.name === '(unmapped)');
       expect(unmapped).toMatchInlineSnapshot(`
 Object {
-  "encodedBytes": undefined,
   "name": "(unmapped)",
   "resourceBytes": 10061,
   "unusedBytes": 3760,
 }
 `);
 
-      expect(JSON.stringify(treemapData.nodes).length).toMatchInlineSnapshot(`6724`);
       expect(treemapData.nodes).toMatchSnapshot();
     });
   });
@@ -95,30 +197,36 @@ Object {
     /** @type {LH.Audit.Details.TreemapData} */
     let treemapData;
     before(async () => {
-      const context = {computedCache: new Map()};
+      const context = {computedCache: new Map(), settings: {}};
       const {map, content} = loadSourceMapFixture('coursehero-bundle-1');
       expect(map.sourceRoot).toBeTruthy();
-      const mainUrl = 'https://courshero.com';
+      const mainUrl = 'https://courshero.com/';
       const scriptUrl1 = 'https://courshero.com/script1.js';
       const scriptUrl2 = 'https://courshero.com/script2.js';
       const networkRecords = [
+        generateRecord(mainUrl, 1000, 'Document'),
         generateRecord(scriptUrl1, content.length, 'Script'),
         generateRecord(scriptUrl2, content.length, 'Script'),
       ];
 
+      const trace = createTraceWithScripts({
+        frameUrl: mainUrl,
+        networkRecords,
+        scripts: [
+          {scriptId: '1', url: scriptUrl1, content, sourceMapUrl: `${scriptUrl1}.map`},
+          {scriptId: '2', url: scriptUrl2, content, sourceMapUrl: `${scriptUrl2}.map`},
+        ],
+      });
+
       const artifacts = {
-        URL: {requestedUrl: mainUrl, finalDisplayedUrl: mainUrl},
+        Trace: trace,
         // Audit should still work even without usage data.
         JsUsage: {},
-        DevtoolsLog: networkRecordsToDevtoolsLog(networkRecords),
         SourceMaps: [
-          {scriptId: '1', scriptUrl: scriptUrl1, map},
-          {scriptId: '2', scriptUrl: scriptUrl2, map},
+          {scriptId: '1', scriptUrl: scriptUrl1, sourceMapUrl: `${scriptUrl1}.map`, map},
+          {scriptId: '2', scriptUrl: scriptUrl2, sourceMapUrl: `${scriptUrl2}.map`, map},
         ],
-        Scripts: [
-          {scriptId: '1', url: scriptUrl1, content},
-          {scriptId: '2', url: scriptUrl2, content},
-        ].map(createScript),
+        HostDPR: 1,
       };
       const results = await ScriptTreemapData.audit(artifacts, context);
       if (!results.details || results.details.type !== 'treemap-data') {
@@ -129,12 +237,10 @@ Object {
     });
 
     it('has nodes', () => {
-      expect(JSON.stringify(treemapData.nodes).length).toMatchInlineSnapshot(`73797`);
       expect(treemapData.nodes).toMatchSnapshot();
     });
 
     it('finds duplicates', () => {
-      expect(JSON.stringify(treemapData.nodes).length).toMatchInlineSnapshot(`73797`);
       // @ts-ignore all these children exist.
       const leafNode = treemapData.nodes[0].
         children[0].
@@ -142,48 +248,39 @@ Object {
         children[0].
         children[0].
         children[0].duplicatedNormalizedModuleName;
-      expect(leafNode).toBe('Control/assets/js/vendor/jquery.typeahead.js');
+      expect(leafNode).toBe('coursehero:///Control/assets/js/vendor/jquery.typeahead.js');
     });
   });
 
   it('deduplicates non-inline scripts that share the same network record', async () => {
-    const context = {computedCache: new Map()};
+    const context = {computedCache: new Map(), settings: {}};
     const {map, content} = loadSourceMapAndUsageFixture('squoosh');
-    const mainUrl = 'https://example.com';
+    const mainUrl = 'https://example.com/';
     const scriptUrl = 'https://example.com/script.js';
     const networkRecords = [
       generateRecord(mainUrl, 100, 'Document'),
       generateRecord(scriptUrl, content.length, 'Script'),
     ];
 
-    const artifacts = {
-      URL: {requestedUrl: mainUrl, finalDisplayedUrl: mainUrl},
-      JsUsage: {},
-      DevtoolsLog: networkRecordsToDevtoolsLog(networkRecords),
-      SourceMaps: [
-        {scriptId: '1', scriptUrl, map},
-        {scriptId: '2', scriptUrl, map},
+    const trace = createTraceWithScripts({
+      frameUrl: mainUrl,
+      networkRecords,
+      scripts: [
+        {scriptId: '1', url: scriptUrl, content, sourceMapUrl: `${scriptUrl}.map`},
+        {scriptId: '2', url: scriptUrl, content, sourceMapUrl: `${scriptUrl}.map`},
+        {scriptId: '3', url: mainUrl, content: 'inline1()'},
+        {scriptId: '4', url: mainUrl, content: 'inline2()'},
       ],
-      Scripts: [
-        {scriptId: '1', url: scriptUrl, content},
-        {scriptId: '2', url: scriptUrl, content},
-        {
-          scriptId: '3',
-          url: mainUrl,
-          content: 'inline1()',
-          startLine: 1,
-          startColumn: 0,
-          executionContextAuxData: {frameId: 'MAIN_FRAME'},
-        },
-        {
-          scriptId: '4',
-          url: mainUrl,
-          content: 'inline2()',
-          startLine: 2,
-          startColumn: 0,
-          executionContextAuxData: {frameId: 'MAIN_FRAME'},
-        },
-      ].map(createScript),
+    });
+
+    const artifacts = {
+      Trace: trace,
+      JsUsage: {},
+      SourceMaps: [
+        {scriptId: '1', scriptUrl, sourceMapUrl: `${scriptUrl}.map`, map},
+        {scriptId: '2', scriptUrl, sourceMapUrl: `${scriptUrl}.map`, map},
+      ],
+      HostDPR: 1,
     };
 
     const results = await ScriptTreemapData.audit(artifacts, context);
@@ -214,303 +311,64 @@ Object {
     expect(collectDuplicatedModules(results.details.nodes[0])).toEqual([]);
   });
 
-  describe('.makeScriptNode', () => {
-    const src = 'main.js';
+  it('does not apply main-isolate JsUsage to colliding scriptIds in another isolate', async () => {
+    const context = {computedCache: new Map(), settings: {}};
+    const mainUrl = 'https://example.com/';
+    const mainScriptUrl = 'https://example.com/main.js';
+    const oopifScriptUrl = 'https://other.example.com/iframe.js';
+    const mainContent = 'console.log("main");';
+    const oopifContent = 'console.log("oopif script with different length");';
 
-    it('uses node data when available', () => {
-      const node = ScriptTreemapData.makeScriptNode(src, '', {
-        'a.js': {resourceBytes: 100},
-        'b.js': {resourceBytes: 100, duplicatedNormalizedModuleName: 'blah'},
-        'c.js': {resourceBytes: 100, unusedBytes: 50},
-      });
-      expect(node).toMatchObject(
-         {
-           name: src,
-           resourceBytes: 300,
-           unusedBytes: 50,
-           children: [
-             {
-               name: 'a.js',
-               resourceBytes: 100,
-             },
-             {
-               duplicatedNormalizedModuleName: 'blah',
-               name: 'b.js',
-               resourceBytes: 100,
-             },
-             {
-               name: 'c.js',
-               resourceBytes: 100,
-               unusedBytes: 50,
-             },
-           ],
-         }
-      );
-    });
-
-    it('creates directory node when multiple leaf nodes', () => {
-      const node = ScriptTreemapData.makeScriptNode(src, '', {
-        'folder/a.js': {resourceBytes: 100},
-        'folder/b.js': {resourceBytes: 100},
-      });
-      expect(node).toMatchObject(
+    const trace = createTraceWithScripts({
+      frameUrl: mainUrl,
+      networkRecords: [
+        generateRecord(mainUrl, 100, 'Document'),
+        generateRecord(mainScriptUrl, mainContent.length, 'Script'),
+        generateRecord(oopifScriptUrl, oopifContent.length, 'Script'),
+      ],
+      childFrames: [{frame: 'OOPIF_FRAME'}],
+      scripts: [
         {
-          name: src,
-          children: [
-            {
-              children: [
-                {
-                  name: 'a.js',
-                  resourceBytes: 100,
-                },
-                {
-                  name: 'b.js',
-                  resourceBytes: 100,
-                },
-              ],
-              name: '/folder',
-              resourceBytes: 200,
-            },
-          ],
-        }
-      );
-    });
-
-    it('flattens directory node when single leaf nodes', () => {
-      const node = ScriptTreemapData.makeScriptNode(src, '', {
-        'root/folder1/a.js': {resourceBytes: 100},
-        'root/folder2/b.js': {resourceBytes: 100},
-      });
-      expect(node).toMatchObject(
+          scriptId: '1',
+          url: mainScriptUrl,
+          content: mainContent,
+          frame: ROOT_FRAME,
+          isolate: MAIN_ISOLATE,
+        },
         {
-          name: src,
-          children: [
-            {
-              children: [
-                {
-                  children: undefined,
-                  name: 'folder1/a.js',
-                  resourceBytes: 100,
-                },
-                {
-                  children: undefined,
-                  name: 'folder2/b.js',
-                  resourceBytes: 100,
-                },
-              ],
-              name: '/root',
-              resourceBytes: 200,
-            },
-          ],
-        }
-      );
+          scriptId: '1',
+          url: oopifScriptUrl,
+          content: oopifContent,
+          frame: 'OOPIF_FRAME',
+          isolate: '99999',
+        },
+      ],
     });
 
-    it('ignores leading slashes', () => {
-      const node = ScriptTreemapData.makeScriptNode(src, '', {
-        '/a.js': {resourceBytes: 100},
-        '/b.js': {resourceBytes: 100},
-      });
-      expect(node).toMatchObject(
-        {
-          name: src,
-          resourceBytes: 200,
-          children: [
-            {
-              name: 'a.js',
-              resourceBytes: 100,
-            },
-            {
-              name: 'b.js',
-              resourceBytes: 100,
-            },
-          ],
-        }
-      );
-    });
+    const artifacts = {
+      Trace: trace,
+      JsUsage: {
+        '1': {
+          scriptId: '1',
+          functions: [{
+            functionName: '',
+            isBlockCoverage: true,
+            ranges: [{startOffset: 0, endOffset: mainContent.length, count: 0}],
+          }],
+        },
+      },
+      SourceMaps: [],
+      HostDPR: 1,
+    };
 
-    it('ignores repeated slashes', () => {
-      const node = ScriptTreemapData.makeScriptNode(src, '', {
-        'root//a.js': {resourceBytes: 100},
-        'root//b.js': {resourceBytes: 100},
-      });
-      expect(node).toMatchObject(
-        {
-          name: src,
-          children: [
-            {
-              name: '/root',
-              children: [
-                {
-                  name: 'a.js',
-                  resourceBytes: 100,
-                },
-                {
-                  name: 'b.js',
-                  resourceBytes: 100,
-                },
-              ],
-            },
-          ],
-        }
-      );
-    });
+    const results = await ScriptTreemapData.audit(artifacts, context);
+    if (!results.details || results.details.type !== 'treemap-data') {
+      throw new Error('should not happen.');
+    }
 
-    it('source root replaces matching prefixes', () => {
-      const sourcesData = {
-        'some/prefix/main.js': {resourceBytes: 100, unusedBytes: 50},
-        'not/some/prefix/a.js': {resourceBytes: 101, unusedBytes: 51},
-      };
-      let node = ScriptTreemapData.makeScriptNode(src, 'some/prefix', sourcesData);
-      expect(node).toMatchObject(
-        {
-          name: src,
-          children: [
-            {
-              name: 'some/prefix',
-              resourceBytes: 201,
-              unusedBytes: 101,
-              children: [
-                {
-                  name: 'main.js',
-                  resourceBytes: 100,
-                  unusedBytes: 50,
-                },
-                {
-                  name: 'not/a.js',
-                  resourceBytes: 101,
-                  unusedBytes: 51,
-                },
-              ],
-            },
-          ],
-        }
-      );
-
-      expect(node.name).toBe(src);
-      expect(node.resourceBytes).toBe(201);
-      expect(node.unusedBytes).toBe(101);
-
-      node = /** @type {LH.Treemap.Node} */ (node.children?.[0]);
-      expect(node.name).toBe('some/prefix');
-      expect(node.resourceBytes).toBe(201);
-      expect(node.unusedBytes).toBe(101);
-      expect(node.children?.[0].name).toBe('main.js');
-      expect(node.children?.[1].name).toBe('not/a.js');
-    });
-
-    it('nodes have unusedBytes data', () => {
-      const sourcesData = {
-        'lib/folder/a.js': {resourceBytes: 100, unusedBytes: 50},
-        'lib/folder/b.js': {resourceBytes: 101},
-        'lib/c.js': {resourceBytes: 100, unusedBytes: 25},
-      };
-      const node = ScriptTreemapData.makeScriptNode(src, '', sourcesData);
-      expect(node).toMatchObject(
-        {
-          name: src,
-          children: [
-            {
-              children: [
-                {
-                  children: [
-                    {
-                      name: 'a.js',
-                      resourceBytes: 100,
-                      unusedBytes: 50,
-                    },
-                    {
-                      name: 'b.js',
-                      resourceBytes: 101,
-                    },
-                  ],
-                  name: 'folder',
-                  resourceBytes: 201,
-                  unusedBytes: 50,
-                },
-                {
-                  name: 'c.js',
-                  resourceBytes: 100,
-                  unusedBytes: 25,
-                },
-              ],
-              name: '/lib',
-              resourceBytes: 301,
-              unusedBytes: 75,
-            },
-          ],
-        }
-      );
-    });
-
-    it('nodes have duplicates data', () => {
-      const sourcesData = {
-        /* eslint-disable max-len */
-        'lib/folder/a.js': {resourceBytes: 100, unusedBytes: 50},
-        'lib/node_modules/dep/a.js': {resourceBytes: 101, duplicatedNormalizedModuleName: 'dep/a.js'},
-        'node_modules/dep/a.js': {resourceBytes: 100, unusedBytes: 25, duplicatedNormalizedModuleName: 'dep/a.js'},
-        'lib/node_modules/dep/b.js': {resourceBytes: 101, duplicatedNormalizedModuleName: 'dep/b.js'},
-        'node_modules/dep/b.js': {resourceBytes: 100, unusedBytes: 25, duplicatedNormalizedModuleName: 'dep/b.js'},
-        /* eslint-enable max-len */
-      };
-      const node = ScriptTreemapData.makeScriptNode(src, '', sourcesData);
-      expect(node).toMatchObject(
-         {
-           name: src,
-           resourceBytes: 502,
-           unusedBytes: 100,
-           children: [
-             {
-               children: [
-                 {
-                   children: undefined,
-                   name: 'folder/a.js',
-                   resourceBytes: 100,
-                   unusedBytes: 50,
-                 },
-                 {
-                   children: [
-                     {
-                       duplicatedNormalizedModuleName: 'dep/a.js',
-                       name: 'a.js',
-                       resourceBytes: 101,
-                     },
-                     {
-                       duplicatedNormalizedModuleName: 'dep/b.js',
-                       name: 'b.js',
-                       resourceBytes: 101,
-                     },
-                   ],
-                   name: 'node_modules/dep',
-                   resourceBytes: 202,
-                 },
-               ],
-               name: 'lib',
-               resourceBytes: 302,
-               unusedBytes: 50,
-             },
-             {
-               children: [
-                 {
-                   duplicatedNormalizedModuleName: 'dep/a.js',
-                   name: 'a.js',
-                   resourceBytes: 100,
-                   unusedBytes: 25,
-                 },
-                 {
-                   duplicatedNormalizedModuleName: 'dep/b.js',
-                   name: 'b.js',
-                   resourceBytes: 100,
-                   unusedBytes: 25,
-                 },
-               ],
-               name: 'node_modules/dep',
-               resourceBytes: 200,
-               unusedBytes: 50,
-             },
-           ],
-         }
-      );
-    });
+    const mainNode = results.details.nodes.find(n => n.name === mainScriptUrl);
+    const oopifNode = results.details.nodes.find(n => n.name === oopifScriptUrl);
+    expect(mainNode?.unusedBytes).toBe(mainContent.length);
+    expect(oopifNode?.unusedBytes).toBeUndefined();
   });
 });

@@ -115,6 +115,159 @@ describe('#getNetworkError', () => {
     expect(error.friendlyMessage).toBeDisplayString(/^Lighthouse was unable to reliably load.*500/);
   });
 
+  it('uses standard message for plain 403 without WAF headers', () => {
+    const mainRecord = makeNetworkRequest();
+    mainRecord.url = 'http://the-page.com';
+    mainRecord.statusCode = 403;
+    mainRecord.responseHeaders = [
+      {name: 'Server', value: 'nginx'},
+      {name: 'Content-Type', value: 'text/html'},
+    ];
+    const error = getAndExpectError(mainRecord);
+    expect(error.message).toEqual('ERRORED_DOCUMENT_REQUEST');
+    expect(error.code).toEqual('ERRORED_DOCUMENT_REQUEST');
+    expect(error.friendlyMessage).toBeDisplayString(
+      /Make sure you are testing the correct URL.*Status code: 403/
+    );
+  });
+
+  it('uses standard message for 403 with empty responseHeaders', () => {
+    const mainRecord = makeNetworkRequest();
+    mainRecord.url = 'http://the-page.com';
+    mainRecord.statusCode = 403;
+    const error = getAndExpectError(mainRecord);
+    expect(error.code).toEqual('ERRORED_DOCUMENT_REQUEST');
+    expect(error.friendlyMessage).toBeDisplayString(
+      /Make sure you are testing the correct URL.*Status code: 403/
+    );
+  });
+
+  it('uses standard message for 403 with server: cloudflare but without cf-ray', () => {
+    const mainRecord = makeNetworkRequest();
+    mainRecord.url = 'http://the-page.com';
+    mainRecord.statusCode = 403;
+    mainRecord.responseHeaders = [{name: 'Server', value: 'cloudflare'}];
+    const error = getAndExpectError(mainRecord);
+    expect(error.code).toEqual('ERRORED_DOCUMENT_REQUEST');
+    expect(error.friendlyMessage).toBeDisplayString(
+      /Make sure you are testing the correct URL.*Status code: 403/
+    );
+  });
+
+  it('uses standard message for 404 and 500 even when WAF headers are present', () => {
+    for (const statusCode of [404, 500]) {
+      const mainRecord = makeNetworkRequest();
+      mainRecord.url = 'http://the-page.com';
+      mainRecord.statusCode = statusCode;
+      mainRecord.responseHeaders = [
+        {name: 'Server', value: 'cloudflare'},
+        {name: 'CF-Ray', value: '123456-SJC'},
+        {name: 'cf-mitigated', value: 'challenge'},
+      ];
+      const error = getAndExpectError(mainRecord);
+      expect(error.code).toEqual('ERRORED_DOCUMENT_REQUEST');
+      expect(error.friendlyMessage).toBeDisplayString(
+        new RegExp(`Make sure you are testing the correct URL.*Status code: ${statusCode}`)
+      );
+    }
+  });
+
+  describe('WAF / bot-protection and rate-limit detection', () => {
+    const wafHeaderCases = [
+      {
+        name: 'Cloudflare cf-mitigated challenge',
+        headers: [{name: 'CF-Mitigated', value: 'Challenge'}],
+      },
+      {
+        name: 'Cloudflare server + cf-ray',
+        headers: [
+          {name: 'Server', value: 'cloudflare'},
+          {name: 'CF-RAY', value: '8a1b2c3d4e5f-SJC'},
+        ],
+      },
+      {
+        name: 'Akamai akamai-grn',
+        headers: [{name: 'Akamai-GRN', value: '0.a1b2c3d4.1700000000.12345'}],
+      },
+      {
+        name: 'Akamai AkamaiGHost server',
+        headers: [{name: 'server', value: 'AkamaiGHost'}],
+      },
+      {
+        name: 'AWS WAF x-amzn-waf-action',
+        headers: [{name: 'x-amzn-waf-action', value: 'challenge'}],
+      },
+      {
+        name: 'AWS WAF x-amzn-errortype',
+        headers: [{name: 'X-Amzn-ErrorType', value: 'AccessDeniedException'}],
+      },
+      {
+        name: 'DataDome x-datadome',
+        headers: [{name: 'X-DataDome', value: 'protected'}],
+      },
+      {
+        name: 'DataDome x-dd-b',
+        headers: [{name: 'x-dd-b', value: '1'}],
+      },
+      {
+        name: 'Imperva x-iinfo',
+        headers: [{name: 'X-Iinfo', value: '10-123456-0'}],
+      },
+      {
+        name: 'Imperva x-cdn',
+        headers: [{name: 'X-CDN', value: 'Imperva'}],
+      },
+      {
+        name: 'Incapsula x-cdn',
+        headers: [{name: 'x-cdn', value: 'Incapsula'}],
+      },
+      {
+        name: 'CloudFront x-cache error',
+        headers: [{name: 'X-Cache', value: 'Error from cloudfront'}],
+      },
+    ];
+
+    for (const {name, headers} of wafHeaderCases) {
+      it(`reports bot protection for 403 with ${name}`, () => {
+        const mainRecord = makeNetworkRequest();
+        mainRecord.url = 'http://the-page.com';
+        mainRecord.statusCode = 403;
+        mainRecord.responseHeaders = headers;
+        const error = getAndExpectError(mainRecord);
+        expect(error.message).toEqual('ERRORED_DOCUMENT_REQUEST');
+        expect(error.code).toEqual('ERRORED_DOCUMENT_REQUEST');
+        expect(error.friendlyMessage).toBeDisplayString(
+          /bot protection, a firewall \(WAF\), or rate limiting.*Status code: 403/
+        );
+      });
+    }
+
+    it('reports bot protection / rate limiting for 429 with retry-after', () => {
+      const mainRecord = makeNetworkRequest();
+      mainRecord.url = 'http://the-page.com';
+      mainRecord.statusCode = 429;
+      mainRecord.responseHeaders = [{name: 'Retry-After', value: '60'}];
+      const error = getAndExpectError(mainRecord);
+      expect(error.message).toEqual('ERRORED_DOCUMENT_REQUEST');
+      expect(error.code).toEqual('ERRORED_DOCUMENT_REQUEST');
+      expect(error.friendlyMessage).toBeDisplayString(
+        /bot protection, a firewall \(WAF\), or rate limiting.*Status code: 429/
+      );
+    });
+
+    it('reports bot protection / rate limiting for generic 429 without headers', () => {
+      const mainRecord = makeNetworkRequest();
+      mainRecord.url = 'http://the-page.com';
+      mainRecord.statusCode = 429;
+      const error = getAndExpectError(mainRecord);
+      expect(error.message).toEqual('ERRORED_DOCUMENT_REQUEST');
+      expect(error.code).toEqual('ERRORED_DOCUMENT_REQUEST');
+      expect(error.friendlyMessage).toBeDisplayString(
+        /bot protection, a firewall \(WAF\), or rate limiting.*Status code: 429/
+      );
+    });
+  });
+
   it('fails when page domain doesn\'t resolve', () => {
     const url = 'http://the-page.com';
     const mainRecord = makeNetworkRequest();

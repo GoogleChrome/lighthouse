@@ -352,8 +352,11 @@ function generateThirdPartyNotices({metafile, sources, inlinedFilesByImporter, d
     })
     .join(divider);
 
+  const noticesContent = stringifiedDependencies.endsWith('\n') ?
+    stringifiedDependencies :
+    `${stringifiedDependencies}\n`;
   fs.writeFileSync(
-    path.join(distDir, 'LIGHTHOUSE_MCP_BUNDLE_THIRD_PARTY_NOTICES'), stringifiedDependencies);
+    path.join(distDir, 'LIGHTHOUSE_MCP_BUNDLE_THIRD_PARTY_NOTICES'), noticesContent);
 }
 
 /**

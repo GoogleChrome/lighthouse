@@ -37,7 +37,7 @@ jobs:
         persist-credentials: false
 
     - name: Use Node.js ${{ matrix.node }}
-      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ matrix.node }}
         cache: 'yarn'
@@ -103,13 +103,14 @@ jobs:
         persist-credentials: false
 
     - name: Use Node.js 22.19
-      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: '22.19'
         cache: 'yarn'
 
     - run: yarn install --frozen-lockfile --network-timeout 1000000
     - run: yarn build-report
+    - run: yarn i18n:collect-strings
 
     - run: yarn unit-cli
     - run: yarn diff:sample-json

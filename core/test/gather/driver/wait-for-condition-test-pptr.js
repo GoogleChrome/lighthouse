@@ -50,7 +50,61 @@ describe('waitForFullyLoaded (real Chrome)', function() {
   let driver;
 
   before(async () => {
+    const svgImage = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">' +
+      '<rect width="200" height="200" fill="green"/></svg>';
+
     server = http.createServer((req, res) => {
+      if (req.url === '/slow-api') {
+        setTimeout(() => {
+          res.writeHead(200, {'Content-Type': 'text/plain; charset=utf-8'});
+          res.end('ok');
+        }, 3000);
+        return;
+      }
+      if (req.url === '/slow-img.svg') {
+        setTimeout(() => {
+          res.writeHead(200, {'Content-Type': 'image/svg+xml'});
+          res.end(svgImage);
+        }, 3000);
+        return;
+      }
+      if (req.url?.startsWith('/beacon')) {
+        res.writeHead(200, {'Content-Type': 'text/plain; charset=utf-8'});
+        res.end('ok');
+        return;
+      }
+      if (req.url === '/periodic-beacons') {
+        res.writeHead(200, {'Content-Type': 'text/html'});
+        res.end(`<!doctype html>
+          <h1>Periodic Beacons Page</h1>
+          <script>
+            window.__beaconCount = 0;
+            setInterval(() => {
+              fetch('/beacon?n=' + (++window.__beaconCount));
+            }, 2500);
+          </script>`);
+        return;
+      }
+      if (req.url === '/delayed-lcp') {
+        res.writeHead(200, {'Content-Type': 'text/html'});
+        res.end(`<!doctype html>
+          <h1>Delayed LCP page</h1>
+          <script>
+            window.__imageLoaded = false;
+            window.__imageLoadedTime = 0;
+            fetch('/slow-api').then(r => r.text()).then(() => {
+              const img = document.createElement('img');
+              img.onload = () => {
+                window.__imageLoaded = true;
+                window.__imageLoadedTime = Date.now();
+              };
+              img.src = '/slow-img.svg';
+              document.body.append(img);
+            });
+          </script>`);
+        return;
+      }
+
       res.writeHead(200, {'Content-Type': 'text/html'});
       res.end(`<!doctype html><h1>Long Task Page</h1><script>
         window.addEventListener('load', () => {
@@ -67,13 +121,20 @@ describe('waitForFullyLoaded (real Chrome)', function() {
       executablePath: getChromePath(),
       ignoreDefaultArgs: ['--enable-automation'],
     });
+  });
+
+  beforeEach(async () => {
     page = await browser.newPage();
     driver = new Driver(page);
     await driver.connect();
   });
 
-  after(async () => {
+  afterEach(async () => {
     await driver.disconnect();
+    await page.close();
+  });
+
+  after(async () => {
     await browser.close();
     await new Promise(resolve => server.close(() => resolve(undefined)));
   });
@@ -97,5 +158,59 @@ describe('waitForFullyLoaded (real Chrome)', function() {
     expect(checks.length).toBeGreaterThanOrEqual(2);
     expect(checks[0]).toBeGreaterThan(200);
     expect(checks[0]).toBeLessThan(1800);
+  });
+
+  it('waits for chained fetch -> img (delayed LCP) and settles ~1s after image', async () => {
+    const {port} = /** @type {import('node:net').AddressInfo} */ (server.address());
+
+    const start = performance.now();
+    await gotoURL(driver, `http://127.0.0.1:${port}/delayed-lcp`, {
+      waitUntil: ['fcp', 'load'],
+      throttlingMethod: 'provided',
+      pauseAfterFcpMs: 2000,
+      pauseAfterLoadMs: 2000,
+      networkQuietThresholdMs: 5250,
+      cpuQuietThresholdMs: 1500,
+    });
+    const finishTime = Date.now();
+    const elapsed = performance.now() - start;
+
+    const {imageLoaded, imageLoadedTime} = await page.evaluate(() => ({
+      imageLoaded: Boolean(/** @type {any} */ (globalThis).__imageLoaded),
+      imageLoadedTime: Number(/** @type {any} */ (globalThis).__imageLoadedTime),
+    }));
+    expect(imageLoaded).toBe(true);
+    expect(imageLoadedTime).toBeGreaterThan(0);
+
+    // 3s fetch + 3s unsized image = ~6s (past 5.25s networkQuietThresholdMs), plus 1s bounded
+    // critical quiet + ~150ms CPU check = ~7.2s (vs ~11.4s without the 1s critical cap).
+    expect(elapsed).toBeGreaterThanOrEqual(7000);
+    expect(finishTime - imageLoadedTime).toBeLessThan(4000);
+    expect(elapsed).toBeLessThan(15000);
+  });
+
+  it('settles promptly with periodic High-priority beacons in observed mode', async () => {
+    const {port} = /** @type {import('node:net').AddressInfo} */ (server.address());
+
+    const start = performance.now();
+    const {warnings} = await gotoURL(driver, `http://127.0.0.1:${port}/periodic-beacons`, {
+      waitUntil: ['fcp', 'load'],
+      throttlingMethod: 'provided',
+      pauseAfterFcpMs: 5250,
+      pauseAfterLoadMs: 5250,
+      networkQuietThresholdMs: 5250,
+      cpuQuietThresholdMs: 5250,
+      maxWaitForLoad: 15000,
+    });
+    const elapsed = performance.now() - start;
+
+    const beaconCount = await page.evaluate(
+      () => Number(/** @type {any} */ (globalThis).__beaconCount)
+    );
+    // Beacons fire every 2.5s, which would reset a 5.25s critical-idle timer until maxWaitForLoad.
+    // With the 1s bounded critical quiet threshold, navigation settles shortly after 5.25s.
+    expect(beaconCount).toBeGreaterThanOrEqual(2);
+    expect(warnings).toEqual([]);
+    expect(elapsed).toBeLessThan(12000);
   });
 });

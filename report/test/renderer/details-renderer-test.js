@@ -6,9 +6,9 @@
 
 import assert from 'assert/strict';
 
-import jsdom from 'jsdom';
 import * as jestMock from 'jest-mock';
 
+import {createJsdom} from '../../../core/test/test-env/jsdom-setup.js';
 import {DOM} from '../../renderer/dom.js';
 import {I18nFormatter} from '../../renderer/i18n-formatter.js';
 import {DetailsRenderer} from '../../renderer/details-renderer.js';
@@ -18,7 +18,7 @@ describe('DetailsRenderer', () => {
   let renderer;
 
   function createRenderer(options) {
-    const {document} = new jsdom.JSDOM().window;
+    const {document} = createJsdom().window;
     const dom = new DOM(document);
     renderer = new DetailsRenderer(dom, options);
   }
@@ -148,6 +148,27 @@ describe('DetailsRenderer', () => {
       assert.equal(el.querySelectorAll('td')[0].textContent, '1.21\xa0KiB');
       assert.equal(el.querySelectorAll('td')[1].textContent, '1,200');
       assert.equal(el.querySelectorAll('td')[2].textContent, '1,235\xa0ms');
+    });
+
+    it('distinguishes tiny layout shifts from zero', () => {
+      const el = renderer.render({
+        type: 'table',
+        headings: [{key: 'score', valueType: 'numeric', granularity: 0.001}],
+        items: [0, 0.00001, 0.000499, 0.0005, 0.0008, 0.1236].map(score => ({score})),
+      });
+
+      assert.deepEqual([...el.querySelectorAll('td')].map(cell => cell.textContent),
+          ['0.000', '<0.001', '<0.001', '0.001', '0.001', '0.124']);
+    });
+
+    it('does not mark small values in coarse numeric columns', () => {
+      const el = renderer.render({
+        type: 'table',
+        headings: [{key: 'count', valueType: 'numeric', granularity: 1}],
+        items: [{count: 0.2}],
+      });
+
+      assert.equal(el.querySelector('td').textContent, '0');
     });
 
     it('renders critical request chains', () => {

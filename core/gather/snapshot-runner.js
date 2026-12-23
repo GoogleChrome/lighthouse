@@ -49,6 +49,7 @@ async function snapshotGather(page, options = {}) {
       artifactState,
       computedCache,
       settings: resolvedConfig.settings,
+      audits: resolvedConfig.audits,
     });
 
     await driver.disconnect();

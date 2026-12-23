@@ -6,8 +6,7 @@
 
 import assert from 'assert/strict';
 
-import jsdom from 'jsdom';
-
+import {createJsdom} from '../test-env/jsdom-setup.js';
 import {pageFunctions} from '../../lib/page-functions.js';
 
 /* global document */
@@ -16,7 +15,7 @@ describe('Page Functions', () => {
   const url = 'http://www.example.com';
 
   before(async () => {
-    const {document, ShadowRoot, Node, HTMLElement} = new jsdom.JSDOM('', {url}).window;
+    const {document, ShadowRoot, Node, HTMLElement} = createJsdom('', {url}).window;
     global.ShadowRoot = ShadowRoot;
     global.Node = Node;
     global.HTMLElement = HTMLElement;
