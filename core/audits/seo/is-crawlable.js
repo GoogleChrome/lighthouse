@@ -24,6 +24,13 @@ const BLOCKLIST = new Set([
 ]);
 const ROBOTS_HEADER = 'x-robots-tag';
 const UNAVAILABLE_AFTER = 'unavailable_after';
+// Directives with a value after a colon, which look like a user agent prefix in a header.
+const DIRECTIVES_WITH_VALUE = new Set([
+  UNAVAILABLE_AFTER,
+  'max-snippet',
+  'max-image-preview',
+  'max-video-preview',
+]);
 
 const UIStrings = {
   /** Title of a Lighthouse audit that provides detail on if search-engine crawlers are blocked from indexing the page. This title is shown when the page is not blocked from indexing and can be crawled. */
@@ -76,8 +83,8 @@ function getUserAgentFromHeaderDirectives(directives) {
   const parts = directives.match(/^([^,:]+):/);
 
   // Check if directives are prefixed with `googlebot:`, `googlebot-news:`, `otherbot:`, etc.
-  // but ignore `unavailable_after:` which is a valid directive
-  if (!!parts && parts[1].toLowerCase() !== UNAVAILABLE_AFTER) {
+  // but ignore `unavailable_after:`, `max-snippet:`, etc. which are valid directives
+  if (!!parts && !DIRECTIVES_WITH_VALUE.has(parts[1].toLowerCase())) {
     return parts[1];
   }
 }

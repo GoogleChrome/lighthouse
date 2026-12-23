@@ -112,6 +112,15 @@ describe('SEO: Is page crawlable audit', () => {
       [
         {name: 'x-robots-tag', value: 'all, unavailable_after: 25-Jun-2010 15:00:00 PST'},
       ],
+      [
+        {name: 'x-robots-tag', value: 'max-snippet:-1, noindex'},
+      ],
+      [
+        {name: 'x-robots-tag', value: 'Max-Image-Preview: large, noindex'},
+      ],
+      [
+        {name: 'x-robots-tag', value: 'max-video-preview: -1, none'},
+      ],
     ];
 
     const allRuns = robotsHeaders.map(headers => {
@@ -146,6 +155,7 @@ describe('SEO: Is page crawlable audit', () => {
       responseHeaders: [
         {name: 'X-Robots-Tag', value: 'all, nofollow'},
         {name: 'X-Robots-Tag', value: 'unavailable_after: 25 Jun 2045 15:00:00 PST'},
+        {name: 'X-Robots-Tag', value: 'max-image-preview: none'},
       ],
     };
     const devtoolsLog = networkRecordsToDevtoolsLog([mainResource]);
