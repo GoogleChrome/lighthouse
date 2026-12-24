@@ -237,9 +237,9 @@ async function _navigation(navigationContext) {
 }
 
 /**
- * @param {{requestedUrl?: string, driver: Driver, resolvedConfig: LH.Config.ResolvedConfig, lhBrowser?: LH.Puppeteer.Browser, lhPage?: LH.Puppeteer.Page}} args
+ * @param {{requestedUrl?: string, driver: Driver, resolvedConfig: LH.Config.ResolvedConfig}} args
  */
-async function _cleanup({requestedUrl, driver, resolvedConfig, lhBrowser, lhPage}) {
+async function _cleanup({requestedUrl, driver, resolvedConfig}) {
   const didResetStorage = !resolvedConfig.settings.disableStorageReset && requestedUrl;
   if (didResetStorage) {
     await storage.clearDataForOrigin(driver.defaultSession,
@@ -249,10 +249,6 @@ async function _cleanup({requestedUrl, driver, resolvedConfig, lhBrowser, lhPage
   }
 
   await driver.disconnect();
-
-  // If Lighthouse started the Puppeteer instance then we are responsible for closing it.
-  await lhPage?.close();
-  await lhBrowser?.disconnect();
 }
 
 /**
@@ -272,13 +268,13 @@ async function navigationGather(page, requestor, options = {}) {
 
   const runnerOptions = {resolvedConfig, computedCache};
 
+  /** @type {LH.Puppeteer.Browser|undefined} */
+  let lhBrowser;
+  /** @type {LH.Puppeteer.Page|undefined} */
+  let lhPage;
+
   const gatherFn = async () => {
     const normalizedRequestor = isCallback ? requestor : UrlUtils.normalizeUrl(requestor);
-
-    /** @type {LH.Puppeteer.Browser|undefined} */
-    let lhBrowser = undefined;
-    /** @type {LH.Puppeteer.Page|undefined} */
-    let lhPage = undefined;
 
     // For navigation mode, we shouldn't connect to a browser in audit mode,
     // therefore we connect to the browser in the gatherFn callback.
@@ -292,8 +288,6 @@ async function navigationGather(page, requestor, options = {}) {
     const driver = new Driver(page);
     const context = {
       driver,
-      lhBrowser,
-      lhPage,
       page,
       resolvedConfig,
       requestor: normalizedRequestor,
@@ -308,8 +302,16 @@ async function navigationGather(page, requestor, options = {}) {
 
     return finalizeArtifacts(baseArtifacts, artifacts);
   };
-  const artifacts = await Runner.gather(gatherFn, runnerOptions);
-  return {artifacts, runnerOptions};
+
+  try {
+    const artifacts = await Runner.gather(gatherFn, runnerOptions);
+    return {artifacts, runnerOptions};
+  } finally {
+    // If Lighthouse started the Puppeteer instance then we are responsible for closing it.
+    // The page may already be gone, which should not hide the original error.
+    await lhPage?.close().catch(() => {});
+    await lhBrowser?.disconnect();
+  }
 }
 
 export {

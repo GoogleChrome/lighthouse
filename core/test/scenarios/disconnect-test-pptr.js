@@ -68,4 +68,17 @@ describe('Disconnect', function() {
     expect(debugMessages.length).toBeGreaterThan(0); // make sure we observed the request
     expect(failedMessages).toHaveLength(0); // should NOT be blocked (driver disconnected)
   });
+
+  it('should close the page it opened when the run fails', async () => {
+    const pagesBefore = await state.browser.pages();
+
+    const resultPromise = api.default(`${state.serverBaseUrl}/onclick.html`, {
+      port: Number(new URL(state.browser.wsEndpoint()).port),
+      // @ts-expect-error - Chrome rejects header values that are not strings.
+      extraHeaders: {'x-test': 1},
+    });
+
+    await expect(resultPromise).rejects.toThrow('Invalid header value');
+    expect(await state.browser.pages()).toHaveLength(pagesBefore.length);
+  });
 });
