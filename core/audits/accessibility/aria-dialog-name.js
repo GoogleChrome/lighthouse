@@ -5,7 +5,7 @@
  */
 
 /**
- * @fileoverview Ensures every ARIA dialog element has a discernable, accessible name.
+ * @fileoverview Ensures every ARIA dialog element has a discernible, accessible name.
  * See base class in axe-audit.js for audit() implementation.
  */
 
