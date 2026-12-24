@@ -61,8 +61,10 @@ class OriginIsolation extends Audit {
     // COOP is a Structured Field item: the policy token can be followed by parameters such as
     // `report-to`, which don't change the policy (e.g. `same-origin; report-to="coop"`).
     // https://html.spec.whatwg.org/multipage/browsers.html#obtain-coop
-    // Sanitize the header value and ignore any parameters.
-    coopHeaders = coopHeaders.map(v => v.split(';')[0].toLowerCase().replace(/\s/g, ''));
+    // Sanitize the header value and ignore any parameters. The policy is a token, and tokens are
+    // compared case-sensitively, so `Same-Origin` is not `same-origin`: the browser falls back to
+    // `unsafe-none`. Keep the case so it is reported as invalid.
+    coopHeaders = coopHeaders.map(v => v.split(';')[0].replace(/\s/g, ''));
 
     return coopHeaders;
   }
