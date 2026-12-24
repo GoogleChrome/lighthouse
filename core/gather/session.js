@@ -37,6 +37,8 @@ class ProtocolSession extends CrdpEventEmitter {
     this._cdpSession = cdpSession;
     /** @type {LH.Crdp.Target.TargetInfo|undefined} */
     this._targetInfo = undefined;
+    /** @type {number} */
+    this._defaultProtocolTimeout = DEFAULT_PROTOCOL_TIMEOUT;
     /** @type {number|undefined} */
     this._nextProtocolTimeout = undefined;
 
@@ -81,6 +83,22 @@ class ProtocolSession extends CrdpEventEmitter {
   }
 
   /**
+   * @return {number}
+   */
+  getDefaultProtocolTimeout() {
+    return this._defaultProtocolTimeout;
+  }
+
+  /**
+   * Sets the default timeout used for protocol commands when `setNextProtocolTimeout` is not called.
+   * @param {number} ms
+   */
+  setDefaultProtocolTimeout(ms) {
+    if (ms > MAX_TIMEOUT) ms = MAX_TIMEOUT;
+    this._defaultProtocolTimeout = ms;
+  }
+
+  /**
    * @return {boolean}
    */
   hasNextProtocolTimeout() {
@@ -91,7 +109,7 @@ class ProtocolSession extends CrdpEventEmitter {
    * @return {number}
    */
   getNextProtocolTimeout() {
-    return this._nextProtocolTimeout || DEFAULT_PROTOCOL_TIMEOUT;
+    return this._nextProtocolTimeout ?? this._defaultProtocolTimeout;
   }
 
   /**
@@ -165,4 +183,4 @@ class ProtocolSession extends CrdpEventEmitter {
   }
 }
 
-export {ProtocolSession};
+export {DEFAULT_PROTOCOL_TIMEOUT, ProtocolSession};

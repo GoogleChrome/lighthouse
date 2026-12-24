@@ -350,9 +350,11 @@ describe('NavigationRunner', () => {
       });
     });
 
-    it('sets navigate errors on base artifacts', async () => {
-      const {resolvedConfig} = createMockConfig();
+    it('sets navigate errors on base artifacts and skips stopInstrumentation', async () => {
+      const {resolvedConfig, gatherers} = createMockConfig();
       const noFcp = new LighthouseError(LighthouseError.errors.NO_FCP);
+      const disableAsyncStacks = fnAny();
+      mocks.prepareMock.enableAsyncStacks.mockImplementationOnce(() => disableAsyncStacks);
 
       mocks.navigationMock.gotoURL.mockImplementation(
         /** @param {*} context @param {string} url */
@@ -372,6 +374,124 @@ describe('NavigationRunner', () => {
       });
       expect(baseArtifacts.PageLoadError).toBe(noFcp);
       expect(artifacts).toEqual({});
+
+      // Sensitive instrumentation and navigation cleanup still run.
+      expect(gatherers.navigation.stopSensitiveInstrumentation).toHaveBeenCalledTimes(1);
+      expect(mocks.emulationMock.clearThrottling).toHaveBeenCalledTimes(1);
+      expect(disableAsyncStacks).toHaveBeenCalledTimes(1);
+
+      // Non-sensitive stopInstrumentation and getArtifact are skipped.
+      expect(gatherers.timespan.stopInstrumentation).not.toHaveBeenCalled();
+      expect(gatherers.snapshot.stopInstrumentation).not.toHaveBeenCalled();
+      expect(gatherers.navigation.stopInstrumentation).not.toHaveBeenCalled();
+      expect(gatherers.timespan.getArtifact).not.toHaveBeenCalled();
+    });
+
+    it('captures DevtoolsLogError and TraceError on navigationError', async () => {
+      const pageHung = new LighthouseError(LighthouseError.errors.PAGE_HUNG);
+      mocks.navigationMock.gotoURL.mockRejectedValue(pageHung);
+
+      const devtoolsLogInstance = new DevtoolsLogGatherer();
+      const traceInstance = new TraceGatherer();
+      const otherGatherer = createGathererDefn();
+
+      const resolvedConfig = /** @type {LH.Config.ResolvedConfig} */ ({
+        settings: JSON.parse(JSON.stringify(defaultSettings)),
+        artifacts: [
+          {id: 'DevtoolsLog', gatherer: {instance: devtoolsLogInstance}},
+          {id: 'Trace', gatherer: {instance: traceInstance}},
+          {id: 'Other', gatherer: otherGatherer},
+        ],
+      });
+
+      const devtoolsLog = networkRecordsToDevtoolsLog([{url: requestedUrl}]);
+      devtoolsLogInstance.getDebugData = fnAny().mockReturnValue(devtoolsLog);
+      traceInstance.getDebugData = fnAny().mockReturnValue({traceEvents: []});
+
+      const artifacts = await runner._navigation({
+        driver,
+        page,
+        resolvedConfig,
+        requestor,
+        computedCache,
+        baseArtifacts,
+      });
+
+      expect(baseArtifacts.PageLoadError).toBe(pageHung);
+      expect(artifacts).toEqual({
+        DevtoolsLogError: devtoolsLog,
+        TraceError: {traceEvents: []},
+      });
+      expect(otherGatherer.instance.stopInstrumentation).not.toHaveBeenCalled();
+      expect(otherGatherer.instance.getArtifact).not.toHaveBeenCalled();
+    });
+
+    it('tightens getArtifact protocol timeout when navigation timed out', async () => {
+      const {resolvedConfig, gatherers} = createMockConfig();
+      mockDriver._session.getDefaultProtocolTimeout.mockReturnValue(15000);
+      mocks.navigationMock.gotoURL.mockResolvedValue({
+        requestedUrl,
+        mainDocumentUrl: requestedUrl,
+        warnings: [],
+        timedOut: true,
+      });
+
+      /** @type {Array<Array<unknown>>} */
+      let setTimeoutCallsDuringStop = [];
+      /** @type {Array<Array<unknown>>} */
+      let setTimeoutCallsDuringGetArtifact = [];
+      gatherers.timespan.stopInstrumentation.mockImplementation(async () => {
+        setTimeoutCallsDuringStop = [...mockDriver._session.setDefaultProtocolTimeout.mock.calls];
+      });
+      gatherers.timespan.getArtifact.mockImplementation(async () => {
+        setTimeoutCallsDuringGetArtifact = [
+          ...mockDriver._session.setDefaultProtocolTimeout.mock.calls,
+        ];
+        return {type: 'timespan'};
+      });
+
+      const artifacts = await runner._navigation({
+        driver,
+        page,
+        resolvedConfig,
+        requestor,
+        computedCache,
+        baseArtifacts,
+      });
+
+      expect(artifacts).toEqual({
+        Navigation: {type: 'navigation'},
+        Timespan: {type: 'timespan'},
+        Snapshot: {type: 'snapshot'},
+      });
+      // Not tightened during stopInstrumentation, tightened during getArtifact, then restored.
+      expect(setTimeoutCallsDuringStop).toEqual([]);
+      expect(setTimeoutCallsDuringGetArtifact).toEqual([[5000]]);
+      expect(mockDriver._session.setDefaultProtocolTimeout.mock.calls).toEqual([
+        [5000],
+        [15000],
+      ]);
+    });
+
+    it('does not tighten getArtifact timeout when navigation did not time out', async () => {
+      const {resolvedConfig} = createMockConfig();
+      mocks.navigationMock.gotoURL.mockResolvedValue({
+        requestedUrl,
+        mainDocumentUrl: requestedUrl,
+        warnings: [],
+        timedOut: false,
+      });
+
+      await runner._navigation({
+        driver,
+        page,
+        resolvedConfig,
+        requestor,
+        computedCache,
+        baseArtifacts,
+      });
+
+      expect(mockDriver._session.setDefaultProtocolTimeout).not.toHaveBeenCalled();
     });
 
     it('finds page load errors in network records when available', async () => {
@@ -515,9 +635,19 @@ describe('NavigationRunner', () => {
     it('should return navigate results', async () => {
       const mainDocumentUrl = 'https://lighthouse.example.com/nested/page';
       const warnings = ['Warning A', 'Warning B'];
-      mocks.navigationMock.gotoURL.mockResolvedValue({requestedUrl, mainDocumentUrl, warnings});
+      mocks.navigationMock.gotoURL.mockResolvedValue({
+        requestedUrl,
+        mainDocumentUrl,
+        warnings,
+        timedOut: true,
+      });
       const result = await run();
-      expect(result).toEqual({requestedUrl, mainDocumentUrl, navigationError: undefined});
+      expect(result).toEqual({
+        requestedUrl,
+        mainDocumentUrl,
+        timedOut: true,
+        navigationError: undefined,
+      });
       expect(baseArtifacts.LighthouseRunWarnings).toEqual(warnings);
     });
 
@@ -528,6 +658,7 @@ describe('NavigationRunner', () => {
       expect(result).toEqual({
         requestedUrl,
         mainDocumentUrl: requestedUrl,
+        timedOut: false,
         navigationError,
       });
       expect(baseArtifacts.LighthouseRunWarnings).toEqual([]);

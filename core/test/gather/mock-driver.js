@@ -19,6 +19,7 @@ import {
 import * as constants from '../../config/constants.js';
 import {fnAny} from '../test-utils.js';
 import {NetworkMonitor} from '../../gather/driver/network-monitor.js';
+import {DEFAULT_PROTOCOL_TIMEOUT} from '../../gather/session.js';
 
 /** @typedef {import('../../gather/driver.js').Driver} Driver */
 /** @typedef {typeof import('../../gather/driver/execution-context.js')} ExecutionContext */
@@ -30,6 +31,8 @@ function createMockSession() {
     sendCommand: mockSendCommand,
     /** @type {LH.Gatherer.ProtocolSession['sendCommandAndIgnore']} */
     sendCommandAndIgnore: (...args) => mockSendCommand(...args).catch(() => {}),
+    getDefaultProtocolTimeout: fnAny().mockReturnValue(DEFAULT_PROTOCOL_TIMEOUT),
+    setDefaultProtocolTimeout: fnAny(),
     setNextProtocolTimeout: fnAny(),
     hasNextProtocolTimeout: fnAny(),
     getNextProtocolTimeout: fnAny(),

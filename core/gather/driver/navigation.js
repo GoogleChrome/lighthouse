@@ -98,7 +98,7 @@ function resolveWaitForFullyLoadedOptions(options) {
  * @param {LH.Gatherer.Driver} driver
  * @param {LH.NavigationRequestor} requestor
  * @param {NavigationOptions} options
- * @return {Promise<{requestedUrl: string, mainDocumentUrl: string, warnings: Array<LH.IcuMessage>}>}
+ * @return {Promise<{requestedUrl: string, mainDocumentUrl: string, warnings: Array<LH.IcuMessage>, timedOut: boolean}>}
  */
 async function gotoURL(driver, requestor, options) {
   const status = typeof requestor === 'string' ?
@@ -202,6 +202,7 @@ async function gotoURL(driver, requestor, options) {
     requestedUrl,
     mainDocumentUrl,
     warnings: getNavigationWarnings({timedOut, mainDocumentUrl, requestedUrl}),
+    timedOut,
   };
 }
 
