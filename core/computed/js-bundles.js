@@ -4,8 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import log from 'lighthouse-logger';
-
+import log from '../lib/lighthouse-logger.js';
 import {makeComputedArtifact} from './computed-artifact.js';
 import SDK from '../lib/cdt/SDK.js';
 
@@ -91,7 +90,7 @@ class JSBundles {
       if (!SourceMap.map) continue;
       const {scriptId, map: rawMap} = SourceMap;
 
-      if (!rawMap.mappings) continue;
+      if (!rawMap.mappings && !rawMap.sections?.length) continue;
 
       const script = Scripts.find(s => s.scriptId === scriptId);
       if (!script) continue;

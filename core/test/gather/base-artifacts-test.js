@@ -4,10 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import * as jestMock from 'jest-mock';
+
 import {getBaseArtifacts, finalizeArtifacts} from '../../gather/base-artifacts.js';
 import {initializeConfig} from '../../config/config.js';
 import {createMockDriver} from './mock-driver.js';
 import {LighthouseError} from '../../lib/lh-error.js';
+import {Sentry} from '../../lib/sentry.js';
 
 function getMockDriverForArtifacts() {
   const driverMock = createMockDriver();
@@ -22,30 +25,41 @@ function getMockDriverForArtifacts() {
 /** @type {LH.Gatherer.GatherMode} */
 const gatherMode = 'navigation';
 
+/** @type {LH.Config.ResolvedConfig} */
+let resolvedConfig;
+
 describe('getBaseArtifacts', () => {
   let driverMock = getMockDriverForArtifacts();
+
+  before(async () => {
+    ({resolvedConfig} = await initializeConfig(gatherMode));
+  });
 
   beforeEach(() => {
     driverMock = getMockDriverForArtifacts();
   });
 
   it('should fetch benchmark index', async () => {
-    const {resolvedConfig} = await initializeConfig('navigation');
     const artifacts = await getBaseArtifacts(resolvedConfig, driverMock.asDriver(), {gatherMode});
     expect(artifacts.BenchmarkIndex).toEqual(500);
   });
 
   it('should fetch host user agent', async () => {
-    const {resolvedConfig} = await initializeConfig('navigation');
     const artifacts = await getBaseArtifacts(resolvedConfig, driverMock.asDriver(), {gatherMode});
     expect(artifacts.HostUserAgent).toContain('Macintosh');
     expect(artifacts.HostFormFactor).toEqual('desktop');
   });
 
   it('should return settings', async () => {
-    const {resolvedConfig} = await initializeConfig('navigation');
     const artifacts = await getBaseArtifacts(resolvedConfig, driverMock.asDriver(), {gatherMode});
     expect(artifacts.settings).toEqual(resolvedConfig.settings);
+  });
+
+  it('should set browser context on Sentry', async () => {
+    const spy = jestMock.spyOn(Sentry, 'setContext');
+    await getBaseArtifacts(resolvedConfig, driverMock.asDriver(), {gatherMode});
+    expect(spy).toHaveBeenCalledWith('browser', {name: 'Chrome', version: '92.0.4515.159'});
+    spy.mockRestore();
   });
 });
 
@@ -55,10 +69,17 @@ describe('finalizeArtifacts', () => {
   /** @type {Partial<LH.Artifacts>} */
   let gathererArtifacts = {};
 
+  before(async () => {
+    if (!resolvedConfig) ({resolvedConfig} = await initializeConfig(gatherMode));
+  });
+
   beforeEach(async () => {
-    const {resolvedConfig} = await initializeConfig(gatherMode);
     const driver = getMockDriverForArtifacts().asDriver();
-    baseArtifacts = await getBaseArtifacts(resolvedConfig, driver, {gatherMode});
+    const config = {
+      ...resolvedConfig,
+      settings: structuredClone(resolvedConfig.settings),
+    };
+    baseArtifacts = await getBaseArtifacts(config, driver, {gatherMode});
     baseArtifacts.URL = {finalDisplayedUrl: 'https://example.com'};
     gathererArtifacts = {};
   });
@@ -122,7 +143,7 @@ describe('finalizeArtifacts', () => {
     expect(run).not.toThrow();
 
     baseArtifacts.URL = {finalDisplayedUrl: ''};
-    expect(run).toThrowError(/finalDisplayedUrl/);
+    expect(run).toThrow(/finalDisplayedUrl/);
   });
 
   it('should not throw if URL was not set for an error reason', () => {

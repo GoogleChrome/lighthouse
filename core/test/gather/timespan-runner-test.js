@@ -14,20 +14,16 @@ import {
   mockDriverModule,
   mockRunnerModule,
 } from './mock-driver.js';
-import {flushAllTimersAndMicrotasks, timers} from '../test-utils.js';
+import {createDecomposedPromise, flushAllTimersAndMicrotasks, timers} from '../test-utils.js';
 
-const mockSubmodules = await mockDriverSubmodules();
-const mockRunner = await mockRunnerModule();
-
-// Establish the mocks before we import the file under test.
+/** @type {Awaited<ReturnType<typeof mockDriverSubmodules>>} */
+let mockSubmodules;
+/** @type {Awaited<ReturnType<typeof mockRunnerModule>>} */
+let mockRunner;
 /** @type {ReturnType<typeof createMockDriver>} */
 let mockDriver;
-await td.replaceEsm('../../gather/driver.js',
-  mockDriverModule(() => mockDriver.asDriver()));
-
-// Some imports needs to be done dynamically, so that their dependencies will be mocked.
-// https://github.com/GoogleChrome/lighthouse/blob/main/docs/hacking-tips.md#mocking-modules-with-testdouble
-const {startTimespanGather} = await import('../../gather/timespan-runner.js');
+/** @type {typeof import('../../gather/timespan-runner.js')['startTimespanGather']} */
+let startTimespanGather;
 
 describe('Timespan Runner', () => {
   /** @type {ReturnType<typeof createMockPage>} */
@@ -41,8 +37,21 @@ describe('Timespan Runner', () => {
   /** @type {LH.Config} */
   let config;
 
-  before(() => timers.useFakeTimers());
-  after(() => timers.dispose());
+  before(async () => {
+    timers.useFakeTimers();
+    mockSubmodules = await mockDriverSubmodules();
+    mockRunner = await mockRunnerModule();
+    await td.replaceEsm('../../gather/driver.js',
+      mockDriverModule(() => mockDriver.asDriver()));
+
+    // Some imports needs to be done dynamically, so that their dependencies will be mocked.
+    // https://github.com/GoogleChrome/lighthouse/blob/main/docs/hacking-tips.md#mocking-modules-with-testdouble
+    ({startTimespanGather} = await import('../../gather/timespan-runner.js'));
+  });
+  after(() => {
+    timers.dispose();
+    td.reset();
+  });
 
   beforeEach(() => {
     mockSubmodules.reset();
@@ -196,5 +205,71 @@ describe('Timespan Runner', () => {
     expect(artifacts.LighthouseRunWarnings).toHaveLength(1);
     expect(artifacts.LighthouseRunWarnings[0])
       .toBeDisplayString(/A page navigation was detected during the run. Using timespan mode/);
+  });
+
+  it('cleans up throttling after stopSensitiveInstrumentation', async () => {
+    const clearThrottlingStarted = createDecomposedPromise();
+    const clearThrottlingDeferred = createDecomposedPromise();
+    /** @type {Array<string>} */
+    const callOrder = [];
+
+    mockSubmodules.prepareMock.enableAsyncStacks.mockImplementationOnce(() => {
+      return () => callOrder.push('disableAsyncStacks');
+    });
+    gathererA.stopSensitiveInstrumentation.mockImplementation(async () => {
+      callOrder.push('A:stopSensitiveInstrumentation');
+    });
+    gathererB.stopSensitiveInstrumentation.mockImplementation(async () => {
+      await Promise.resolve();
+      callOrder.push('B:stopSensitiveInstrumentation');
+    });
+    mockSubmodules.emulationMock.clearThrottling.mockImplementation(async () => {
+      callOrder.push('clearThrottling:start');
+      clearThrottlingStarted.resolve();
+      await clearThrottlingDeferred.promise;
+      callOrder.push('clearThrottling:end');
+    });
+    gathererA.stopInstrumentation.mockImplementation(async () => {
+      callOrder.push('A:stopInstrumentation');
+    });
+    gathererB.stopInstrumentation.mockImplementation(async () => {
+      callOrder.push('B:stopInstrumentation');
+    });
+    gathererA.getArtifact.mockImplementation(async () => {
+      callOrder.push('A:getArtifact');
+      return 'Artifact A';
+    });
+
+    const timespan = await startTimespanGather(page, {config});
+    expect(mockSubmodules.emulationMock.clearThrottling).not.toHaveBeenCalled();
+
+    await timespan.endTimespanGather();
+    const artifactsPromise = mockRunner.gather.mock.calls[0][0]();
+
+    await clearThrottlingStarted.promise;
+    await flushAllTimersAndMicrotasks();
+    expect(mockDriver._session.off)
+      .toHaveBeenCalledWith('Page.frameNavigated', expect.any(Function));
+    expect(mockSubmodules.emulationMock.clearThrottling).toHaveBeenCalledTimes(1);
+    expect(gathererA.stopInstrumentation).not.toHaveBeenCalled();
+    expect(gathererB.stopInstrumentation).not.toHaveBeenCalled();
+
+    clearThrottlingDeferred.resolve();
+    const artifacts = await artifactsPromise;
+
+    expect(artifacts).toMatchObject({A: 'Artifact A', B: 'Artifact B'});
+    expect(callOrder).toEqual([
+      'A:stopSensitiveInstrumentation',
+      'B:stopSensitiveInstrumentation',
+      'clearThrottling:start',
+      'clearThrottling:end',
+      'A:stopInstrumentation',
+      'B:stopInstrumentation',
+      'disableAsyncStacks',
+      'A:getArtifact',
+    ]);
+    expect(mockSubmodules.emulationMock.clearThrottling).toHaveBeenCalledTimes(1);
+    expect(mockSubmodules.emulationMock.clearThrottling)
+      .toHaveBeenCalledWith(mockDriver.defaultSession);
   });
 });

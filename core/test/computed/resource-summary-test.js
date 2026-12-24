@@ -9,19 +9,25 @@ import assert from 'assert/strict';
 import {ResourceSummary} from '../../computed/resource-summary.js';
 import {networkRecordsToDevtoolsLog} from '../network-records-to-devtools-log.js';
 
+/**
+ * @param {Array<import('../network-records-to-devtools-log.js').NetworkRequestInput>} networkRecords
+ */
 function mockArtifacts(networkRecords) {
+  const url = networkRecords[0].url ?? '';
   return {
     devtoolsLog: networkRecordsToDevtoolsLog(networkRecords),
     URL: {
-      requestedUrl: networkRecords[0].url,
-      mainDocumentUrl: networkRecords[0].url,
-      finalDisplayedUrl: networkRecords[0].url,
+      requestedUrl: url,
+      mainDocumentUrl: url,
+      finalDisplayedUrl: url,
     },
   };
 }
 
 describe('Resource summary computed', () => {
+  /** @type {ReturnType<typeof mockArtifacts>} */
   let artifacts;
+  /** @type {LH.Artifacts.ComputedContext} */
   let context;
   beforeEach(() => {
     artifacts = mockArtifacts([
@@ -97,7 +103,44 @@ describe('Resource summary computed', () => {
         {url: 'http://third-party.com/script.js', resourceType: 'Script', transferSize: 50},
         {url: 'http://third-party.com/file.jpg', resourceType: 'Image', transferSize: 70},
       ]);
-      context = {computedCache: new Map(), settings: {}};
+      context = {computedCache: new Map()};
+    });
+
+    it('handles first-party entities with wildcard domains', async () => {
+      // The YouTube entity in third-party-web lists its domains as wildcards (`*.youtube.com`).
+      artifacts = mockArtifacts([
+        {url: 'https://www.youtube.com/', resourceType: 'Document', transferSize: 30},
+        {url: 'https://youtube.com/app.js', resourceType: 'Script', transferSize: 10},
+        {url: 'https://i.ytimg.com/vi/image.jpg', resourceType: 'Image', transferSize: 20},
+        {url: 'https://third-party.com/script.js', resourceType: 'Script', transferSize: 50},
+      ]);
+      const result = await ResourceSummary.request(artifacts, context);
+      expect(result['third-party'].transferSize).toBe(50);
+      expect(result['third-party'].count).toBe(1);
+    });
+
+    it('does not treat a domain that only shares a suffix as first-party', async () => {
+      artifacts = mockArtifacts([
+        {url: 'http://example.com/file.html', resourceType: 'Document', transferSize: 30},
+        {url: 'http://cdn.example.com/app.js', resourceType: 'Script', transferSize: 10},
+        {url: 'http://not-example.com/script.js', resourceType: 'Script', transferSize: 50},
+      ]);
+      const result = await ResourceSummary.request(artifacts, context);
+      expect(result['third-party'].transferSize).toBe(50);
+      expect(result['third-party'].count).toBe(1);
+    });
+
+    it('matches the entity classification for overlapping entities', async () => {
+      // `payments.amazon.com` belongs to Amazon Pay, while `*.amazon.com` belongs to
+      // Amazon Web Services, so it is not first-party on `www.amazon.com`.
+      artifacts = mockArtifacts([
+        {url: 'https://www.amazon.com/', resourceType: 'Document', transferSize: 30},
+        {url: 'https://api-cdn.amazon.com/app.js', resourceType: 'Script', transferSize: 10},
+        {url: 'https://payments.amazon.com/checkout.js', resourceType: 'Script', transferSize: 40},
+      ]);
+      const result = await ResourceSummary.request(artifacts, context);
+      expect(result['third-party'].transferSize).toBe(40);
+      expect(result['third-party'].count).toBe(1);
     });
 
     describe('when firstPartyHostnames is not set', () => {

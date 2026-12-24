@@ -10,6 +10,7 @@ import assert from 'assert/strict';
 import {NetworkRecorder} from '../../core/lib/network-recorder.js';
 
 /** @typedef {import('../../core/lib/network-request.js').NetworkRequest} NetworkRequest */
+/** @typedef {Omit<Partial<NetworkRequest>, 'timing'> & {timing?: Partial<LH.Crdp.Network.ResourceTiming>}} NetworkRequestInput */
 
 const idBase = '127122';
 const exampleUrl = 'https://testingurl.com/';
@@ -218,6 +219,14 @@ function getNormalizedRequestTiming(networkRecord) {
   };
 }
 
+const LANTERN_TO_CDP_RENDER_BLOCKING = {
+  'non_blocking': 'NonBlocking',
+  'blocking': 'Blocking',
+  'in_body_parser_blocking': 'InBodyParserBlocking',
+  'potentially_blocking': 'PotentiallyBlocking',
+  'dynamically_injected_non_blocking': 'NonBlockingDynamic',
+};
+
 /**
  * @param {Partial<NetworkRequest>} networkRecord
  * @param {number} index
@@ -248,6 +257,8 @@ function getRequestWillBeSentEvent(networkRecord, index, normalizedTiming) {
       type: networkRecord.resourceType || 'Document',
       frameId: networkRecord.frameId,
       redirectResponse: networkRecord.redirectResponse,
+      renderBlockingBehavior: networkRecord.renderBlocking &&
+        LANTERN_TO_CDP_RENDER_BLOCKING[networkRecord.renderBlocking],
     },
     targetType: 'sessionTargetType' in networkRecord ? networkRecord.sessionTargetType : 'page',
     sessionId: networkRecord.sessionId,
@@ -434,7 +445,7 @@ function addRedirectResponseIfNeeded(networkRecords, record) {
  * testing. If run from a test runner, verifies that everything in
  * `networkRecords` will be in any network records generated from the output
  * (use `skipVerification` to manually skip this assertion).
- * @param {Array<Partial<NetworkRequest>>} networkRecords
+ * @param {Array<NetworkRequestInput>} networkRecords
  * @param {{skipVerification?: boolean}=} options
  * @return {LH.DevtoolsLog}
  */

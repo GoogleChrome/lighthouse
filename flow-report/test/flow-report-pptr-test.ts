@@ -12,7 +12,9 @@ import {swapFlowLocale} from '../../shared/localization/swap-flow-locale.js';
 import {flowResult} from './sample-flow';
 
 describe('Lighthouse Flow Report', () => {
-  console.log('\n✨ Be sure to have recently run this: yarn build-report');
+  if (!process.env.CI) {
+    console.log('\n✨ Be sure to have recently run this: yarn build-report');
+  }
 
   let browser: Browser;
   let page: Page;

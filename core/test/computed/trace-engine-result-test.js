@@ -24,7 +24,101 @@ describe('TraceEngineResult', () => {
     settings = JSON.parse(JSON.stringify(defaultSettings));
   });
 
+  describe('localizeObject', () => {
+    it('handles circular references without infinite recursion', () => {
+      /** @type {{self?: unknown}} */
+      const circular = {};
+      circular.self = circular;
+      expect(() => {
+        TraceEngineResult.localizeObject(
+          () => /** @type {LH.IcuMessage} */ ({i18nId: 'x', formattedDefault: 'x'}),
+          circular
+        );
+      }).not.toThrow();
+    });
+
+    it('localizes nested i18nId objects', () => {
+      /** @type {{foo: LH.IcuMessage | {i18nId: string, values: {count: number}}}} */
+      const object = {foo: {i18nId: 'a.b', values: {count: 3}}};
+      TraceEngineResult.localizeObject(
+        (id, values) => ({i18nId: id, formattedDefault: `${id}:${values?.count ?? 0}`}),
+        object
+      );
+      assert('formattedDefault' in object.foo);
+      assert.equal(object.foo.formattedDefault, 'a.b:3');
+    });
+
+    it('skips walking trace event objects', () => {
+      const traceEvent = {
+        ph: 'X',
+        ts: 12345,
+        args: {nested: {i18nId: 'should.not.localize'}},
+      };
+      /** @type {{label: LH.IcuMessage | {i18nId: string}, relatedEvents: unknown[]}} */
+      const object = {
+        label: {i18nId: 'a.b'},
+        relatedEvents: [traceEvent],
+      };
+      TraceEngineResult.localizeObject(
+        id => ({i18nId: id, formattedDefault: `localized:${id}`}),
+        object
+      );
+      assert('formattedDefault' in object.label);
+      assert.equal(object.label.formattedDefault, 'localized:a.b');
+      assert.equal('formattedDefault' in traceEvent.args.nested, false);
+    });
+  });
+
+  describe('shouldComputeInsights', () => {
+    it('returns true by default', () => {
+      assert.equal(TraceEngineResult.shouldComputeInsights(settings), true);
+    });
+
+    it('returns false when onlyCategories excludes performance', () => {
+      settings.onlyCategories = ['accessibility', 'seo'];
+      assert.equal(TraceEngineResult.shouldComputeInsights(settings), false);
+    });
+
+    it('returns true when onlyCategories includes performance', () => {
+      settings.onlyCategories = ['performance'];
+      assert.equal(TraceEngineResult.shouldComputeInsights(settings), true);
+    });
+
+    it('returns true when onlyCategories includes a custom category', () => {
+      settings.onlyCategories = ['accessibility', 'my-custom-category'];
+      assert.equal(TraceEngineResult.shouldComputeInsights(settings), true);
+    });
+
+    it('returns false when onlyAudits has no insight audits', () => {
+      settings.onlyAudits = ['largest-contentful-paint'];
+      assert.equal(TraceEngineResult.shouldComputeInsights(settings), false);
+    });
+
+    it('returns true when onlyAudits includes an insight or insight-consuming audit', () => {
+      for (const auditId of [
+        'lcp-breakdown-insight',
+        'server-response-time',
+        'layout-shifts',
+        'metrics',
+      ]) {
+        settings.onlyCategories = ['accessibility'];
+        settings.onlyAudits = [auditId];
+        assert.equal(TraceEngineResult.shouldComputeInsights(settings), true, auditId);
+      }
+    });
+  });
+
   describe('compute_', () => {
+    it('returns empty insights when insight audits are excluded', async () => {
+      settings.onlyAudits = ['largest-contentful-paint'];
+      const result = await TraceEngineResult.request(
+        {trace: basicTrace, SourceMaps: [], HostDPR: 1, settings},
+        context
+      );
+      assert.ok(result.data);
+      assert.equal(result.insights.size, 0);
+    });
+
     it('works on a basic trace', async () => {
       const result = await TraceEngineResult.request(
         {trace: basicTrace, SourceMaps: [], HostDPR: 1, settings},
@@ -40,6 +134,7 @@ describe('TraceEngineResult', () => {
     });
 
     describe('with big trace', () => {
+      /** @type {Awaited<ReturnType<typeof TraceEngineResult.request>>} */
       let result;
 
       before(async () => {
@@ -67,10 +162,13 @@ describe('TraceEngineResult', () => {
             id2: {local: '0x10f'}, name: 'custom-boi', ph: 'e', pid, tid, ts: ts + 1000},
         ];
 
-        bigTrace.traceEvents.push(...measureEvents);
+        const trace = {
+          ...bigTrace,
+          traceEvents: [...bigTrace.traceEvents, ...measureEvents],
+        };
 
         result =
-          await TraceEngineResult.request({trace: bigTrace, SourceMaps: [], HostDPR: 1, settings},
+          await TraceEngineResult.request({trace, SourceMaps: [], HostDPR: 1, settings},
             context
           );
       });
@@ -79,6 +177,10 @@ describe('TraceEngineResult', () => {
       it('parses', async () => {
         assert.ok(result.insights);
         assert.ok(result.data);
+        assert.equal('ExtensionTraceData' in result.data, false);
+        assert.equal('Frames' in result.data, false);
+        assert.equal('GPU' in result.data, false);
+        assert.equal('Memory' in result.data, false);
       });
 
 

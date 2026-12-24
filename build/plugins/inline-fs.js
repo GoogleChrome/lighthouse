@@ -6,11 +6,11 @@
 
 import assert from 'assert/strict';
 import fs from 'fs';
+import {createRequire} from 'module';
 import path from 'path';
 
 import * as acorn from 'acorn';
 import MagicString from 'magic-string';
-import resolve from 'resolve';
 import * as terser from 'terser';
 
 import {LH_ROOT} from '../../shared/root.js';
@@ -31,13 +31,32 @@ class AstError extends Error {
 }
 
 /**
+ * @param {Set<string> | Map<string, Set<string>> | undefined} trackedFiles
+ * @param {string} importerPath
+ * @param {string} targetPath
+ */
+function trackInlinedFile(trackedFiles, importerPath, targetPath) {
+  if (!trackedFiles) return;
+  if (trackedFiles instanceof Map) {
+    let files = trackedFiles.get(importerPath);
+    if (!files) {
+      files = new Set();
+      trackedFiles.set(importerPath, files);
+    }
+    files.add(targetPath);
+  } else {
+    trackedFiles.add(targetPath);
+  }
+}
+
+/**
  * Inlines the values of selected `fs` methods if their targets can be
  * statically determined. Currently `readFileSync` and `readdirSync` are
  * supported.
  * Returns `null` as code if no changes were made.
  * @param {string} code
  * @param {string} filepath
- * @param {Set<string>=} trackedFiles
+ * @param {Set<string> | Map<string, Set<string>>=} trackedFiles
  * @return {Promise<{code: string|null, warnings: Array<Warning>}>}
  */
 async function inlineFs(code, filepath, trackedFiles) {
@@ -67,7 +86,7 @@ async function inlineFs(code, filepath, trackedFiles) {
 
     let parsed;
     try {
-      parsed = parseExpressionAt(code, foundIndex, {ecmaVersion: 'latest'});
+      parsed = parseExpressionAt(code, foundIndex, {ecmaVersion: 'latest', sourceType: 'module'});
     } catch (err) {
       // `err.loc` added by acorn.
       warnings.push(createWarning(err, filepath, err.loc));
@@ -92,12 +111,12 @@ async function inlineFs(code, filepath, trackedFiles) {
     try {
       if (parsed.callee.property.name === 'readFileSync') {
         const constructedPath = await getReadFilePath(parsed, filepath);
-        if (trackedFiles) trackedFiles.add(constructedPath);
         content = await getReadFileReplacement(constructedPath, parsed);
+        trackInlinedFile(trackedFiles, filepath, constructedPath);
       } else if (parsed.callee.property.name === 'readdirSync') {
         const constructedPath = await getReaddirPath(parsed, filepath);
-        if (trackedFiles) trackedFiles.add(constructedPath);
         content = await getReaddirReplacement(constructedPath, parsed);
+        trackInlinedFile(trackedFiles, filepath, constructedPath);
       } else {
         throw new AstError(`unexpected fs call 'fs.${parsed.callee.property.name}'`,
             parsed.callee.property);
@@ -140,9 +159,9 @@ async function inlineFs(code, filepath, trackedFiles) {
  * @return {Node}
  */
 function parseExpressionAt(input, offset, options) {
+  // @ts-expect-error - Parser constructor is marked protected in acorn types.
   const parser = new acorn.Parser(options, input, offset);
   parser.nextToken();
-  // @ts-expect-error - Not part of the current acorn types.
   return parser.parseMaybeAssign();
 }
 
@@ -313,6 +332,17 @@ function collapseToStringLiteral(node, filepath) {
       throw new AstError(`unsupported identifier '${node.name}'`, node);
     }
 
+    case 'MemberExpression': {
+      if (node.object.type === 'MetaProperty' && node.property.type === 'Identifier') {
+        if (node.property.name === 'dirname') {
+          return path.dirname(filepath);
+        } else if (node.property.name === 'filename') {
+          return filepath;
+        }
+      }
+      throw new AstError(`unsupported member expression`, node);
+    }
+
     case 'CallExpression': {
       return evaluateCallExpression(node, filepath);
     }
@@ -371,7 +401,7 @@ function evaluateCallExpression(node, filepath) {
       throw new AstError('only single-argument `require.resolve` is supported', node);
     }
     const argument = collapseToStringLiteral(node.arguments[0], filepath);
-    return resolve.sync(argument, {basedir: path.dirname(filepath)});
+    return createRequire(filepath).resolve(argument);
   }
 
   if (node.callee.object.name !== 'path') throw new AstError(unsupportedMsg, node);

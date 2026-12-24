@@ -6,8 +6,7 @@
 
 import assert from 'assert/strict';
 
-import jsdom from 'jsdom';
-
+import {createJsdom} from '../../../core/test/test-env/jsdom-setup.js';
 import {I18nFormatter} from '../../renderer/i18n-formatter.js';
 import {DOM} from '../../renderer/dom.js';
 import {DetailsRenderer} from '../../renderer/details-renderer.js';
@@ -113,7 +112,7 @@ describe('DetailsRenderer', () => {
       reportJson: null,
     });
 
-    const {document} = new jsdom.JSDOM().window;
+    const {document} = createJsdom().window;
     dom = new DOM(document);
     detailsRenderer = new DetailsRenderer(dom);
   });

@@ -18,11 +18,16 @@ const UIStrings = {
   webmcpGroupTitle: 'WebMCP',
   /** Description of the WebMCP group. */
   webmcpGroupDescription: 'Audits validating WebMCP integration.',
-  /** Title of the Agent Accessibility group of audits. */
+  /** Title of the Agent Accessibility group of audits. These audits check how well an AI agent can perceive and operate the site, using the same semantics that assistive technology relies on. Here "Accessibility" refers to that usability, not to the site being available. Use your locale's established accessibility terminology. */
   agentAccessibilityGroupTitle: 'Agent Accessibility',
-  /** Description of the Agent Accessibility group of audits. */
+  /** Description of the Agent Accessibility group of audits. Here "accessibility" refers to how well an AI agent can perceive and operate the site, not to the site being available. Use your locale's established accessibility terminology. */
   agentAccessibilityGroupDescription: 'These audits highlight best practices for improving the ' +
   'accessibility of the website for AI agents.',
+  /** Title of the Agent Discoverability group of audits. */
+  agentDiscoverabilityGroupTitle: 'Agent Discoverability',
+  /** Description of the Agent Discoverability group of audits. */
+  agentDiscoverabilityGroupDescription: 'These audits validate that websites expose ' +
+    'discoverable resources, documentation, and catalogs for AI agents.',
 };
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
@@ -36,11 +41,13 @@ const config = {
     'webmcp-form-coverage',
     'webmcp-schema-validity',
     'agentic/llms-txt',
+    'agentic/ard-schema',
   ],
   artifacts: [
     {id: 'WebMCP', gatherer: 'webmcp'},
     {id: 'WebMcpSchemaIssues', gatherer: 'webmcp-schema'},
     {id: 'LlmsTxt', gatherer: 'agentic/llms-txt'},
+    {id: 'AgentResourceDiscovery', gatherer: 'agentic/ard'},
   ],
   groups: {
     'webmcp': {
@@ -50,6 +57,10 @@ const config = {
     'agent-accessibility': {
       title: str_(UIStrings.agentAccessibilityGroupTitle),
       description: str_(UIStrings.agentAccessibilityGroupDescription),
+    },
+    'agent-discoverability': {
+      title: str_(UIStrings.agentDiscoverabilityGroupTitle),
+      description: str_(UIStrings.agentDiscoverabilityGroupDescription),
     },
   },
   categories: {
@@ -64,7 +75,8 @@ const config = {
         {id: 'webmcp-registered-tools', weight: 1, group: 'webmcp'},
         {id: 'webmcp-schema-validity', weight: 1, group: 'webmcp'},
         {id: 'cumulative-layout-shift', weight: 1, acronym: 'CLS'},
-        {id: 'llms-txt', weight: 1, group: 'agent-accessibility'},
+        {id: 'llms-txt', weight: 1, group: 'agent-discoverability'},
+        {id: 'ard-schema', weight: 1, group: 'agent-discoverability'},
       ],
     },
   },

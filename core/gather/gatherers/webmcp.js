@@ -11,18 +11,29 @@
 import BaseGatherer from '../base-gatherer.js';
 import {resolveNodeIdToObjectId} from '../driver/dom.js';
 import {pageFunctions} from '../../lib/page-functions.js';
-import {ExecutionContext} from '../driver/execution-context.js';
 
 /**
  * @typedef {Object} WebMCPTool
+ * @property {string} [toolId] Unique per registration. Missing before Chrome added it to CDP.
  * @property {string} name
  * @property {string} description
  * @property {Record<string, any>} inputSchema
+ * @property {Record<string, any>} [outputSchema]
  * @property {string} frameId
  * @property {number} [backendNodeId]
  * @property {any} [stackTrace]
  * @property {LH.Artifacts.NodeDetails} [nodeDetails]
  */
+
+/**
+ * Identifies a tool registration. Falls back to the name on Chrome versions without `toolId`.
+ * @param {{toolId?: string, name: string}} tool
+ * @return {string}
+ */
+function getToolKey(tool) {
+  return tool.toolId ?? tool.name;
+}
+
 class WebMCP extends BaseGatherer {
   /** @type {LH.Gatherer.GathererMeta} */
   meta = {
@@ -56,8 +67,8 @@ class WebMCP extends BaseGatherer {
    */
   onToolsRemoved(event) {
     if (event.tools) {
-      const removedNames = new Set(event.tools.map(t => t.name));
-      this._tools = this._tools.filter(t => !removedNames.has(t.name));
+      const removedKeys = new Set(event.tools.map(getToolKey));
+      this._tools = this._tools.filter(t => !removedKeys.has(getToolKey(t)));
     }
   }
 
@@ -101,54 +112,77 @@ class WebMCP extends BaseGatherer {
 
   /**
    * @param {LH.Gatherer.Context} context
+   * @param {WebMCPTool} tool
+   */
+  async _tryResolveToolNodeDetails(context, tool) {
+    if (!tool.backendNodeId) {
+      return;
+    }
+
+    const session = context.driver.defaultSession;
+
+    try {
+      const objectId = await resolveNodeIdToObjectId(session, tool.backendNodeId);
+      if (!objectId) {
+        return;
+      }
+
+      const nodeDetails = await context.driver.executionContext.evaluateOnObject(
+        pageFunctions.getNodeDetails, {
+          objectId,
+          args: [],
+        }
+      );
+      if (nodeDetails) {
+        tool.nodeDetails = nodeDetails;
+      }
+    } catch (err) {
+      // Ignore error
+    }
+  }
+
+  /**
+   * @param {LH.Gatherer.Context} context
    * @return {Promise<LH.Artifacts['WebMCP']>}
    */
   async getArtifact(context) {
+    if (context.gatherMode === 'snapshot') {
+      // Snapshot mode has no instrumentation phase. `WebMCP.enable` replays
+      // the registered tools.
+      await this.startInstrumentation(context);
+      await this.stopInstrumentation(context);
+    }
+
+    // WebMCP API surface is churning (as of Nov 2026):
+    // - `navigator.modelContext`: original location, Chrome 143-151 (deprecated in 150, removed
+    //   in 152).
+    // - `document.modelContext`: current location since Chrome 150; Chrome plans to remove it
+    //   after M161 once usage drops.
+    // - `window.toolManager`: new location; shipping alongside `document.modelContext` in M161.
+    // See https://github.com/webmachinelearning/webmcp
     const isSupported = await context.driver.executionContext.evaluate(
-      // @ts-expect-error - modelContext is not in types
-      () => typeof navigator.modelContext !== 'undefined',
+      () => typeof (/** @type {any} */ (navigator)).modelContext !== 'undefined' ||
+        typeof (/** @type {any} */ (document)).modelContext !== 'undefined' ||
+        typeof (/** @type {any} */ (window)).toolManager !== 'undefined',
       {args: [], useIsolation: true}
     );
     if (!isSupported || !this._isSupported) {
       return {isSupported: false, tools: []};
     }
 
-    const session = context.driver.defaultSession;
-
-    // Remove duplicates based on name, keeping the latest occurrence.
+    // Remove duplicates, keeping the latest occurrence.
+    /** @type {Map<string, WebMCPTool>} */
     const toolMap = new Map();
     for (const tool of this._tools) {
-      toolMap.set(tool.name, tool);
+      toolMap.set(getToolKey(tool), tool);
     }
 
     const resolvedTools = [];
     for (const tool of toolMap.values()) {
-      if (tool.backendNodeId) {
-        try {
-          const objectId = await resolveNodeIdToObjectId(session, tool.backendNodeId);
-          if (objectId) {
-            const deps = ExecutionContext.serializeDeps([
-              pageFunctions.getNodeDetails,
-            ]);
-            const response = await session.sendCommand('Runtime.callFunctionOn', {
-              objectId,
-              functionDeclaration: `function () {
-                ${deps}
-                return getNodeDetails(this);
-              }`,
-              returnByValue: true,
-              awaitPromise: true,
-            });
-            if (response && response.result && response.result.value) {
-              tool.nodeDetails = response.result.value;
-            }
-          }
-        } catch (err) {
-          // Ignore error
-        }
-      }
+      await this._tryResolveToolNodeDetails(context, tool);
       resolvedTools.push(tool);
     }
+
     return {
       isSupported: true,
       tools: resolvedTools,

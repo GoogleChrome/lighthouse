@@ -12,7 +12,7 @@ import { parseManifest } from '../core/lib/manifest-parser.js';
 import { LighthouseError } from '../core/lib/lh-error.js';
 import { NetworkRequest as _NetworkRequest } from '../core/lib/network-request.js';
 import speedline from 'speedline-core';
-import * as CDTSourceMap from '../core/lib/cdt/generated/SourceMap.js';
+import CDTSourceMap from '../core/lib/cdt/generated/SourceMap.js';
 import { ArbitraryEqualityMap } from '../core/lib/arbitrary-equality-map.js';
 import type { TaskNode as _TaskNode } from '../core/lib/tracehouse/main-thread-tasks.js';
 import AuditDetails from './lhr/audit-details.js'
@@ -124,9 +124,9 @@ export interface GathererArtifacts extends PublicGathererArtifacts {
   InspectorIssues: Artifacts.InspectorIssues;
   /** The status and tools registered via WebMCP. */
   WebMCP: {isSupported: boolean, tools: Artifacts.WebMCPTool[]};
-  /** 
-   * The WebMCP schema validation issues. 
-   * TODO: fold this into the WebMCP artifact. 
+  /**
+   * The WebMCP schema validation issues.
+   * TODO: fold this into the WebMCP artifact.
    */
   WebMcpSchemaIssues: Artifacts.WebMcpSchemaIssue[];
   /** JS coverage information for code used during audit. Keyed by script id. */
@@ -137,7 +137,43 @@ export interface GathererArtifacts extends PublicGathererArtifacts {
   /** Information on fetching and the content of the /robots.txt file. */
   RobotsTxt: { status: number | null, content: string | null, errorMessage?: string };
   /** Information on fetching and the content of the /llm.txt file. */
-  LlmsTxt: { status: number | null, content: string | null, errorMessage?: string };
+  LlmsTxt: { status: number | null, content: string | null, headers?: Record<string, string> | null, errorMessage?: string };
+  /** Information on discovering, fetching, and the content of the Agentic Resource Discovery (ARD) manifest. */
+  AgentResourceDiscovery: {
+    status: number | null;
+    content: string | null;
+    headers: Record<string, string> | null;
+    /** The loaded manifest URL, or if none loaded, the first failed advertised URL (or a well-known path). */
+    catalogUrl: string;
+    /** The discovery mechanism `catalogUrl` came from. */
+    discoverySource: Artifacts.ArdDiscoverySource;
+    discoverySignals: {
+      robotsTxtAgentmap: string | null;
+      /** `<link rel="ard">` */
+      htmlLink: string | null;
+      /** `Link: <...>; rel="ard"` */
+      httpHeaderLink: string | null;
+      /** `<link rel="ai-catalog">` */
+      aiCatalogHtmlLink: string | null;
+      /** `Link: <...>; rel="ai-catalog"` */
+      aiCatalogHttpHeaderLink: string | null;
+      /** `/.well-known/ard.json` */
+      wellKnown: string;
+      /** `/.well-known/ai-catalog.json` */
+      aiCatalogWellKnown: string;
+    };
+    /** Advertised locations (not the probed well-known paths) that were tried and failed to load, in discovery order. */
+    failedSources: Array<{
+      source: Artifacts.ArdDiscoverySource;
+      url: string;
+      status: number | null;
+      /** Set when the fetch itself failed (e.g. a timeout) rather than returning an HTTP error. */
+      errorMessage?: string;
+    }>;
+    /** The other well-known path, when both serve a JSON manifest and their bodies differ from each other. */
+    conflictingWellKnownUrl?: string;
+    errorMessage?: string;
+  };
   /** Source maps of scripts executed in the page. */
   SourceMaps: Array<Artifacts.SourceMap>;
   /** Information on detected tech stacks (e.g. JS libraries) used by the page. */
@@ -150,7 +186,11 @@ export interface GathererArtifacts extends PublicGathererArtifacts {
   TraceElements: Artifacts.TraceElement[];
 }
 
-declare module Artifacts {
+declare namespace Artifacts {
+  /** Agentic Resource Discovery (ARD) manifest locations. ARD consumers honour the `ard` and `ai-catalog` names alike. */
+  type ArdDiscoverySource = 'robotsTxtAgentmap' | 'htmlLink' | 'httpHeaderLink' | 'wellKnown' |
+    'aiCatalogHtmlLink' | 'aiCatalogHttpHeaderLink' | 'aiCatalogWellKnown';
+
   interface WebMcpSchemaIssue {
     errorType: string;
     violatingNodeId?: number;
@@ -288,8 +328,8 @@ declare module Artifacts {
     content?: string;
   }
 
-  /** @see https://sourcemaps.info/spec.html#h.qz3o9nc69um5 */
-  type RawSourceMap = {
+  /** @see https://tc39.es/ecma426/ */
+  type StandardSourceMap = {
     /** File version and must be a positive integer. */
     version: number
     /** A list of original source files used by the `mappings` entry. */
@@ -304,13 +344,31 @@ declare module Artifacts {
     mappings: string
     /** An optional name of the generated code (the bundled code that was the result of this build process) that this source map is associated with. */
     file?: string
+    sections?: undefined
+  }
+
+  /** @see https://tc39.es/ecma426/#sec-index-source-map */
+  type IndexSourceMap = {
+    /** File version and must be a positive integer. */
+    version: number
+    /** An optional name of the generated code (the bundled code that was the result of this build process) that this source map is associated with. */
+    file?: string
     /**
-     * An optional array of maps that are associated with an offset into the generated code.
+     * An array of maps that are associated with an offset into the generated code.
      * `map` is optional because the spec defines that either `url` or `map` must be defined.
      * We explicitly only support `map` here.
-    */
-    sections?: Array<{ offset: { line: number, column: number }, map?: RawSourceMap }>
+     */
+    sections: Array<{ offset: { line: number, column: number }, map?: StandardSourceMap }>
+    /** Not part of the index map spec, though some bundlers (e.g. Turbopack) emit `sources: []`. */
+    sources?: string[]
+    names?: undefined
+    sourceRoot?: undefined
+    sourcesContent?: undefined
+    mappings?: undefined
   }
+
+  /** @see https://tc39.es/ecma426/ */
+  type RawSourceMap = StandardSourceMap | IndexSourceMap
 
   /**
    * Source map for a given script found at scriptUrl. If there is an error in fetching or
@@ -366,6 +424,12 @@ declare module Artifacts {
     onclick: string
     id: string
     attributeNames: Array<string>
+    /**
+     * Event listeners attached to the anchor element.
+     * Set to `undefined` if listener collection was skipped (for anchors with a `role`, `name`,
+     * `id`, `href`, or href-associated attribute, which `crawlable-anchors` evaluates without
+     * inspecting listeners).
+     */
     listeners?: Array<{
       type: Crdp.DOMDebugger.EventListener['type']
     }>
@@ -494,10 +558,16 @@ declare module Artifacts {
 
   type MeasureEntry = LHResult.MeasureEntry;
 
+  type ComputedSettings = Util.ImmutableObject<
+    Pick<Config.Settings, 'throttlingMethod'> &
+    Partial<Omit<Config.Settings, 'throttling'>> &
+    {throttling?: Partial<Config.Settings['throttling']>}
+  >;
+
   interface MetricComputationDataInput {
     devtoolsLog: DevtoolsLog;
     trace: Trace;
-    settings: Audit.Context['settings'];
+    settings: ComputedSettings;
     gatherContext: Artifacts['GatherContext'];
     simulator: Gatherer.Simulation.Simulator | null;
     URL: Artifacts['URL'];
@@ -529,7 +599,12 @@ declare module Artifacts {
 
   type LanternMetric = Lantern.Metrics.MetricResult<Artifacts.NetworkRequest>;
 
-  type Speedline = speedline.Output<'speedIndex'>;
+  type Speedline = Omit<speedline.Output<'speedIndex'>, 'frames'> & {
+    frames: Array<Pick<
+      speedline.Output<'speedIndex'>['frames'][number],
+      'getImage' | 'getTimeStamp' | 'isProgressInterpolated'
+    >>;
+  };
 
   interface TraceTimes {
     timeOrigin: number;
@@ -594,6 +669,8 @@ declare module Artifacts {
     domContentLoadedEvt?: TraceEvent;
     /** Whether LCP was invalidated without a new candidate. */
     lcpInvalidated: boolean;
+    /** The URL of the main-frame LCP image from LargestImagePaint::Candidate, if LCP was an image. */
+    lcpImageUrl?: string;
   }
 
   /** Information on a tech stack (e.g. a JS library) used by the page. */
@@ -663,9 +740,12 @@ declare module Artifacts {
   }
 
   interface WebMCPTool {
+    /** Unique per registration. Missing before Chrome added it to CDP. */
+    toolId?: string;
     name: string;
     description: string;
     inputSchema: Record<string, any>;
+    outputSchema?: Record<string, any>;
     frameId: string;
     backendNodeId?: number;
     stackTrace?: any;
@@ -888,6 +968,13 @@ export interface TraceEvent {
       protocol?: string;
       finishTime?: number;
       headers?: Array<{ name: string, value: string }>;
+      scriptId?: number;
+      sourceText?: string;
+      isolate?: number | string;
+      executionContextId?: number;
+      sourceUrl?: string;
+      splitIndex?: number;
+      splitCount?: number;
     };
     frame?: string;
     name?: string;

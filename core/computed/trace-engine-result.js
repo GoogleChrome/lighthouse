@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import log from 'lighthouse-logger';
-
+import log from '../lib/lighthouse-logger.js';
 import * as i18n from '../lib/i18n/i18n.js';
+import * as Lantern from '../lib/lantern/lantern.js';
 import * as TraceEngine from '../lib/trace-engine.js';
 import {makeComputedArtifact} from './computed-artifact.js';
 import {CumulativeLayoutShift} from './metrics/cumulative-layout-shift.js';
@@ -15,27 +15,104 @@ import SDK from '../lib/cdt/SDK.js';
 import * as LH from '../../types/lh.js';
 
 /**
+ * DevTools-only trace handlers that are not used by Lighthouse, its Insights,
+ * Lantern, or any transitive handler dependency. Omitting them avoids running
+ * their `handleEvent` / `finalize` hooks on every trace event.
+ */
+const UNUSED_TRACE_HANDLERS = new Set([
+  'AnimationFrames',
+  'ExtensionTraceData',
+  'Frames',
+  'GPU',
+  'Invalidations',
+  'LargestTextPaint',
+  'LayerTree',
+  'Memory',
+  'PageFrames',
+]);
+
+/** @type {typeof TraceEngine.TraceHandlers} */
+const LIGHTHOUSE_TRACE_HANDLERS = /** @type {typeof TraceEngine.TraceHandlers} */ (
+  Object.fromEntries(
+    Object.entries(TraceEngine.TraceHandlers).filter(([name]) => !UNUSED_TRACE_HANDLERS.has(name))
+  )
+);
+
+/**
+ * Non-`-insight` audits that consume `TraceEngineResult.insights` (directly,
+ * via `NavigationInsights`, via `TimingSummary`, or via `TraceElements` trace-engine nodes).
+ */
+const INSIGHT_CONSUMER_AUDITS = new Set([
+  'layout-shifts',
+  'metrics',
+  'server-response-time',
+]);
+
+/**
+ * Built-in categories known not to contain any insight or insight-consuming audits.
+ * Custom/plugin categories are not in this set, so they conservatively compute insights.
+ */
+const NON_INSIGHT_BUILTIN_CATEGORIES = new Set([
+  'accessibility',
+  'best-practices',
+  'seo',
+  'agentic-browsing',
+]);
+
+/**
  * @fileoverview Processes trace with the shared trace engine.
  */
 class TraceEngineResult {
   /**
+   * Returns false when the run configuration explicitly excludes all audits that
+   * consume insights (e.g. `onlyCategories` with only known non-insight built-in
+   * categories and no `-insight` or insight-consuming audits in `onlyAudits`).
+   *
+   * @param {Partial<LH.Artifacts.ComputedSettings>} settings
+   * @return {boolean}
+   */
+  static shouldComputeInsights(settings) {
+    const {onlyCategories, onlyAudits} = settings;
+    if (!onlyCategories && !onlyAudits) {
+      return true;
+    }
+
+    const includesPotentialInsightCategory = Boolean(
+      onlyCategories?.some(id => !NON_INSIGHT_BUILTIN_CATEGORIES.has(id))
+    );
+    const includesInsightAudit = Boolean(
+      onlyAudits?.some(id => id.endsWith('-insight') || INSIGHT_CONSUMER_AUDITS.has(id))
+    );
+    return includesPotentialInsightCategory || includesInsightAudit;
+  }
+
+  /**
    * @param {LH.TraceEvent[]} _traceEvents
-   * @param {LH.Audit.Context['settings']} settings
+   * @param {Partial<LH.Artifacts.ComputedSettings>} settings
    * @param {LH.Artifacts['SourceMaps']} SourceMaps
    * @param {LH.Artifacts['HostDPR']} HostDPR
    * @return {Promise<LH.Artifacts.TraceEngineResult>}
    */
   static async runTraceEngine(_traceEvents, settings, SourceMaps, HostDPR) {
-    const processor = new TraceEngine.TraceProcessor(TraceEngine.TraceHandlers);
+    const config = TraceEngine.Types.Configuration.defaults();
+    config.enableSoftNavigation = false;
+    const processor = new TraceEngine.TraceProcessor(LIGHTHOUSE_TRACE_HANDLERS, config);
     const traceEvents =
       /** @type {import('@paulirish/trace_engine').Types.Events.Event[]} */ (_traceEvents);
 
     const lanternSettings = {};
     if (settings.throttlingMethod) lanternSettings.throttlingMethod = settings.throttlingMethod;
-    if (settings.throttling) lanternSettings.throttling = settings.throttling;
+    if (settings.throttling) {
+      lanternSettings.throttling = {
+        ...Lantern.Simulation.Constants.throttling.mobileSlow4G,
+        ...settings.throttling,
+      };
+    }
     if (settings.precomputedLanternData) {
       lanternSettings.precomputedLanternData = settings.precomputedLanternData;
     }
+
+    const skipInsights = !TraceEngineResult.shouldComputeInsights(settings);
 
     // SyntheticEventsManager must be initialized prior to processor.parse().
     TraceEngine.Helpers.SyntheticEvents.SyntheticEventsManager.createAndActivate(traceEvents);
@@ -53,6 +130,10 @@ class TraceEngineResult {
       },
       lanternSettings,
       metadata: {hostDPR: HostDPR},
+      // TODO: Add `skipInsights?: boolean` to `@paulirish/trace_engine`'s ParseOptions so
+      // `#computeInsights` is skipped upstream as well when no insight audits are requested.
+      // @ts-expect-error - pending upstream `skipInsights` option in @paulirish/trace_engine.
+      skipInsights,
       async resolveSourceMap(params) {
         const sourceMap = SourceMaps.find(sm => sm.scriptId === params.scriptId);
         if (!sourceMap || !sourceMap.map) {
@@ -65,9 +146,15 @@ class TraceEngineResult {
       },
     });
     if (!processor.data) throw new Error('No data');
+    const data = processor.data;
+    if (skipInsights) {
+      return {data, insights: new Map()};
+    }
     if (!processor.insights) throw new Error('No insights');
-    this.localizeInsights(processor.insights);
-    return {data: processor.data, insights: processor.insights};
+    const insights = processor.insights;
+    this.localizeInsights(insights);
+
+    return {data, insights};
   }
 
   /**
@@ -76,7 +163,7 @@ class TraceEngineResult {
    *
    * @template {any[]} Args
    * @template {import('../lib/trace-engine.js').DevToolsIcuMessage} Ret
-   * @param {ReturnType<i18n.createIcuMessageFn>} str_
+   * @param {ReturnType<typeof i18n.createIcuMessageFn>} str_
    * @param {(...args: Args) => Ret} fn
    * @return {(...args: Args) => LH.IcuMessage}
    */
@@ -88,7 +175,7 @@ class TraceEngineResult {
    * Converts the input parameters given to `i18nString` usages in DevTools to a
    * LH.IcuMessage.
    *
-   * @param {ReturnType<i18n.createIcuMessageFn>} str_
+   * @param {ReturnType<typeof i18n.createIcuMessageFn>} str_
    * @param {import('../lib/trace-engine.js').DevToolsIcuMessage} traceEngineI18nObject
    * @return {LH.IcuMessage}
    */
@@ -121,7 +208,7 @@ class TraceEngineResult {
   /**
    * Recursively finds all DevToolsIcuMessage objects and replaces them with LH.IcuMessage.
    *
-   * @param {ReturnType<i18n.createIcuMessageFn>} str_
+   * @param {ReturnType<typeof i18n.createIcuMessageFn>} str_
    * @param {object} object
    */
   static localizeObject(str_, object) {
@@ -133,7 +220,17 @@ class TraceEngineResult {
      * @param {Set<object>} seen
      */
     function recursiveReplaceLocalizableStrings(obj, cb, seen) {
-      if (seen.has(seen)) {
+      if (!obj || typeof obj !== 'object') {
+        return;
+      }
+
+      // Trace events (and synthetic events) never contain DevToolsIcuMessage objects.
+      // Skipping them avoids walking thousands of event objects referenced by insights.
+      if ('ph' in obj && 'ts' in obj) {
+        return;
+      }
+
+      if (seen.has(obj)) {
         return;
       }
 
@@ -222,7 +319,7 @@ class TraceEngineResult {
   }
 
   /**
-   * @param {{trace: LH.Trace, settings: LH.Audit.Context['settings'], SourceMaps: LH.Artifacts['SourceMaps'], HostDPR: LH.Artifacts['HostDPR']}} data
+   * @param {{trace: LH.Trace, settings: Partial<LH.Artifacts.ComputedSettings>, SourceMaps: LH.Artifacts['SourceMaps'], HostDPR: LH.Artifacts['HostDPR']}} data
    * @param {LH.Artifacts.ComputedContext} context
    * @return {Promise<LH.Artifacts.TraceEngineResult>}
    */
@@ -236,8 +333,9 @@ class TraceEngineResult {
     const layoutShiftEvents = new Set(
       CumulativeLayoutShift.getLayoutShiftEvents(processedTrace).map(e => e.event));
 
-    // Avoid modifying the input array.
-    const traceEvents = [...data.trace.traceEvents];
+    // Avoid modifying the input array, copying only if an event is modified.
+    let traceEvents = data.trace.traceEvents;
+    let copied = false;
     for (let i = 0; i < traceEvents.length; i++) {
       let event = traceEvents[i];
       if (event.name !== 'LayoutShift') continue;
@@ -245,6 +343,10 @@ class TraceEngineResult {
 
       const isConsidered = layoutShiftEvents.has(event);
       if (event.args.data.had_recent_input && isConsidered) {
+        if (!copied) {
+          traceEvents = [...traceEvents];
+          copied = true;
+        }
         event = JSON.parse(JSON.stringify(event));
         // @ts-expect-error impossible for data to be missing.
         event.args.data.had_recent_input = false;

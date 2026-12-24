@@ -188,7 +188,12 @@ export class DetailsRenderer {
    * @return {Element}
    */
   _renderNumeric(details) {
-    const value = Globals.i18n.formatNumber(details.value, details.granularity || 0.1);
+    const granularity = details.granularity || 0.1;
+    // Small positive values (e.g. layout shifts) should be distinguishable from zero.
+    const roundsToZero = Math.round(details.value / granularity) === 0;
+    const value = granularity < 1 && details.value > 0 && roundsToZero ?
+      `<${Globals.i18n.formatNumber(granularity, granularity)}` :
+      Globals.i18n.formatNumber(details.value, granularity);
     const element = this._dom.createElement('div', 'lh-numeric');
     element.textContent = value;
     return element;
@@ -202,7 +207,7 @@ export class DetailsRenderer {
   _renderThumbnail(details) {
     const element = this._dom.createElement('img', 'lh-thumbnail');
     const strValue = details;
-    element.src = strValue;
+    this._dom.safelySetImageSrc(element, strValue);
     element.title = strValue;
     element.alt = '';
     return element;
@@ -426,11 +431,14 @@ export class DetailsRenderer {
 
     if (matchedEntity.homepage) {
       const entityLinkEl = this._dom.createElement('a');
-      entityLinkEl.href = matchedEntity.homepage;
-      entityLinkEl.target = '_blank';
-      entityLinkEl.title = Globals.strings.openInANewTabTooltip;
-      entityLinkEl.classList.add('lh-report-icon--external');
-      firstTdEl.append(' ', entityLinkEl);
+      this._dom.safelySetHref(entityLinkEl, matchedEntity.homepage);
+      if (entityLinkEl.href) {
+        entityLinkEl.target = '_blank';
+        entityLinkEl.rel = 'noopener';
+        entityLinkEl.title = Globals.strings.openInANewTabTooltip;
+        entityLinkEl.classList.add('lh-report-icon--external');
+        firstTdEl.append(' ', entityLinkEl);
+      }
     }
   }
 
@@ -733,7 +741,7 @@ export class DetailsRenderer {
     for (const thumbnail of details.items) {
       const frameEl = this._dom.createChildOf(filmstripEl, 'div', 'lh-filmstrip__frame');
       const imgEl = this._dom.createChildOf(frameEl, 'img', 'lh-filmstrip__thumbnail');
-      imgEl.src = thumbnail.data;
+      this._dom.safelySetImageSrc(imgEl, thumbnail.data);
       imgEl.alt = `Screenshot`;
     }
     return filmstripEl;

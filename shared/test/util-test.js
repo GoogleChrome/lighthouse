@@ -44,6 +44,28 @@ describe('util helpers', () => {
     });
   });
 
+  describe('isPluginCategory', () => {
+    it('returns true for valid plugin category names', () => {
+      assert.equal(Util.isPluginCategory('lighthouse-plugin-seo'), true);
+      assert.equal(Util.isPluginCategory('@scope/lighthouse-plugin-seo'), true);
+      assert.equal(Util.isPluginCategory('@123/lighthouse-plugin-123'), true);
+    });
+
+    it('returns false for non-plugin category names', () => {
+      assert.equal(Util.isPluginCategory('performance'), false);
+      assert.equal(Util.isPluginCategory('seo'), false);
+      assert.equal(Util.isPluginCategory('@scope/my-package'), false);
+    });
+
+    it('returns false for invalid npm package names', () => {
+      assert.equal(Util.isPluginCategory('lighthouse-plugin- seo'), false);
+      assert.equal(Util.isPluginCategory('lighthouse-Plugin-seo'), false);
+      assert.equal(Util.isPluginCategory('@scope/lighthouse-plugin-*'), false);
+      assert.equal(Util.isPluginCategory('lighthouse-plugin-!@#'), false);
+      assert.equal(Util.isPluginCategory(' lighthouse-plugin-seo'), false);
+    });
+  });
+
   describe('#splitMarkdownCodeSpans', () => {
     it('handles strings with no backticks in them', () => {
       expect(Util.splitMarkdownCodeSpans('regular text')).toEqual([
@@ -230,6 +252,24 @@ describe('util helpers', () => {
       expect(Util.truncate('aaaaa', 4, '...')).toEqual('a...');
       expect(Util.truncate('aaaaa', 3, '...')).toEqual('...');
       expect(Util.truncate('aaaaa', 1, '...')).toEqual('...');
+    });
+
+    it('falls back to code units if Intl.Segmenter is broken', () => {
+      const originalSegmenter = Intl.Segmenter;
+      // @ts-expect-error - simulate a page's broken polyfill.
+      Intl.Segmenter = class {
+        segment() {
+          return {};
+        }
+      };
+
+      try {
+        expect(Util.truncate('aaa', 30)).toEqual('aaa');
+        expect(Util.truncate('aaaaa', 4)).toEqual('aaa…');
+        expect(Util.truncate('aaaaa', 1, '...')).toEqual('...');
+      } finally {
+        Intl.Segmenter = originalSegmenter;
+      }
     });
   });
 });

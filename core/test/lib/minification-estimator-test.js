@@ -6,14 +6,13 @@
 
 import fs from 'fs';
 import assert from 'assert/strict';
-import {createRequire} from 'module';
 
 import {computeCSSTokenLength, computeJSTokenLength} from '../../lib/minification-estimator.js';
 import {LH_ROOT} from '../../../shared/root.js';
 
-const require = createRequire(import.meta.url);
-
-const angularJs = fs.readFileSync(require.resolve('angular/angular.js'), 'utf8');
+const zoneFilename =
+  `${LH_ROOT}/cli/test/fixtures/dobetterweb/third_party/aggressive-promise-polyfill.js`;
+const zoneJs = fs.readFileSync(zoneFilename, 'utf8');
 const courseheroFilename =
   `${LH_ROOT}/core/test/fixtures/source-maps/coursehero-bundle-2.js`;
 const courseheroJs = fs.readFileSync(courseheroFilename, 'utf8');
@@ -156,6 +155,7 @@ describe('minification estimator', () => {
     });
 
     it('should handle strings', () => {
+      /** @type {Array<[string, number]>} */
       const pairs = [
         [`'//123' // ignored`, 7], // single quotes
         [`"//123" // ignored`, 7], // double quotes
@@ -228,10 +228,10 @@ describe('minification estimator', () => {
     });
 
     it('should handle large, real, unminified javscript files', () => {
-      assert.equal(angularJs.length, 1374505);
-      const minificationPct = 1 - computeJSTokenLength(angularJs) / angularJs.length;
-      // Unminified source script. estimated 75.3% smaller minified
-      expect(minificationPct).toBeCloseTo(0.753);
+      assert.equal(zoneJs.length, 166320);
+      const minificationPct = 1 - computeJSTokenLength(zoneJs) / zoneJs.length;
+      // Unminified source script. estimated 50.2% smaller minified
+      expect(minificationPct).toBeCloseTo(0.502);
     });
 
     it('should handle large, real, already-minified javscript files', () => {
@@ -267,6 +267,42 @@ describe('minification estimator', () => {
       const script = '} else/^hello!/.test(n)?(d=element.parseFromString("Hi/Hello there!")';
       const minified = '}else/^hello!/.test(n)?(d=element.parseFromString("Hi/Hello there!")';
       expect(computeJSTokenLength(script)).toEqual(minified.length);
+    });
+
+    it('should handle regex literals after comments', () => {
+      const afterSinglelineComment = [
+        `'|' +`,
+        `// binary integer`,
+        `/0[bB][01]+(?:_[01]+)*n?/.source +`,
+        `'hello' // trailing comment`,
+      ].join('\n');
+      const expectedSingleline = `'|'+/0[bB][01]+(?:_[01]+)*n?/.source+'hello'`;
+      assert.equal(computeJSTokenLength(afterSinglelineComment), expectedSingleline.length);
+
+      const afterMultilineComment = [
+        `return /* comment */ /regex '/ // trailing comment`,
+      ].join('\n');
+      assert.equal(computeJSTokenLength(afterMultilineComment), `return/regex '/`.length);
+
+      const afterLicenseComment = `return /*! license */ /regex '/ // trailing comment`;
+      assert.equal(
+        computeJSTokenLength(afterLicenseComment),
+        `return/*! license *//regex '/`.length
+      );
+
+      const atStartAfterComment = `// leading comment\n/regex '/ // trailing comment`;
+      assert.equal(computeJSTokenLength(atStartAfterComment), `/regex '/`.length);
+
+      const divisionAfterComment = `return 1 /* comment */ / 2 // trailing comment`;
+      assert.equal(computeJSTokenLength(divisionAfterComment), `return1/2`.length);
+    });
+
+    it('should treat carriage returns as whitespace', () => {
+      const js = 'const foo = 1;\r\n// comment\r\nconst bar = 2;\r\n';
+      assert.equal(computeJSTokenLength(js), 'constfoo=1;constbar=2;'.length);
+
+      const css = '.a {\r\n  width: 1px;\r\n}\r\n';
+      assert.equal(computeCSSTokenLength(css), '.a{width:1px;}'.length);
     });
   });
 });

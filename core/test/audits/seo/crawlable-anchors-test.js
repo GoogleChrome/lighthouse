@@ -8,37 +8,39 @@ import assert from 'assert/strict';
 
 import CrawlableAnchorsAudit from '../../../audits/seo/crawlable-anchors.js';
 
-function runAudit({
-  rawHref = '',
-  href = rawHref,
-  role = '',
-  onclick = '',
-  name = '',
-  id = '',
-  attributeNames = [
-    (rawHref || href) ? 'href' : null, role ? 'role' : null, name ? 'name' : null,
-  ].filter(Boolean),
-  listeners = onclick.trim().length ? [{type: 'click'}] : [],
-  node = {
-    snippet: '',
-    devtoolsNodePath: '',
-    nodeSelector: '',
-    boundingRect: null,
-    selector: '',
-  },
-}) {
+function runAudit(opts) {
+  const {
+    rawHref = '',
+    href = rawHref,
+    role = '',
+    onclick = '',
+    name = '',
+    id = '',
+    attributeNames = [
+      (rawHref || href) ? 'href' : null, role ? 'role' : null, name ? 'name' : null,
+    ].filter(Boolean),
+    listeners = onclick.trim().length ? [{type: 'click'}] : [],
+    node = {
+      snippet: '',
+      devtoolsNodePath: '',
+      nodeSelector: '',
+      boundingRect: null,
+      selector: '',
+    },
+  } = opts;
+  const anchor = {
+    rawHref,
+    href,
+    name,
+    onclick,
+    role,
+    node,
+    id,
+    attributeNames,
+    ...(!('listeners' in opts && opts.listeners === undefined) && {listeners}),
+  };
   const {score} = CrawlableAnchorsAudit.audit({
-    AnchorElements: [{
-      rawHref,
-      href,
-      name,
-      listeners,
-      onclick,
-      role,
-      node,
-      id,
-      attributeNames,
-    }],
+    AnchorElements: [anchor],
     URL: {
       finalDisplayedUrl: 'http://example.com',
     },
@@ -116,6 +118,44 @@ describe('SEO: Crawlable anchors audit', () => {
     assert.equal(auditResultNoListener, 1, 'valid href with no event listener is a pass');
   });
 
+  it('handles anchors with omitted listeners property', () => {
+    assert.equal(
+      runAudit({
+        rawHref: '/validPath',
+        href: 'https://example.com/validPath',
+        attributeNames: ['href'],
+        listeners: undefined,
+      }),
+      1,
+      'valid href with omitted listeners is a pass'
+    );
+    assert.equal(
+      runAudit({rawHref: 'javascript:void(0)', attributeNames: ['href'], listeners: undefined}),
+      0,
+      'invalid href with omitted listeners is a fail'
+    );
+    assert.equal(
+      runAudit({attributeNames: ['target'], listeners: undefined}),
+      0,
+      'href-associated attr without href and omitted listeners is a fail'
+    );
+    assert.equal(
+      runAudit({role: 'button', attributeNames: ['role'], listeners: undefined}),
+      1,
+      'role anchor with omitted listeners is a pass'
+    );
+    assert.equal(
+      runAudit({id: 'section-1', attributeNames: ['id'], listeners: undefined}),
+      1,
+      'id anchor with omitted listeners is a pass'
+    );
+    assert.equal(
+      runAudit({listeners: undefined}),
+      1,
+      'placeholder anchor with omitted listeners is a pass'
+    );
+  });
+
   it('disallows uncrawlable anchors', () => {
     assert.equal(
       runAudit({attributeNames: ['href']}),
@@ -132,11 +172,23 @@ describe('SEO: Crawlable anchors audit', () => {
     assert.equal(runAudit({rawHref: ' '}), 1, 'href attribute with only space characters');
     const assertionMessage = 'onclick attribute with only space characters';
     assert.equal(runAudit({rawHref: ' ', onclick: ' '}), 1, assertionMessage);
+    assert.equal(
+      runAudit({rawHref: 'FILE:///image.png'}),
+      0,
+      'uppercase file scheme should fail'
+    );
+    assert.equal(
+      runAudit({rawHref: 'File:///image.png'}),
+      0,
+      'mixed-case file scheme should fail'
+    );
   });
 
   it('handles javascript:void expressions in the onclick attribute', () => {
     const expectedAuditFailures = [
       'javascript:void(0)',
+      'JAVASCRIPT:void(0)',
+      'JavaScript:void(0)',
       'javascript: void(0)',
       'javascript : void(0)',
       'javascript : void ( 0 )',
@@ -178,6 +230,16 @@ describe('SEO: Crawlable anchors audit', () => {
         runAudit({rawHref: 'mailto:name@example.com', onclick: 'window.open()'}),
         1,
         'window.open in an onclick and mailto: in a href is a pass'
+    );
+    assert.equal(
+        runAudit({rawHref: 'MAILTO:name@example.com?body=javascript:void(0)'}),
+        1,
+        'uppercase mailto scheme should be ignored even with failing pattern'
+    );
+    assert.equal(
+        runAudit({rawHref: 'Mailto:name@example.com', href: ''}),
+        1,
+        'mixed-case mailto scheme should be ignored'
     );
   });
 });

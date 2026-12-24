@@ -4,7 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import WebMCPRegisteredTools from '../../audits/webmcp-registered-tools.js';
+import WebMCPRegisteredTools, {
+  MAX_RECOMMENDED_TOOLS,
+} from '../../audits/webmcp-registered-tools.js';
 
 describe('WebMCPRegisteredTools Audit', () => {
   it('renders a table with registered tools', async () => {
@@ -88,6 +90,44 @@ describe('WebMCPRegisteredTools Audit', () => {
     });
   });
 
+  it('shows the output schema column only when a tool has one', async () => {
+    const withOutput = await WebMCPRegisteredTools.audit({
+      WebMCP: {
+        isSupported: true,
+        tools: [
+          {
+            name: 'get_weather',
+            description: 'Get current weather.',
+            inputSchema: {type: 'object'},
+            outputSchema: {type: 'object', properties: {tempC: {type: 'number'}}},
+            frameId: 'F1',
+          },
+          {
+            name: 'get_time',
+            description: 'Get current time.',
+            inputSchema: {type: 'object'},
+            frameId: 'F1',
+          },
+        ],
+      },
+    });
+    const table = withOutput.details.items[0].value;
+    expect(table.headings.map(h => h.key)).toContain('outputSchema');
+    expect(JSON.parse(table.items[0].outputSchema)).toEqual(
+      {type: 'object', properties: {tempC: {type: 'number'}}});
+    expect(table.items[1].outputSchema).toBeUndefined();
+
+    const withoutOutput = await WebMCPRegisteredTools.audit({
+      WebMCP: {
+        isSupported: true,
+        tools: [{name: 'get_time', description: 'Get current time.',
+          inputSchema: {type: 'object'}, frameId: 'F1'}],
+      },
+    });
+    expect(withoutOutput.details.items[0].value.headings.map(h => h.key))
+      .not.toContain('outputSchema');
+  });
+
   it('handles empty tools list', async () => {
     const artifacts = {
       WebMCP: {isSupported: true, tools: []},
@@ -108,5 +148,50 @@ describe('WebMCPRegisteredTools Audit', () => {
 
     expect(result.score).toEqual(1);
     expect(result.notApplicable).toEqual(true);
+  });
+
+  it('does not warn when number of tools does not exceed threshold', async () => {
+    const tools = Array.from({length: MAX_RECOMMENDED_TOOLS}, (_, i) => ({
+      name: `tool_${i}`,
+      description: `Description ${i}`,
+      inputSchema: {type: 'object'},
+      frameId: 'F1',
+      ...(i % 2 === 0
+        ? {backendNodeId: i}
+        : {stackTrace: {callFrames: [{url: 'https://example.com/test.js', lineNumber: 1}]}}),
+    }));
+
+    const artifacts = {
+      WebMCP: {isSupported: true, tools},
+    };
+
+    const result = await WebMCPRegisteredTools.audit(artifacts);
+
+    expect(result.score).toEqual(1);
+    expect(result.warnings).toBeUndefined();
+  });
+
+  it('warns when the number of imperative and declarative tools exceeds threshold', async () => {
+    const tools = Array.from({length: MAX_RECOMMENDED_TOOLS + 1}, (_, i) => ({
+      name: `tool_${i}`,
+      description: `Description ${i}`,
+      inputSchema: {type: 'object'},
+      frameId: 'F1',
+      ...(i % 2 === 0
+        ? {backendNodeId: i}
+        : {stackTrace: {callFrames: [{url: 'https://example.com/test.js', lineNumber: 1}]}}),
+    }));
+
+    const artifacts = {
+      WebMCP: {isSupported: true, tools},
+    };
+
+    const result = await WebMCPRegisteredTools.audit(artifacts);
+
+    expect(result.score).toEqual(1);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings?.[0]).toBeDisplayString(
+      new RegExp(`Registering more than ${MAX_RECOMMENDED_TOOLS} tools is not recommended`)
+    );
   });
 });

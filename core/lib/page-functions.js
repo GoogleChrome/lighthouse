@@ -12,9 +12,6 @@ import {Util} from '../../shared/util.js';
  * @fileoverview
  * Helper functions that are passed by `toString()` by Driver to be evaluated in target page.
  *
- * Every function in this module only runs in the browser, so it is ignored from
- * the c8 code coverage tool. See c8.sh
- *
  * Important: this module should only be imported like this:
  *     const pageFunctions = require('...');
  * Never like this:
@@ -90,9 +87,10 @@ function getElementsInDocument(selector) {
  */
 function getOuterHTMLSnippet(element, ignoreAttrs = [], snippetCharacterLimit = 500) {
   const ATTRIBUTE_CHAR_LIMIT = 75;
-  // Autofill information that is injected into the snippet via AutofillShowTypePredictions
-  // TODO(paulirish): Don't clean title attribute from all elements if it's unnecessary
-  const autoFillIgnoreAttrs = ['autofill-information', 'autofill-prediction', 'title'];
+  // Autofill information that is injected into the snippet via AutofillShowTypePredictions.
+  // Only strip `title` when autofill prediction attributes are present so legitimate `title`
+  // attributes (e.g. on `<iframe>`) are preserved.
+  const autoFillIgnoreAttrs = ['autofill-information', 'autofill-prediction'];
 
   // ShadowRoots are sometimes passed in; use their hosts' outerHTML.
   if (element instanceof ShadowRoot) {
@@ -100,15 +98,16 @@ function getOuterHTMLSnippet(element, ignoreAttrs = [], snippetCharacterLimit = 
   }
 
   try {
-    /** @type {Element} */
-    // @ts-expect-error - clone will be same type as element - see https://github.com/microsoft/TypeScript/issues/283
-    const clone = element.cloneNode();
-
-    // Prevent any potential side-effects by appending to a template element.
+    // Prevent any potential side-effects by cloning into a template element.
     // See https://github.com/GoogleChrome/lighthouse/issues/11465
     const template = element.ownerDocument.createElement('template');
+    const clone = template.content.ownerDocument.importNode(element);
     template.content.append(clone);
-    ignoreAttrs.concat(autoFillIgnoreAttrs).forEach(attribute =>{
+    const hasAutofillAttrs = autoFillIgnoreAttrs.some(attr => clone.hasAttribute(attr));
+    const attrsToRemove = hasAutofillAttrs ?
+      ignoreAttrs.concat(autoFillIgnoreAttrs, 'title') :
+      ignoreAttrs;
+    attrsToRemove.forEach(attribute => {
       clone.removeAttribute(attribute);
     });
     let charCount = 0;
@@ -184,6 +183,9 @@ function getOuterHTMLSnippet(element, ignoreAttrs = [], snippetCharacterLimit = 
  *  - 800+ is a high-end Android phone, Galaxy S8, low-end Chromebook, etc
  *  - 125+ is a mid-tier Android phone, Moto G4, etc
  *  - <125 is a budget Android phone, Alcatel Ideal, Galaxy J2, etc
+ *
+ * Timing uses `performance.now()` rather than `Date.now()` because pages may freeze `Date`
+ * (e.g. mockdate or fake timers for deterministic tests), which would make these loops never end.
  * @return {number}
  */
 function computeBenchmarkIndex() {
@@ -194,10 +196,10 @@ function computeBenchmarkIndex() {
    * used a string length of 100000 instead of 10000.
    */
   function benchmarkIndexGC() {
-    const start = Date.now();
+    const start = performance.now();
     let iterations = 0;
 
-    while (Date.now() - start < 500) {
+    while (performance.now() - start < 500) {
       let s = '';
       for (let j = 0; j < 10000; j++) s += 'a';
       if (s.length === 1) throw new Error('will never happen, but prevents compiler optimizations');
@@ -205,7 +207,7 @@ function computeBenchmarkIndex() {
       iterations++;
     }
 
-    const durationInSeconds = (Date.now() - start) / 1000;
+    const durationInSeconds = (performance.now() - start) / 1000;
     return Math.round(iterations / 10 / durationInSeconds);
   }
 
@@ -219,14 +221,14 @@ function computeBenchmarkIndex() {
     const arrB = [];
     for (let i = 0; i < 100000; i++) arrA[i] = arrB[i] = i;
 
-    const start = Date.now();
+    const start = performance.now();
     let iterations = 0;
 
     // Some Intel CPUs have a performance cliff due to unlucky JCC instruction alignment.
-    // Two possible fixes: call Date.now less often, or manually unroll the inner loop a bit.
-    // We'll call Date.now less and only check the duration on every 10th iteration for simplicity.
+    // Two possible fixes: call performance.now less often, or manually unroll the inner loop a bit.
+    // We'll call performance.now less and only check the duration on every 10th iteration for simplicity.
     // See https://bugs.chromium.org/p/v8/issues/detail?id=10954#c1.
-    while (iterations % 10 !== 0 || Date.now() - start < 500) {
+    while (iterations % 10 !== 0 || performance.now() - start < 500) {
       const src = iterations % 2 === 0 ? arrA : arrB;
       const tgt = iterations % 2 === 0 ? arrB : arrA;
 
@@ -235,7 +237,7 @@ function computeBenchmarkIndex() {
       iterations++;
     }
 
-    const durationInSeconds = (Date.now() - start) / 1000;
+    const durationInSeconds = (performance.now() - start) / 1000;
     return Math.round(iterations / 10 / durationInSeconds);
   }
 
@@ -428,13 +430,13 @@ function wrapRequestIdleCallback(cpuSlowdownMultiplier) {
      * @type {Parameters<typeof window['requestIdleCallback']>[0]}
      */
     const cbWrap = (deadline) => {
-      const start = Date.now();
+      const start = performance.now();
       // @ts-expect-error - save original on non-standard property.
       deadline.__timeRemaining = deadline.timeRemaining;
       deadline.timeRemaining = () => {
         // @ts-expect-error - access non-standard property.
         const timeRemaining = deadline.__timeRemaining();
-        return Math.min(timeRemaining, Math.max(0, maxExecutionTimeMs - (Date.now() - start))
+        return Math.min(timeRemaining, Math.max(0, maxExecutionTimeMs - (performance.now() - start))
         );
       };
       deadline.timeRemaining.toString = () => {
@@ -455,7 +457,8 @@ function wrapRequestIdleCallback(cpuSlowdownMultiplier) {
  */
 function getNodeDetails(node) {
   // This bookkeeping is for the FullPageScreenshot gatherer.
-  if (!window.__lighthouseNodesDontTouchOrAllVarianceGoesAway) {
+  // Pages may have overwritten this global or `Map` itself (see `_cachedNativesPreamble`).
+  if (!(window.__lighthouseNodesDontTouchOrAllVarianceGoesAway instanceof Map)) {
     window.__lighthouseNodesDontTouchOrAllVarianceGoesAway = new Map();
   }
 
@@ -530,9 +533,9 @@ function isBundledEnvironment() {
   const require = createRequire(import.meta.url);
 
   try {
-    // Not foolproof, but `lighthouse-logger` is a dependency of lighthouse that should always be resolvable.
+    // Not foolproof, but `debug` is a dependency of lighthouse that should always be resolvable.
     // `require.resolve` will only throw in atypical/bundled environments.
-    require.resolve('lighthouse-logger');
+    require.resolve('debug');
     return false;
   } catch (err) {
     return true;

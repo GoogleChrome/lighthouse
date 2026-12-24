@@ -4,8 +4,33 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import GeneratedSourceMap from './generated/SourceMap.js';
+
+// TODO: remove subclass once chrome-devtools-frontend exposes SourceMap.sourceRoot().
+class SourceMap extends GeneratedSourceMap {
+  /** @type {string|undefined} */
+  #sourceRoot;
+
+  /**
+   * @param {string} compiledURL
+   * @param {string} sourceMappingURL
+   * @param {LH.Artifacts.RawSourceMap} payload
+   */
+  constructor(compiledURL, sourceMappingURL, payload) {
+    super(compiledURL, sourceMappingURL, payload);
+    this.#sourceRoot = payload.sourceRoot;
+  }
+
+  /**
+   * @return {string|undefined}
+   */
+  sourceRoot() {
+    return this.#sourceRoot;
+  }
+}
+
 const SDK = {
-  SourceMap: require('./generated/SourceMap.js'),
+  SourceMap,
 };
 
 // Add `lastColumnNumber` to mappings. This will eventually be added to CDT.
@@ -25,4 +50,4 @@ SDK.SourceMap.prototype.computeLastGeneratedColumns = function() {
   // Now, all but the last mapping on each line will have 'lastColumnNumber' set to a number.
 };
 
-module.exports = SDK;
+export default SDK;

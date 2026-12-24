@@ -5,6 +5,7 @@
  */
 
 import {Audit} from '../audit.js';
+import {HREF_ASSOCIATED_ATTRIBUTES} from '../../gather/gatherers/anchor-elements.js';
 import * as i18n from '../../lib/i18n/i18n.js';
 
 const UIStrings = {
@@ -17,16 +18,6 @@ const UIStrings = {
   /** Label for a column in a data table; entries will be the HTML anchor elements that failed the audit. Anchors are DOM elements that are links. */
   columnFailingLink: 'Uncrawlable Link',
 };
-
-const hrefAssociatedAttributes = [
-  'target',
-  'download',
-  'ping',
-  'rel',
-  'hreflang',
-  'type',
-  'referrerpolicy',
-];
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
 
@@ -49,6 +40,9 @@ class CrawlableAnchors extends Audit {
    * @return {LH.Audit.Product}
    */
   static audit({AnchorElements: anchorElements, URL: url}) {
+    // AnchorElements only populates `listeners` for anchors that reach the placeholder check below
+    // (no `role`, `name`, `id`, `href`, or `HREF_ASSOCIATED_ATTRIBUTES`). Keep changes to these
+    // early returns in sync with `needsEventListeners` in core/gather/gatherers/anchor-elements.js.
     const failingAnchors = anchorElements.filter(({
       rawHref,
       name = '',
@@ -59,19 +53,20 @@ class CrawlableAnchors extends Audit {
       listeners = [],
     }) => {
       rawHref = rawHref.replace( /\s/g, '');
+      const lowerRawHref = rawHref.toLowerCase();
       name = name.trim();
       role = role.trim();
 
       if (role.length > 0) return;
       // Ignore mailto links even if they use one of the failing patterns. See https://github.com/GoogleChrome/lighthouse/issues/11443#issuecomment-694898412
-      if (rawHref.startsWith('mailto:')) return;
+      if (lowerRawHref.startsWith('mailto:')) return;
 
       // Ignore `<a id="something">` elements acting as an anchor.
       if (rawHref === '' && id) return;
 
-      const javaScriptVoidRegExp = /javascript:void(\(|)0(\)|)/;
+      const javaScriptVoidRegExp = /javascript:void(\(|)0(\)|)/i;
 
-      if (rawHref.startsWith('file:')) return true;
+      if (lowerRawHref.startsWith('file:')) return true;
       if (name.length > 0) return;
 
       // If the a element has no href attribute, then the element represents a
@@ -82,7 +77,7 @@ class CrawlableAnchors extends Audit {
       // See https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-a-element
       if (
         !attributeNames.includes('href') &&
-        hrefAssociatedAttributes.every(attribute => !attributeNames.includes(attribute))
+        HREF_ASSOCIATED_ATTRIBUTES.every(attribute => !attributeNames.includes(attribute))
       ) {
         // If it has an even listener (e.g. onclick) then we can't assume it's a placeholder. Therefore we consider it failing.
         return Boolean(listeners.length);

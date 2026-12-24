@@ -66,6 +66,17 @@ const HEADER_TOTAL = 'X-TotalMs';
 const HEADER_FETCHED_SIZE = 'X-TotalFetchedSize';
 const HEADER_PROTOCOL_IS_H2 = 'X-ProtocolIsH2';
 
+// CDP uses PascalCase (M145+), Lantern uses snake_case.
+/** @type {Record<LH.Crdp.Network.RenderBlockingBehavior,
+ *   import('@paulirish/trace_engine/models/trace/types/TraceEvents.js').RenderBlocking>} */
+const CDP_TO_LANTERN_RENDER_BLOCKING = {
+  'NonBlocking': 'non_blocking',
+  'Blocking': 'blocking',
+  'InBodyParserBlocking': 'in_body_parser_blocking',
+  'PotentiallyBlocking': 'potentially_blocking',
+  'NonBlockingDynamic': 'dynamically_injected_non_blocking',
+};
+
 /**
  * @typedef HeaderEntry
  * @property {string} name
@@ -108,6 +119,7 @@ const RESOURCE_TYPES = {
   CSPViolationReport: 'CSPViolationReport',
   Prefetch: 'Prefetch',
   FedCM: 'FedCM',
+  EmailVerification: 'EmailVerification',
 };
 
 class NetworkRequest {
@@ -187,6 +199,8 @@ class NetworkRequest {
     this.sessionTargetType = undefined;
     this.fromWorker = false;
     this.isLinkPreload = false;
+    /** @type {import('@paulirish/trace_engine/models/trace/types/TraceEvents.js').RenderBlocking|undefined} */
+    this.renderBlocking = undefined;
   }
 
   /**
@@ -239,6 +253,11 @@ class NetworkRequest {
 
     this.frameId = data.frameId;
     this.isLinkPreload = data.initiator.type === 'preload' || !!data.request.isLinkPreload;
+    // M145+ provides renderBlockingBehavior in CDP
+    const renderBlockingBehavior = data.renderBlockingBehavior;
+    if (renderBlockingBehavior) {
+      this.renderBlocking = CDP_TO_LANTERN_RENDER_BLOCKING[renderBlockingBehavior];
+    }
     this.isValid = true;
   }
 
@@ -310,6 +329,23 @@ class NetworkRequest {
   }
 
   /**
+   * Chromium does not emit a loading finished/failed event for a request that is still in flight
+   * when its target or frame is detached, so there's no event to take an end time from.
+   */
+  onDetached() {
+    if (this.finished) return;
+
+    this.finished = true;
+    this.networkEndTime = Math.max(this.networkRequestTime, this.responseHeadersEndTime);
+
+    this.failed = true;
+    this.localizedFailDescription = 'net::ERR_ABORTED';
+
+    this._updateTransferSizeForLightrider();
+    this._updateTimingsForLightrider();
+  }
+
+  /**
    * @param {LH.Crdp.Network.ResourceChangedPriorityEvent} data
    */
   onResourceChangedPriority(data) {
@@ -327,6 +363,9 @@ class NetworkRequest {
     this.networkEndTime = data.timestamp * 1000;
 
     this._updateResponseHeadersEndTimeIfNecessary();
+    this._updateProtocolForLightrider();
+    this._updateTransferSizeForLightrider();
+    this._updateTimingsForLightrider();
   }
 
   /**
@@ -642,7 +681,7 @@ class NetworkRequest {
 
   /**
    * Returns whether the network request was sent encoded.
-   * @param {NetworkRequest} record
+   * @param {Pick<LH.Artifacts.NetworkRequest, 'responseHeaders'>} record
    * @return {boolean}
    */
   static isContentEncoded(record) {
@@ -655,9 +694,13 @@ class NetworkRequest {
       /^x-content-encoding-over-network$/i,
     ];
     const compressionTypes = ['gzip', 'br', 'deflate', 'zstd'];
-    return record.responseHeaders.some(header =>
-      patterns.some(p => header.name.match(p)) && compressionTypes.includes(header.value)
-    );
+    return record.responseHeaders.some(header => {
+      if (!patterns.some(p => header.name.match(p))) return false;
+      // The value is a comma-separated list of codings, which are case-insensitive.
+      // https://www.rfc-editor.org/rfc/rfc9110.html#name-content-encoding
+      return header.value.split(',')
+        .some(coding => compressionTypes.includes(coding.trim().toLowerCase()));
+    });
   }
 
   /**

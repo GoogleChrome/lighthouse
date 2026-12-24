@@ -6,9 +6,9 @@
 
 import assert from 'assert/strict';
 
-import jsdom from 'jsdom';
-import jestMock from 'jest-mock';
+import * as jestMock from 'jest-mock';
 
+import {createJsdom} from '../../../core/test/test-env/jsdom-setup.js';
 import {DOM} from '../../renderer/dom.js';
 import {I18nFormatter} from '../../renderer/i18n-formatter.js';
 import {DetailsRenderer} from '../../renderer/details-renderer.js';
@@ -18,7 +18,7 @@ describe('DetailsRenderer', () => {
   let renderer;
 
   function createRenderer(options) {
-    const {document} = new jsdom.JSDOM().window;
+    const {document} = createJsdom().window;
     const dom = new DOM(document);
     renderer = new DetailsRenderer(dom, options);
   }
@@ -56,6 +56,18 @@ describe('DetailsRenderer', () => {
       assert.equal(thumbnails.length, 2);
       assert.equal(thumbnails[0].src, 'data:image/jpeg;base64,foobar');
       assert.ok(thumbnails[0].alt, 'did not set alt text');
+    });
+
+    it('omits filmstrip thumbnail src for unsafe URLs', () => {
+      const el = renderer.render({
+        type: 'filmstrip',
+        items: [
+          {timing: 1020, data: 'javascript:alert(1)'},
+        ],
+      });
+
+      const thumbnail = el.querySelector('.lh-filmstrip__thumbnail');
+      assert.equal(thumbnail.getAttribute('src'), null);
     });
 
     it('renders tables', () => {
@@ -136,6 +148,27 @@ describe('DetailsRenderer', () => {
       assert.equal(el.querySelectorAll('td')[0].textContent, '1.21\xa0KiB');
       assert.equal(el.querySelectorAll('td')[1].textContent, '1,200');
       assert.equal(el.querySelectorAll('td')[2].textContent, '1,235\xa0ms');
+    });
+
+    it('distinguishes tiny layout shifts from zero', () => {
+      const el = renderer.render({
+        type: 'table',
+        headings: [{key: 'score', valueType: 'numeric', granularity: 0.001}],
+        items: [0, 0.00001, 0.000499, 0.0005, 0.0008, 0.1236].map(score => ({score})),
+      });
+
+      assert.deepEqual([...el.querySelectorAll('td')].map(cell => cell.textContent),
+          ['0.000', '<0.001', '<0.001', '0.001', '0.001', '0.124']);
+    });
+
+    it('does not mark small values in coarse numeric columns', () => {
+      const el = renderer.render({
+        type: 'table',
+        headings: [{key: 'count', valueType: 'numeric', granularity: 1}],
+        items: [{count: 0.2}],
+      });
+
+      assert.equal(el.querySelector('td').textContent, '0');
     });
 
     it('renders critical request chains', () => {
@@ -760,6 +793,50 @@ describe('DetailsRenderer', () => {
             ['example.com Cat 1st party', '0.3 KiB', '1.1 KiB'],
             'did not render 1st party grouped row correctly'
           );
+        });
+
+        it(`safely sets the entity homepage URL and only appends if valid`, () => {
+          createRenderer({
+            entities: [
+              {name: 'valid.com', homepage: 'https://valid.com'},
+              // Invalid because only http/https URLs are allowed, not local files.
+              {name: 'invalid.com', homepage: 'file:///etc/passwd'},
+            ],
+          });
+
+          const el = renderer.render({
+            type: tableType,
+            headings: [
+              {key: 'url', valueType: 'url', label: 'URL'},
+              {key: 'totalBytes', valueType: 'bytes', label: 'Size (KiB)'},
+            ],
+            items: [
+              {url: 'https://valid.com/1', totalBytes: 100, entity: 'valid.com'},
+              {url: 'https://invalid.com/1', totalBytes: 200, entity: 'invalid.com'},
+            ],
+          });
+
+          const rows = el.querySelectorAll('.lh-row--group');
+          assert.equal(rows.length, 2);
+
+          // Row 0 is valid.com, should have the external link anchor tag
+          assert.deepStrictEqual(
+            [...rows[0].children].map(td => td.textContent.trim()),
+            ['valid.com', '0.1 KiB']
+          );
+          const validLinks = rows[0].querySelectorAll('a.lh-report-icon--external');
+          assert.equal(validLinks.length, 1);
+          assert.equal(validLinks[0].href, 'https://valid.com/');
+          assert.equal(validLinks[0].target, '_blank');
+          assert.equal(validLinks[0].rel, 'noopener');
+
+          // Row 1 is invalid.com, should NOT have the external link anchor tag
+          assert.deepStrictEqual(
+            [...rows[1].children].map(td => td.textContent.trim()),
+            ['invalid.com', '0.2 KiB']
+          );
+          const invalidLinks = rows[1].querySelectorAll('a.lh-report-icon--external');
+          assert.equal(invalidLinks.length, 0);
         });
       })
     );

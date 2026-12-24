@@ -13,22 +13,44 @@
  *    - saves failed test results if env LH_FAILED_TESTS_FILE is set
  */
 
-/* eslint-disable import/order */
+/* eslint-disable import-x/order */
 
 // TODO: all of test-env should be moved to a root test folder
 
 import fs from 'fs';
 
 import path from 'path';
+import debug from 'debug';
 import {expect} from 'expect';
+import * as jestMock from 'jest-mock';
 import * as td from 'testdouble';
-import jestSnapshot from 'jest-snapshot';
+import {SnapshotState, toMatchSnapshot, toMatchInlineSnapshot} from 'jest-snapshot';
 
 import {LH_ROOT} from '../../../shared/root.js';
+import log from '../../lib/lighthouse-logger.js';
 import './expect-setup.js';
 import {timers} from './fake-timers.js';
 
-const {SnapshotState, toMatchSnapshot, toMatchInlineSnapshot} = jestSnapshot;
+/**
+ * `jest-mock` does not export `restoreAllMocks` from its default `ModuleMocker` instance,
+ * so we capture the singleton instance here to call `restoreAllMocks()` in `afterEach`.
+ */
+const jestMocker = (() => {
+  /** @type {jestMock.ModuleMocker} */
+  let instance;
+  // @ts-expect-error
+  const orig = jestMock.ModuleMocker.prototype._defaultMockConfig;
+  // @ts-expect-error
+  jestMock.ModuleMocker.prototype._defaultMockConfig = function() {
+    instance = this;
+    return orig.call(this);
+  };
+  jestMock.fn();
+  // @ts-expect-error
+  jestMock.ModuleMocker.prototype._defaultMockConfig = orig;
+  // @ts-expect-error
+  return instance;
+})();
 
 // Use consistent TZ across testing environments.
 // Timezone is used to construct date strings.
@@ -37,19 +59,24 @@ process.env.TZ = 'UTC';
 // Expected to be set by lh-env.js
 process.env.NODE_ENV = 'test';
 
+// Capture initial debug namespaces (e.g. from DEBUG env var) so tests that call
+// `log.setLevel(...)` cannot leak logger state into subsequent tests.
+const initialDebugNamespaces = debug.disable();
+if (initialDebugNamespaces) debug.enable(initialDebugNamespaces);
+
 global.expect = expect;
 
 // Force marky to not use Node's performance, which is messed up by fake timers.
 const performance = global.performance;
 // @ts-expect-error
 global.performance = undefined;
-// @ts-expect-error: no types
 await import('marky');
 global.performance = performance;
 
-/** @type {Map<string, SnapshotState['prototype']>} */
+/** @type {Map<string, InstanceType<typeof SnapshotState>>} */
 const snapshotStatesByTestFile = new Map();
 let snapshotTestFailed = false;
+let snapshotExitHintRegistered = false;
 
 /**
  * @param {string} testFile
@@ -129,6 +156,7 @@ expect.extend({
 });
 
 const testPlugins = [
+  'lighthouse-plugin-cjs',
   'lighthouse-plugin-no-category',
   'lighthouse-plugin-no-groups',
   'lighthouse-plugin-simple',
@@ -161,6 +189,14 @@ const rootHooks = {
   },
   /** @this {Mocha.Context} */
   afterEach() {
+    jestMocker.restoreAllMocks();
+    log.setLevel('silent');
+    if (initialDebugNamespaces) {
+      debug.enable(initialDebugNamespaces);
+    } else {
+      debug.disable();
+    }
+
     if (!this.currentTest) throw new Error('unexpected value');
 
     const {file, title, state} = this.currentTest;
@@ -190,8 +226,10 @@ const rootHooks = {
 
       snapshotState.save();
     }
+    snapshotStatesByTestFile.clear();
 
-    if (!process.env.SNAPSHOT_UPDATE && snapshotTestFailed) {
+    if (!process.env.SNAPSHOT_UPDATE && snapshotTestFailed && !snapshotExitHintRegistered) {
+      snapshotExitHintRegistered = true;
       process.on('exit', () => {
         console.log('To update snapshots, run again with `yarn mocha -u`');
       });
@@ -218,7 +256,7 @@ function mochaGlobalSetup() {
 
 function mochaGlobalTeardown() {
   for (const plugin of testPlugins) {
-    fs.unlinkSync(`${LH_ROOT}/node_modules/${plugin}`);
+    fs.rmSync(`${LH_ROOT}/node_modules/${plugin}`, {force: true});
   }
 }
 

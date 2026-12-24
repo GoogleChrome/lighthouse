@@ -48,8 +48,8 @@ import {LH_ROOT} from '../../../shared/root.js';
  * @property {number} [speedIndex]
  * @property {number} [largestContentfulPaint]
  * @property {number} [timeToFirstByte]
- * @property {number} [largestContentfulPaintLoadStart]
- * @property {number} [largestContentfulPaintLoadEnd]
+ * @property {number} [lcpLoadDelay]
+ * @property {number} [lcpLoadDuration]
  */
 
 /**
@@ -69,8 +69,8 @@ import {LH_ROOT} from '../../../shared/root.js';
  * @property {number} roughEstimateOfTTI
  * @property {number} roughEstimateOfLCP
  * @property {number} roughEstimateOfTTFB
- * @property {number} roughEstimateOfLCPLoadStart
- * @property {number} roughEstimateOfLCPLoadEnd
+ * @property {number} roughEstimateOfLCPLoadDelay
+ * @property {number} roughEstimateOfLCPLoadDuration
  */
 
 /** @type {Array<string>} */
@@ -187,11 +187,17 @@ export default {
    */
   evaluateAllMetrics(siteIndexWithComputed, baselineData) {
     const entries = this.combineBaselineAndComputedDatasets(siteIndexWithComputed, baselineData);
+    /** @param {number} value */
+    const roundToThousandths = value =>
+      Number.isFinite(value) ? Math.round(value * 1000) / 1000 : value;
     /** @param {keyof TargetMetrics} metric @param {keyof LanternMetrics} lanternMetric */
     const evaluate = (metric, lanternMetric) => {
-      const result = this.evaluateAccuracy(entries, metric, lanternMetric);
-      delete result.evaluations;
-      return result;
+      const {p50, p90, p95} = this.evaluateAccuracy(entries, metric, lanternMetric);
+      return {
+        p50: roundToThousandths(p50),
+        p90: roundToThousandths(p90),
+        p95: roundToThousandths(p95),
+      };
     };
 
     return {
@@ -199,10 +205,9 @@ export default {
       roughEstimateOfSI: evaluate('speedIndex', 'roughEstimateOfSI'),
       roughEstimateOfTTI: evaluate('timeToConsistentlyInteractive', 'roughEstimateOfTTI'),
       roughEstimateOfLCP: evaluate('largestContentfulPaint', 'roughEstimateOfLCP'),
-      // TODO: enable when new traces are collected.
-      // roughEstimateOfTTFB: evaluate('timeToFirstByte', 'roughEstimateOfTTFB'),
-      // roughEstimateOfLCPLoadStart: evaluate('largestContentfulPaintLoadStart', 'roughEstimateOfLCPLoadStart'),
-      // roughEstimateOfLCPLoadEnd: evaluate('largestContentfulPaintLoadEnd', 'roughEstimateOfLCPLoadEnd'),
+      roughEstimateOfTTFB: evaluate('timeToFirstByte', 'roughEstimateOfTTFB'),
+      roughEstimateOfLCPLoadDelay: evaluate('lcpLoadDelay', 'roughEstimateOfLCPLoadDelay'),
+      roughEstimateOfLCPLoadDuration: evaluate('lcpLoadDuration', 'roughEstimateOfLCPLoadDuration'),
     };
   },
 };

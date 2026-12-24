@@ -10,14 +10,14 @@
  */
 
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import {Worker, isMainThread, parentPort, workerData} from 'worker_threads';
-import {once} from 'events';
+import {fork} from 'child_process';
+import {fileURLToPath} from 'url';
 
 import Mocha from 'mocha';
 import yargs from 'yargs';
 import * as yargsHelpers from 'yargs/helpers';
-import glob from 'glob';
 
 import {LH_ROOT} from '../../../shared/root.js';
 import {mochaGlobalSetup, mochaGlobalTeardown} from '../test-env/mocha-setup.js';
@@ -25,15 +25,7 @@ import {mochaGlobalSetup, mochaGlobalTeardown} from '../test-env/mocha-setup.js'
 // Tell gatherer to use 100 quality for FPS tests.
 process.env.LH_FPS_TEST = '1';
 
-const failedTestsDir = `${LH_ROOT}/.tmp/failing-tests`;
-
-if (!isMainThread && parentPort) {
-  // Worker.
-  const {test, mochaArgs, numberMochaInvocations} = workerData;
-  const numberFailures = await runMocha([test], mochaArgs, numberMochaInvocations);
-  parentPort?.postMessage({type: 'result', numberFailures});
-  process.exit(0);
-}
+const failedTestsDir = process.env.LH_FAILED_TESTS_DIR || `${LH_ROOT}/.tmp/failing-tests`;
 
 /** @param {string} text */
 function escapeRegex(text) {
@@ -42,60 +34,11 @@ function escapeRegex(text) {
 
 function getFailedTests() {
   const allFailedTests = [];
-  for (const file of glob.sync('*.json', {cwd: failedTestsDir, absolute: true})) {
-    allFailedTests.push(...JSON.parse(fs.readFileSync(file, 'utf-8')));
+  for (const file of fs.globSync('**/*.json', {cwd: failedTestsDir}).sort()) {
+    allFailedTests.push(...JSON.parse(fs.readFileSync(path.join(failedTestsDir, file), 'utf-8')));
   }
   return allFailedTests;
 }
-
-// Some tests replace real modules with mocks in the global scope of the test file
-// (outside 'before' lifecycle / a test unit). Before doing any lifecycle stuff, Mocha will load
-// all test files (everything if --no-parallel, else each worker will load a subset of the files
-// all at once). This results in unexpected mocks contaminating other test files.
-//
-// For now, we isolate a number of tests until they can be refactored.
-//
-// To run tests without isolation, and all in one process:
-//    yarn mocha --no-isolation --no-parallel core/test
-//
-// Because mocha workers can divide up test files that mess with global scope in a way that
-// _just happens_ to not cause anything to fail, use this command to verify that
-// all necessary tests are isolated:
-//    yarn mocha --no-parallel
-// (also, just comment out the `testsToRunIsolated` below, as they won't impact this verification)
-const testsToIsolate = new Set([
-  // grep -lRE '^await td\.replace' --include='*-test.*' --exclude-dir=node_modules
-  'core/test/gather/snapshot-runner-test.js',
-  'core/test/gather/timespan-runner-test.js',
-  'core/test/user-flow-test.js',
-  'core/test/gather/driver/prepare-test.js',
-  'core/test/gather/gatherers/link-elements-test.js',
-  'core/test/runner-test.js',
-
-  // grep -lRE --include='-test.js' 'mockDriverSubmodules|mockRunnerModule|mockDriverModule|mockDriverSubmodules|makeMocksForGatherRunner' --include='*-test.*' --exclude-dir=node_modules
-  'core/test/gather/navigation-runner-test.js',
-  'core/test/gather/snapshot-runner-test.js',
-  'core/test/gather/timespan-runner-test.js',
-  'core/test/user-flow-test.js',
-  'core/test/runner-test.js',
-
-  // These tend to timeout in puppeteer when run in parallel with other tests.
-  'core/test/scenarios/api-test-pptr.js',
-  'core/test/scenarios/cross-origin-test-pptr.js',
-  'core/test/scenarios/disconnect-test-pptr.js',
-
-  // ?
-  'clients/test/lightrider/lightrider-entry-test.js', // Runner overrides.
-  'flow-report/test/flow-report-pptr-test.ts',
-  'cli/test/cli/bin-test.js',
-  'cli/test/cli/run-test.js',
-  'core/test/config/config-test.js',
-  'core/test/lib/emulation-test.js',
-  'core/test/lib/sentry-test.js',
-  'report/test/clients/bundle-test.js',
-  'report/test/clients/bundle-test.js',
-  'shared/test/localization/format-test.js',
-]);
 
 const y = yargs(yargsHelpers.hideBin(process.argv));
 // TODO: -t => --fgrep
@@ -117,19 +60,6 @@ const rawArgv = y
       type: 'boolean',
       default: false,
       describe: 'Update snapshots',
-    },
-    'isolation': {
-      type: 'boolean',
-      default: true,
-    },
-    'parallel': {
-      type: 'boolean',
-      // Although much faster, mocha's parallel test runner defers printing errors until
-      // all tests have finished. This may be undesired for local development, so enable
-      // parallel mode by default only in CI.
-      // Also, good to default to false locally because that avoids missing cross-file
-      // test contamination by chance of mocha splitting up the work in a way that hides it.
-      default: Boolean(process.env.CI),
     },
     'bail': {
       alias: 'b',
@@ -153,6 +83,12 @@ const rawArgv = y
     'forbidOnly': {
       type: 'boolean',
       default: Boolean(process.env.CI),
+    },
+    'jobs': {
+      alias: 'j',
+      type: 'number',
+      default: Math.min(os.availableParallelism(), 6),
+      describe: 'Number of parallel worker processes',
     },
   })
   .wrap(y.terminalWidth())
@@ -191,8 +127,11 @@ const filterFilePatterns = argv._.filter(arg => !(typeof arg !== 'string' || arg
 function getTestFiles() {
   // Collect all the possible test files, based off the provided testMatch glob pattern
   // or the default patterns defined above.
-  const testsGlob = argv.testMatch || `{${defaultTestMatches.join(',')}}`;
-  const allTestFiles = glob.sync(testsGlob, {cwd: LH_ROOT, ignore: '**/node_modules/**'});
+  const testsGlob = argv.testMatch || defaultTestMatches;
+  const allTestFiles = fs.globSync(testsGlob, {
+    cwd: LH_ROOT,
+    exclude: ['**/node_modules/**'],
+  }).sort();
 
   // If provided, filter the test files using a basic string includes on the absolute path of
   // each test file.
@@ -216,15 +155,31 @@ function getTestFiles() {
   if (filterFilePatterns.length) {
     console.log(`applied test filters: ${JSON.stringify(filterFilePatterns, null, 2)}`);
   }
-  console.log(`running ${filteredTests.length} test files`);
 
   return {filteredTests, grep};
 }
 
 /**
- * @param {{numberFailures: number}} params
+ * @typedef RetriedTest
+ * @property {string} file
+ * @property {string} title
+ * @property {number} attempt
+ * @property {number} maxRetries
+ * @property {string} error
  */
-function exit({numberFailures}) {
+
+/**
+ * @param {{numberFailures: number, retriedTests: RetriedTest[]}} params
+ */
+function exit({numberFailures, retriedTests}) {
+  if (retriedTests.length) {
+    console.log(`\nRetried tests (${retriedTests.length}):`);
+    for (const {file, title, attempt, maxRetries, error} of retriedTests) {
+      console.log(`  [${attempt}/${maxRetries}] ${file} > ${title}: ${error.split('\n')[0]}`);
+    }
+    console.log('');
+  }
+
   if (!numberFailures) {
     console.log('Tests passed');
     process.exit(0);
@@ -261,19 +216,22 @@ function exit({numberFailures}) {
  * @property {RegExp | string | undefined} grep
  * @property {boolean} bail
  * @property {boolean} forbidOnly
- * @property {boolean} parallel
  * @property {string | undefined} require
  * @property {number | undefined} retries
+ * @property {string | undefined} [reporter]
  */
 
 /**
  * @param {string[]} tests
  * @param {OurMochaArgs} mochaArgs
- * @param {number} invocationNumber
+ * @param {string} [workerId]
+ * @param {number} [batchIndex]
  */
-async function runMocha(tests, mochaArgs, invocationNumber) {
-  const failedTestsFile = `${failedTestsDir}/output-${invocationNumber}.json`;
-  const notRunnableTestsFile = `${failedTestsDir}/output-${invocationNumber}-not-runnable.json`;
+async function runMocha(tests, mochaArgs, workerId, batchIndex) {
+  const suffix = workerId ? `-${workerId}` : '';
+  const batchSuffix = batchIndex ? `-${batchIndex}` : '';
+  const failedTestsFile = `${failedTestsDir}/output${suffix}.json`;
+  const notRunnableTestsFile = `${failedTestsDir}/output-not-runnable${suffix}${batchSuffix}.json`;
   process.env.LH_FAILED_TESTS_FILE = failedTestsFile;
 
   const rootHooksPath = mochaArgs.require || '../test-env/mocha-setup.js';
@@ -285,10 +243,8 @@ async function runMocha(tests, mochaArgs, invocationNumber) {
     bail: mochaArgs.bail,
     grep: mochaArgs.grep,
     forbidOnly: mochaArgs.forbidOnly,
-    // TODO: not working
-    // parallel: parsableTests.length > 1 && mochaArgs.parallel,
-    parallel: false,
     retries: mochaArgs.retries,
+    reporter: mochaArgs.reporter,
   });
 
   // Load a single test module at a time, so we know which ones fail to even import.
@@ -310,9 +266,29 @@ async function runMocha(tests, mochaArgs, invocationNumber) {
   mocha.files = [];
 
   let failingTestCount = 0;
+  let passingTestCount = 0;
+  /** @type {RetriedTest[]} */
+  const retriedTests = [];
   if (parsableTests.length) {
     try {
-      failingTestCount = await new Promise(resolve => mocha.run(resolve));
+      failingTestCount = await new Promise(resolve => {
+        const runner = mocha.run(resolve);
+        runner.on(Mocha.Runner.constants.EVENT_TEST_PASS, () => {
+          passingTestCount++;
+        });
+        runner.on(Mocha.Runner.constants.EVENT_TEST_RETRY, (test, err) => {
+          const file = test.file ? path.relative(LH_ROOT, test.file) : '(unknown file)';
+          const title = test.fullTitle();
+          const attempt = test.currentRetry() + 1;
+          const maxRetries = test.retries();
+          const error = err?.message || String(err);
+          const firstLine = error.split('\n')[0];
+          console.warn(
+            `Retrying test (${attempt}/${maxRetries}): ${file} > ${title}\n  ${firstLine}`
+          );
+          retriedTests.push({file, title, attempt, maxRetries, error: firstLine});
+        });
+      });
     } catch (err) {
       // Something awful happened, and maybe no tests ran at all.
       const errorMessage = `Mocha failed to run: ${err}`;
@@ -330,81 +306,249 @@ async function runMocha(tests, mochaArgs, invocationNumber) {
     fs.writeFileSync(notRunnableTestsFile, JSON.stringify(notRunnableTests, null, 2));
   }
 
-  return failingTestCount + notRunnableTests.length;
+  mocha.dispose();
+
+  return {
+    numberFailures: failingTestCount + notRunnableTests.length,
+    passingTestCount,
+    retriedTests,
+  };
+}
+
+/**
+ * @param {string} file
+ */
+function isSlowTestFile(file) {
+  const normalized = file.replaceAll('\\', '/');
+  return normalized.includes('-test-pptr.') ||
+    normalized.includes('-pptr-test.') ||
+    normalized.startsWith('build/test/') ||
+    normalized.startsWith('report/test/') ||
+    normalized.endsWith('full-page-screenshot-test.js') ||
+    normalized.endsWith('asset-saver-test.js');
+}
+
+/**
+ * @typedef WorkerBatchMessage
+ * @property {'batch'} type
+ * @property {string[]} tests
+ * @property {string | {source: string, flags: string} | undefined} grep
+ */
+
+/**
+ * @typedef WorkerDoneMessage
+ * @property {'done'} type
+ */
+
+/**
+ * @typedef {WorkerBatchMessage | WorkerDoneMessage} ParentToWorkerMessage
+ */
+
+/**
+ * @typedef WorkerBatchResult
+ * @property {number} numberFailures
+ * @property {number} passingTestCount
+ * @property {RetriedTest[]} retriedTests
+ */
+
+/**
+ * @param {string[]} testsToRun
+ * @param {RegExp | string | undefined} grep
+ * @param {number} jobs
+ * @return {Promise<{numberFailures: number, retriedTests: RetriedTest[]}>}
+ */
+async function runInWorkers(testsToRun, grep, jobs) {
+  // Schedule known-slow files first (LPT) so they don't become a long tail.
+  const slowFiles = testsToRun.filter(isSlowTestFile);
+  const regularFiles = testsToRun.filter(f => !isSlowTestFile(f));
+  /** @type {string[][]} */
+  const batches = slowFiles.map(f => [f]);
+  for (let i = 0; i < regularFiles.length; i += 5) {
+    batches.push(regularFiles.slice(i, i + 5));
+  }
+  let batchIdx = 0;
+  const numWorkers = Math.min(jobs, batches.length);
+
+  console.log(`running ${testsToRun.length} test files across ${numWorkers} workers`);
+  const scriptPath = fileURLToPath(import.meta.url);
+  const workerArgv = process.argv.slice(2);
+  const serializedGrep = grep instanceof RegExp ? {source: grep.source, flags: grep.flags} : grep;
+  const startTime = Date.now();
+
+  let totalFailures = 0;
+  let totalPassing = 0;
+  /** @type {RetriedTest[]} */
+  const allRetriedTests = [];
+
+  await Promise.all(Array.from({length: numWorkers}, (_, index) => new Promise(resolve => {
+    const workerId = String(index + 1);
+    const workerStart = Date.now();
+    const child = fork(scriptPath, workerArgv, {
+      env: {
+        ...process.env,
+        LH_MOCHA_WORKER_ID: workerId,
+        LH_MOCHA_SKIP_GLOBAL_SETUP: '1',
+        LH_FAILED_TESTS_DIR: failedTestsDir,
+      },
+      stdio: ['inherit', 'pipe', 'pipe', 'ipc'],
+    });
+
+    let workerFailures = 0;
+    let workerPassing = 0;
+    let workerFiles = 0;
+    let finishedNormally = false;
+    let settled = false;
+    /** @type {string[]} */
+    const stdoutChunks = [];
+    /** @type {string[]} */
+    const stderrChunks = [];
+
+    child.stdout?.on('data', chunk => {
+      stdoutChunks.push(chunk.toString());
+    });
+    child.stderr?.on('data', chunk => {
+      stderrChunks.push(chunk.toString());
+    });
+
+    function dispatchNext() {
+      if (!child.connected) return;
+      const batch = batches[batchIdx++];
+      /** @type {ParentToWorkerMessage} */
+      let msg;
+      if (batch) {
+        workerFiles += batch.length;
+        msg = {type: 'batch', tests: batch, grep: serializedGrep};
+      } else {
+        finishedNormally = true;
+        msg = {type: 'done'};
+      }
+      child.send(msg, err => {
+        if (err) {
+          console.error(`worker ${workerId}/${numWorkers} IPC send failed: ${err.message}`);
+        }
+      });
+    }
+
+    child.on('message', (msg) => {
+      const result = /** @type {WorkerBatchResult} */ (msg);
+      workerFailures += result.numberFailures;
+      workerPassing += result.passingTestCount;
+      totalFailures += result.numberFailures;
+      totalPassing += result.passingTestCount;
+      allRetriedTests.push(...result.retriedTests);
+      dispatchNext();
+    });
+
+    child.on('error', err => {
+      if (settled) return;
+      settled = true;
+      totalFailures += 1;
+      console.error(`worker ${workerId}/${numWorkers} failed to start: ${err.message}`);
+      resolve(undefined);
+    });
+
+    child.on('close', (code, signal) => {
+      if (settled) return;
+      settled = true;
+      const elapsedSec = ((Date.now() - workerStart) / 1000).toFixed(1);
+      if (finishedNormally) {
+        console.log(
+          `worker ${workerId}/${numWorkers} finished in ${elapsedSec}s ` +
+          `(${workerFiles} files, ${workerPassing} passing, ${workerFailures} failing)`
+        );
+      } else {
+        totalFailures += 1;
+        console.error(
+          `worker ${workerId}/${numWorkers} exited unexpectedly ` +
+          `(code=${code}, signal=${signal}) after ${elapsedSec}s`
+        );
+      }
+      if (!finishedNormally || workerFailures > 0) {
+        process.stdout.write(stdoutChunks.join(''));
+        process.stderr.write(stderrChunks.join(''));
+      }
+      resolve(undefined);
+    });
+
+    dispatchNext();
+  })));
+
+  const totalSec = ((Date.now() - startTime) / 1000).toFixed(1);
+  console.log(`\n  ${totalPassing} passing (${totalSec}s)`);
+  return {numberFailures: totalFailures, retriedTests: allRetriedTests};
+}
+
+/**
+ * @param {string} workerId
+ */
+async function runWorkerLoop(workerId) {
+  const baseMochaArgs = {
+    bail: false,
+    require: argv.require,
+    retries: argv.retries,
+    forbidOnly: argv.forbidOnly,
+    reporter: 'min',
+  };
+  let batchIndex = 0;
+  await new Promise(resolve => {
+    process.on('message', async (rawMsg) => {
+      const msg = /** @type {ParentToWorkerMessage} */ (rawMsg);
+      if (msg.type === 'done') {
+        resolve(undefined);
+        return;
+      }
+      batchIndex++;
+      const grep = msg.grep && typeof msg.grep === 'object'
+        ? new RegExp(msg.grep.source, msg.grep.flags)
+        : msg.grep;
+      const result = await runMocha(msg.tests, {...baseMochaArgs, grep}, workerId, batchIndex);
+      if (process.send) process.send(result);
+    });
+  });
+  process.exit(0);
 }
 
 async function main() {
   process.env.SNAPSHOT_UPDATE = argv.update ? '1' : '';
 
-  const {filteredTests: testsToRun, grep} = getTestFiles();
-  const testsToRunTogether = [];
-  const testsToRunIsolated = [];
-  for (const test of testsToRun) {
-    if (argv.isolation && testsToIsolate.has(test)) {
-      testsToRunIsolated.push(test);
-    } else {
-      testsToRunTogether.push(test);
-    }
+  const workerId = process.env.LH_MOCHA_WORKER_ID;
+  if (workerId) {
+    await runWorkerLoop(workerId);
+    return;
   }
 
-  // If running only a single test file, no need for isolation at all. Move
-  // the singular test to `testsToRunTogether` so that it's run in-process,
-  // allowing for better DX when doing a `node --inspect-brk` workflow.
-  if (testsToRunTogether.length === 0 && testsToRunIsolated.length === 1) {
-    testsToRunTogether.push(testsToRunIsolated[0]);
-    testsToRunIsolated.splice(0, 1);
-  }
+  const {filteredTests: testsToRun, grep} = getTestFiles();
 
   fs.rmSync(failedTestsDir, {recursive: true, force: true});
   fs.mkdirSync(failedTestsDir, {recursive: true});
 
-  /** @type {OurMochaArgs} */
-  const mochaArgs = {
-    grep,
-    bail: argv.bail,
-    parallel: argv.parallel,
-    require: argv.require,
-    retries: argv.retries,
-    forbidOnly: argv.forbidOnly,
-  };
-
-  mochaGlobalSetup();
-  let numberMochaInvocations = 0;
+  const skipGlobalSetup = Boolean(process.env.LH_MOCHA_SKIP_GLOBAL_SETUP);
+  if (!skipGlobalSetup) mochaGlobalSetup();
   let numberFailures = 0;
+  /** @type {RetriedTest[]} */
+  let retriedTests = [];
   try {
-    if (testsToRunTogether.length) {
-      numberFailures += await runMocha(testsToRunTogether, mochaArgs, numberMochaInvocations);
-      numberMochaInvocations += 1;
-      if (numberFailures && argv.bail) exit({numberFailures});
-    }
-
-    for (const test of testsToRunIsolated) {
-      console.log(`Running test in isolation: ${test}`);
-      const worker = new Worker(new URL(import.meta.url), {
-        workerData: {
-          test,
-          mochaArgs,
-          numberMochaInvocations,
-        },
-      });
-
-      try {
-        const [workerResponse] = await once(worker, 'message');
-        numberFailures += workerResponse.numberFailures;
-      } catch (err) {
-        // `once` throws an error if the underlying event emitter produces an 'error' message.
-        console.error(err);
-        numberFailures += 1;
+    if (testsToRun.length) {
+      if (argv.jobs > 1 && testsToRun.length > 1 && !argv.bail) {
+        ({numberFailures, retriedTests} = await runInWorkers(testsToRun, grep, argv.jobs));
+      } else {
+        console.log(`running ${testsToRun.length} test files`);
+        /** @type {OurMochaArgs} */
+        const mochaArgs = {
+          grep,
+          bail: argv.bail,
+          require: argv.require,
+          retries: argv.retries,
+          forbidOnly: argv.forbidOnly,
+        };
+        ({numberFailures, retriedTests} = await runMocha(testsToRun, mochaArgs));
       }
-
-      numberMochaInvocations += 1;
-      if (numberFailures && argv.bail) exit({numberFailures});
     }
   } finally {
-    mochaGlobalTeardown();
+    if (!skipGlobalSetup) mochaGlobalTeardown();
   }
 
-  exit({numberFailures});
+  exit({numberFailures, retriedTests});
 }
 
 await main();

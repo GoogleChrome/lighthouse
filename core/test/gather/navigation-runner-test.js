@@ -4,36 +4,67 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import * as td from 'testdouble';
+
 import {
   createMockDriver,
   createMockBaseArtifacts,
   mockDriverSubmodules,
   mockRunnerModule,
 } from './mock-driver.js';
-import {fnAny} from '../test-utils.js';
+import {createDecomposedPromise, fnAny} from '../test-utils.js';
 import {networkRecordsToDevtoolsLog} from '../network-records-to-devtools-log.js';
 import {Runner as runnerActual} from '../../runner.js';
 import {defaultSettings} from '../../config/constants.js';
 
-const mocks = await mockDriverSubmodules();
-const mockRunner = await mockRunnerModule();
-beforeEach(async () => {
-  mockRunner.reset();
-  mockRunner.getGathererList.mockImplementation(runnerActual.getGathererList);
-  mockRunner.getAuditList.mockImplementation(runnerActual.getAuditList);
-});
-
-// Some imports needs to be done dynamically, so that their dependencies will be mocked.
-// https://github.com/GoogleChrome/lighthouse/blob/main/docs/hacking-tips.md#mocking-modules-with-testdouble
-const runner = await import('../../gather/navigation-runner.js');
-const {LighthouseError} = await import('../../lib/lh-error.js');
-const DevtoolsLogGatherer = (await import('../../gather/gatherers/devtools-log.js')).default;
-const TraceGatherer = (await import('../../gather/gatherers/trace.js')).default;
-const {initializeConfig} = await import('../../config/config.js');
+/** @type {Awaited<ReturnType<typeof mockDriverSubmodules>>} */
+let mocks;
+/** @type {Awaited<ReturnType<typeof mockRunnerModule>>} */
+let mockRunner;
+/** @type {typeof import('../../gather/navigation-runner.js')} */
+let runner;
+/** @type {typeof import('../../lib/lh-error.js')['LighthouseError']} */
+let LighthouseError;
+/** @type {typeof import('../../gather/gatherers/devtools-log.js').default} */
+let DevtoolsLogGatherer;
+/** @type {typeof import('../../gather/gatherers/trace.js').default} */
+let TraceGatherer;
+/** @type {typeof import('../../config/config.js')['initializeConfig']} */
+let initializeConfig;
 
 /** @typedef {{meta: LH.Gatherer.GathererMeta<'Accessibility'>, getArtifact: Mock<any>, startInstrumentation: Mock<any>, stopInstrumentation: Mock<any>, startSensitiveInstrumentation: Mock<any>, stopSensitiveInstrumentation:  Mock<any>}} MockGatherer */
 
 describe('NavigationRunner', () => {
+  /** @type {LH.Config.ResolvedConfig} */
+  let baseResolvedConfig;
+
+  before(async () => {
+    mocks = await mockDriverSubmodules();
+    mockRunner = await mockRunnerModule();
+
+    // Some imports needs to be done dynamically, so that their dependencies will be mocked.
+    // https://github.com/GoogleChrome/lighthouse/blob/main/docs/hacking-tips.md#mocking-modules-with-testdouble
+    runner = await import('../../gather/navigation-runner.js');
+    ({LighthouseError} = await import('../../lib/lh-error.js'));
+    DevtoolsLogGatherer = (await import('../../gather/gatherers/devtools-log.js')).default;
+    TraceGatherer = (await import('../../gather/gatherers/trace.js')).default;
+    ({initializeConfig} = await import('../../config/config.js'));
+    mockRunner.getGathererList.mockImplementation(runnerActual.getGathererList);
+    mockRunner.getAuditList.mockImplementation(runnerActual.getAuditList);
+    baseResolvedConfig = (await initializeConfig('navigation')).resolvedConfig;
+  });
+
+  after(() => {
+    mocks.reset();
+    mockRunner.reset();
+    td.reset();
+  });
+
+  beforeEach(async () => {
+    mockRunner.reset();
+    mockRunner.getGathererList.mockImplementation(runnerActual.getGathererList);
+    mockRunner.getAuditList.mockImplementation(runnerActual.getAuditList);
+  });
   let requestedUrl = '';
   /** @type {LH.NavigationRequestor} */
   let requestor;
@@ -99,7 +130,10 @@ describe('NavigationRunner', () => {
   beforeEach(async () => {
     requestedUrl = 'http://example.com';
     requestor = requestedUrl;
-    resolvedConfig = (await initializeConfig('navigation')).resolvedConfig;
+    resolvedConfig = {
+      ...baseResolvedConfig,
+      settings: structuredClone(baseResolvedConfig.settings),
+    };
     computedCache = new Map();
     baseArtifacts = createMockBaseArtifacts();
     baseArtifacts.URL = {finalDisplayedUrl: ''};
@@ -176,7 +210,7 @@ describe('NavigationRunner', () => {
       mockDriver._executionContext.evaluate.mockReset();
       mockDriver._executionContext.evaluate.mockRejectedValue(new Error('Not available'));
       const setupPromise = runner._setup({driver, resolvedConfig, requestor: requestedUrl});
-      await expect(setupPromise).rejects.toThrowError(/Not available/);
+      await expect(setupPromise).rejects.toThrow(/Not available/);
       expect(mocks.prepareMock.prepareTargetForNavigationMode).not.toHaveBeenCalled();
     });
   });
@@ -379,13 +413,35 @@ describe('NavigationRunner', () => {
       });
     });
 
-    it('cleans up throttling before getArtifact', async () => {
+    it('cleans up throttling after stopSensitiveInstrumentation', async () => {
       const {resolvedConfig, gatherers} = createMockConfig();
-      gatherers.navigation.getArtifact = fnAny().mockImplementation(() => {
-        expect(mocks.emulationMock.clearThrottling).toHaveBeenCalled();
+      const clearThrottlingStarted = createDecomposedPromise();
+      const clearThrottlingDeferred = createDecomposedPromise();
+      /** @type {Array<string>} */
+      const callOrder = [];
+
+      mocks.prepareMock.enableAsyncStacks.mockImplementationOnce(() => {
+        return () => callOrder.push('disableAsyncStacks');
+      });
+      gatherers.navigation.stopSensitiveInstrumentation.mockImplementation(async () => {
+        await Promise.resolve();
+        callOrder.push('stopSensitiveInstrumentation');
+      });
+      mocks.emulationMock.clearThrottling.mockImplementation(async () => {
+        callOrder.push('clearThrottling:start');
+        clearThrottlingStarted.resolve();
+        await clearThrottlingDeferred.promise;
+        callOrder.push('clearThrottling:end');
+      });
+      gatherers.timespan.stopInstrumentation.mockImplementation(async () => {
+        callOrder.push('stopInstrumentation');
+      });
+      gatherers.timespan.getArtifact.mockImplementation(async () => {
+        callOrder.push('getArtifact');
+        return {type: 'timespan'};
       });
 
-      await runner._navigation({
+      const artifactsPromise = runner._navigation({
         driver,
         page,
         resolvedConfig,
@@ -394,7 +450,29 @@ describe('NavigationRunner', () => {
         baseArtifacts,
       });
 
+      await clearThrottlingStarted.promise;
+      await new Promise(resolve => setImmediate(resolve));
       expect(mocks.emulationMock.clearThrottling).toHaveBeenCalledTimes(1);
+      expect(gatherers.timespan.stopInstrumentation).not.toHaveBeenCalled();
+
+      clearThrottlingDeferred.resolve();
+      const artifacts = await artifactsPromise;
+
+      expect(artifacts).toEqual({
+        Navigation: {type: 'navigation'},
+        Timespan: {type: 'timespan'},
+        Snapshot: {type: 'snapshot'},
+      });
+      expect(callOrder).toEqual([
+        'stopSensitiveInstrumentation',
+        'clearThrottling:start',
+        'clearThrottling:end',
+        'stopInstrumentation',
+        'disableAsyncStacks',
+        'getArtifact',
+      ]);
+      expect(mocks.emulationMock.clearThrottling).toHaveBeenCalledTimes(1);
+      expect(mocks.emulationMock.clearThrottling).toHaveBeenCalledWith(driver.defaultSession);
     });
 
     it('throws if artifacts are missing', async () => {
@@ -457,7 +535,7 @@ describe('NavigationRunner', () => {
 
     it('should throw regular errors', async () => {
       mocks.navigationMock.gotoURL.mockRejectedValue(new Error('Other fatal error'));
-      await expect(run()).rejects.toThrowError('Other fatal error');
+      await expect(run()).rejects.toThrow('Other fatal error');
     });
   });
 

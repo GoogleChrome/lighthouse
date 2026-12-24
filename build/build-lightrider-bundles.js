@@ -24,7 +24,7 @@ fs.mkdirSync(distDir, {recursive: true});
 function buildEntryPoint() {
   const inFile = `${sourceDir}/${entrySourceName}`;
   const outFile = `${distDir}/${entryDistName}`;
-  return buildBundle(inFile, outFile, {minify: false});
+  return buildBundle(inFile, outFile, {minify: true});
 }
 
 async function buildReportGenerator() {
@@ -54,6 +54,9 @@ async function buildStaticServerBundle() {
     format: 'cjs',
     bundle: true,
     minify: false,
+    define: {
+      'import.meta.main': 'false',
+    },
     plugins: [
       plugins.bulkLoader([
         plugins.partialLoaders.inlineFs({verbose: Boolean(process.env.DEBUG)}),

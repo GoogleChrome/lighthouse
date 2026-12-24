@@ -31,8 +31,6 @@ function kebabCaseToCamelCase(str) {
   );
 }
 
-/* c8 ignore start */
-
 function getObservedDeviceMetrics() {
   // Convert the Web API's kebab case (landscape-primary) to camel case (landscapePrimary).
   const screenOrientationType = kebabCaseToCamelCase(window.screen.orientation.type);
@@ -53,7 +51,23 @@ function waitForDoubleRaf() {
   });
 }
 
-/* c8 ignore stop */
+/**
+ * @param {ReturnType<typeof waitForNetworkIdle>} waitForNetworkIdleResult
+ */
+async function raceNetworkIdleTimeout(waitForNetworkIdleResult) {
+  /** @type {NodeJS.Timeout|undefined} */
+  let timeoutId;
+  try {
+    await Promise.race([
+      new Promise(resolve => {
+        timeoutId = setTimeout(resolve, 1000 * 5);
+      }),
+      waitForNetworkIdleResult.promise,
+    ]);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+}
 
 class FullPageScreenshot extends BaseGatherer {
   /** @type {LH.Gatherer.GathererMeta} */
@@ -92,26 +106,73 @@ class FullPageScreenshot extends BaseGatherer {
       metrics.cssLayoutViewport.clientHeight
     );
     const height = Math.min(fullHeight, MAX_WEBP_SIZE);
-
-    const waitForNetworkIdleResult = this.waitForNetworkIdle(context);
-
-    await session.sendCommand('Emulation.setDeviceMetricsOverride', {
+    const deviceMetricsOverride = {
       mobile: deviceMetrics.mobile,
       deviceScaleFactor: 1,
       height,
-      width: 0, // Leave width unchanged
-    });
+      width: deviceMetrics.width,
+    };
 
-    // Now that the viewport is taller, give the page some time to fetch new resources that
-    // are now in view.
-    await Promise.race([
-      new Promise(resolve => setTimeout(resolve, 1000 * 5)),
-      waitForNetworkIdleResult.promise,
-    ]);
-    waitForNetworkIdleResult.cancel();
+    // Compare target dimensions directly against the observed layout viewport rather than
+    // assuming screenEmulation is still active unchanged (handles snapshot, timespan, docked
+    // DevTools, non-responsive mobile pages, and callback navigations calling setViewport).
+    const viewportResized =
+      height !== metrics.cssLayoutViewport.clientHeight ||
+      deviceMetrics.width !== metrics.cssLayoutViewport.clientWidth;
 
-    // Now that new resources are (probably) fetched, wait long enough for a layout.
-    await context.driver.executionContext.evaluate(waitForDoubleRaf, {args: []});
+    if (viewportResized) {
+      const waitForNetworkIdleResult = this.waitForNetworkIdle(context);
+      try {
+        await session.sendCommand('Emulation.setDeviceMetricsOverride', deviceMetricsOverride);
+
+        // Now that the viewport changed size, give the page some time to fetch new resources
+        // that are now in view or triggered by media queries.
+        await raceNetworkIdleTimeout(waitForNetworkIdleResult);
+      } finally {
+        waitForNetworkIdleResult.cancel();
+      }
+
+      // Now that new resources are (probably) fetched, wait long enough for a layout.
+      await context.driver.executionContext.evaluate(waitForDoubleRaf, {
+        args: [],
+        useIsolation: true,
+      });
+      return;
+    }
+
+    let sawNewRequest = false;
+    const onRequestStarted = () => {
+      sawNewRequest = true;
+    };
+    context.driver.networkMonitor.on('requeststarted', onRequestStarted);
+    try {
+      await session.sendCommand('Emulation.setDeviceMetricsOverride', deviceMetricsOverride);
+
+      // Viewport dimensions did not change, so no new below-the-fold content entered view.
+      // Wait for layout/repaint after normalizing DPR.
+      await context.driver.executionContext.evaluate(waitForDoubleRaf, {
+        args: [],
+        useIsolation: true,
+      });
+    } finally {
+      context.driver.networkMonitor.off('requeststarted', onRequestStarted);
+    }
+
+    // If normalizing DPR triggered any new request (e.g. a responsive image swap, including
+    // low-priority or snapshot/timespan requests) or a critical request is in flight, wait for
+    // network idle and settle layout before capturing.
+    if (sawNewRequest || !context.driver.networkMonitor.isCriticalIdle()) {
+      const waitForNetworkIdleResult = this.waitForNetworkIdle(context);
+      try {
+        await raceNetworkIdleTimeout(waitForNetworkIdleResult);
+      } finally {
+        waitForNetworkIdleResult.cancel();
+      }
+      await context.driver.executionContext.evaluate(waitForDoubleRaf, {
+        args: [],
+        useIsolation: true,
+      });
+    }
   }
 
   /**
@@ -239,7 +300,7 @@ class FullPageScreenshot extends BaseGatherer {
             mobile: deviceMetrics.mobile,
             deviceScaleFactor: deviceMetrics.deviceScaleFactor,
             height: deviceMetrics.height,
-            width: 0, // Leave width unchanged
+            width: deviceMetrics.width,
           });
         }
       }

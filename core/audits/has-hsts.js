@@ -226,6 +226,9 @@ class HasHsts extends Audit {
     }
 
     for (const actualDirective of hstsHeaders) {
+      // RFC 6797 allows empty directives, e.g. from a trailing `;`.
+      if (!actualDirective) continue;
+
       // We recommend 2y max-age. But if it's lower than 1y, it's a violation.
       if (actualDirective.includes('max-age') &&
           parseInt(actualDirective.split('=')[1], 10) < 31536000) {

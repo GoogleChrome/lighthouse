@@ -399,6 +399,75 @@ describe('Sized images audit', () => {
       expect(result.metricSavings).toEqual({CLS: 0});
     });
 
+    it('fails when an image has percentage height attribute', async () => {
+      const result = await runAudit({
+        attributeWidth: '100',
+        attributeHeight: '100%',
+        cssEffectiveRules: {
+          width: null,
+          height: null,
+        },
+      });
+      expect(result.score).toEqual(0);
+      expect(result.metricSavings).toEqual({CLS: 0});
+    });
+
+    it('fails when an image has percentage css height', async () => {
+      const result = await runAudit({
+        attributeWidth: '',
+        attributeHeight: '',
+        cssEffectiveRules: {
+          width: '100px',
+          height: '100%',
+        },
+      });
+      expect(result.score).toEqual(0);
+      expect(result.metricSavings).toEqual({CLS: 0});
+    });
+
+    it('fails when an image has percentage in css height math function', async () => {
+      for (const height of ['calc(100% - 20px)', 'min(100%, 300px)']) {
+        const result = await runAudit({
+          attributeWidth: '',
+          attributeHeight: '',
+          cssEffectiveRules: {
+            width: '100px',
+            height,
+          },
+        });
+        expect(result.score).toEqual(0);
+        expect(result.metricSavings).toEqual({CLS: 0});
+      }
+    });
+
+    it('fails when an image has percentage css height and explicit aspect-ratio', async () => {
+      const result = await runAudit({
+        attributeWidth: '',
+        attributeHeight: '',
+        cssEffectiveRules: {
+          width: null,
+          height: '100%',
+          aspectRatio: '16 / 9',
+        },
+      });
+      expect(result.score).toEqual(0);
+      expect(result.metricSavings).toEqual({CLS: 0});
+    });
+
+    it('passes when an image has percentage css width and explicit aspect-ratio', async () => {
+      const result = await runAudit({
+        attributeWidth: '',
+        attributeHeight: '',
+        cssEffectiveRules: {
+          width: '100%',
+          height: null,
+          aspectRatio: '16 / 9',
+        },
+      });
+      expect(result.score).toEqual(1);
+      expect(result.metricSavings).toEqual({CLS: 0});
+    });
+
     it('fails when an image has non-explicit css width', async () => {
       const result = await runAudit({
         attributeWidth: '',
@@ -651,33 +720,6 @@ describe('Sized images audit', () => {
       expect(result.score).toEqual(1);
       expect(result.metricSavings).toEqual({CLS: 0});
     });
-  });
-});
-
-describe('html attribute sized check', () => {
-  it('fails if it is empty', () => {
-    expect(UnsizedImagesAudit.doesHtmlAttrProvideExplicitSize('')).toEqual(false);
-  });
-
-  it('handles non-numeric edgecases', () => {
-    expect(UnsizedImagesAudit.doesHtmlAttrProvideExplicitSize('zero')).toEqual(false);
-    expect(UnsizedImagesAudit.doesHtmlAttrProvideExplicitSize('1002$')).toEqual(true); // interpretted as 1002
-    expect(UnsizedImagesAudit.doesHtmlAttrProvideExplicitSize('s-5')).toEqual(false);
-    expect(UnsizedImagesAudit.doesHtmlAttrProvideExplicitSize('3,000')).toEqual(true); // interpretted as 3
-    expect(UnsizedImagesAudit.doesHtmlAttrProvideExplicitSize('100.0')).toEqual(true); // interpretted as 100
-    expect(UnsizedImagesAudit.doesHtmlAttrProvideExplicitSize('2/3')).toEqual(true); // interpretted as 2
-    expect(UnsizedImagesAudit.doesHtmlAttrProvideExplicitSize('-2020')).toEqual(false);
-    expect(UnsizedImagesAudit.doesHtmlAttrProvideExplicitSize('+2020')).toEqual(false); // see doesHtmlAttrProvideExplicitSize comments about positive-sign
-  });
-
-  it('passes on zero input', () => {
-    expect(UnsizedImagesAudit.doesHtmlAttrProvideExplicitSize('0')).toEqual(true);
-  });
-
-  it('passes on non-zero non-negative integer input', () => {
-    expect(UnsizedImagesAudit.doesHtmlAttrProvideExplicitSize('1')).toEqual(true);
-    expect(UnsizedImagesAudit.doesHtmlAttrProvideExplicitSize('250')).toEqual(true);
-    expect(UnsizedImagesAudit.doesHtmlAttrProvideExplicitSize('4000000')).toEqual(true);
   });
 });
 

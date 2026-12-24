@@ -6,7 +6,7 @@
 # SPDX-License-Identifier: Apache-2.0
 ##
 
-set -eux
+set -eu
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 LH_ROOT="$SCRIPT_DIR/../.."
@@ -17,4 +17,4 @@ ARGS=(
 )
 
 cd "$LH_ROOT"
-node --loader=@esbuild-kit/esm-loader core/test/scripts/run-mocha-tests.js ${ARGS[*]} "$@"
+node --import=tsx/esm core/test/scripts/run-mocha-tests.js ${ARGS[*]} "$@"

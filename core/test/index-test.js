@@ -5,12 +5,14 @@
  */
 
 import assert from 'assert/strict';
+import {createRequire} from 'module';
 
-import lighthouse, {getAuditList, traceCategories} from '../index.js';
+import lighthouse, {getAuditList, traceCategories, i18n} from '../index.js';
 import {LH_ROOT} from '../../shared/root.js';
 import {readJson} from './test-utils.js';
 import * as publicTypes from '../../types.js';
 
+const cjsRequire = createRequire(import.meta.url);
 const pkg = readJson('package.json');
 
 const TEST_DIR = `${LH_ROOT}/core/test`;
@@ -42,6 +44,13 @@ describe('Module Tests', function() {
     assert.notEqual(lighthouseTraceCategories.length, 0);
   });
 
+  it('should expose i18n utilities', function() {
+    assert.equal(typeof i18n.createIcuMessageFn, 'function');
+    assert.equal(typeof i18n.registerLocaleData, 'function');
+    assert.equal(typeof i18n.lookupLocale, 'function');
+    assert.equal(typeof i18n.UIStrings, 'object');
+  });
+
   describe('lighthouse', () => {
     it('should throw an error when the first parameter is not defined', async () => {
       const resultPromise = lighthouse();
@@ -54,11 +63,13 @@ describe('Module Tests', function() {
     });
 
     it('should throw an error when the first parameter is not a string', async () => {
+      // @ts-expect-error - testing invalid url parameter
       const resultPromise = lighthouse({});
       await expect(resultPromise).rejects.toThrow();
     });
 
     it('should throw an error when the second parameter is not an object', async () => {
+      // @ts-expect-error - testing invalid flags parameter
       const resultPromise = lighthouse('chrome://version', 'flags');
       await expect(resultPromise).rejects.toThrow();
     });
@@ -70,6 +81,7 @@ describe('Module Tests', function() {
 
     it('should throw an error when the config contains incorrect audits', async () => {
       const resultPromise = lighthouse('chrome://version', {}, {
+        // @ts-expect-error - testing invalid legacy config property
         passes: [{
           gatherers: [
             'scripts',
@@ -107,6 +119,8 @@ describe('Module Tests', function() {
         audits: [],
       });
 
+      assert.ok(result);
+      assert.ok(typeof result.report === 'string', 'did not create html report');
       assert.ok(/<html/.test(result.report), 'did not create html report');
       assert.ok(result.artifacts.ViewportDimensions, 'did not set artifacts');
       assert.ok(result.lhr.lighthouseVersion);
@@ -127,6 +141,7 @@ describe('Module Tests', function() {
         },
         audits: [],
       });
+      assert.ok(result);
       assert.equal(result.lhr.configSettings.channel, 'node');
     });
 
@@ -140,7 +155,62 @@ describe('Module Tests', function() {
         },
         audits: [],
       });
+      assert.ok(result);
       assert.equal(result.lhr.configSettings.channel, 'custom');
+    });
+  });
+
+  describe('CommonJS entrypoint (index.cjs)', () => {
+    const cjsLighthouse = cjsRequire('../index.cjs');
+
+    it('should export lighthouse as a function directly, unlike require("lighthouse")', () => {
+      assert.equal(typeof cjsLighthouse, 'function');
+      assert.equal(cjsLighthouse.default, undefined);
+
+      // require() on the ESM main entrypoint returns a module namespace object, not a function.
+      const esmMain = cjsRequire('../index.js');
+      assert.equal(typeof esmMain, 'object');
+      assert.equal(typeof esmMain.default, 'function');
+    });
+
+    it('should expose runner methods on the exported function', () => {
+      assert.equal(typeof cjsLighthouse.startFlow, 'function');
+      assert.equal(typeof cjsLighthouse.navigation, 'function');
+      assert.equal(typeof cjsLighthouse.startTimespan, 'function');
+      assert.equal(typeof cjsLighthouse.snapshot, 'function');
+    });
+
+    it('should include core/index.cjs in type generation config', () => {
+      assert.ok(pkg.scripts['build-types'].includes('*.d.cts'));
+      assert.ok(pkg.scripts['clean-types'].includes('*.d.cts'));
+    });
+
+    it('should run lighthouse via index.cjs', async () => {
+      const exampleUrl = 'https://www.reddit.com/r/nba';
+      const result = await cjsLighthouse(exampleUrl, {}, {
+        settings: {
+          auditMode: TEST_DIR + '/fixtures/artifacts/perflog/',
+          formFactor: 'mobile',
+        },
+        audits: [],
+      });
+      assert.equal(result.lhr.finalDisplayedUrl, exampleUrl);
+      assert.equal(result.lhr.configSettings.channel, 'node');
+    });
+
+    it('should run lighthouse.navigation via index.cjs', async () => {
+      const exampleUrl = 'https://www.reddit.com/r/nba';
+      const result = await cjsLighthouse.navigation(undefined, exampleUrl, {
+        flags: {},
+        config: {
+          settings: {
+            auditMode: TEST_DIR + '/fixtures/artifacts/perflog/',
+            formFactor: 'mobile',
+          },
+          audits: [],
+        },
+      });
+      assert.equal(result.lhr.finalDisplayedUrl, exampleUrl);
     });
   });
 });

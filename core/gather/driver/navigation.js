@@ -4,8 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import log from 'lighthouse-logger';
-
+import log from '../../lib/lighthouse-logger.js';
 import {waitForFullyLoaded, waitForFrameNavigated, waitForUserToContinue} from './wait-for-condition.js';
 import * as constants from '../../config/constants.js';
 import * as i18n from '../../lib/i18n/i18n.js';
@@ -39,11 +38,17 @@ const DEFAULT_NETWORK_QUIET_THRESHOLD = 5000;
 // Controls how long to wait between longtasks before determining the CPU is idle, off by default
 const DEFAULT_CPU_QUIET_THRESHOLD = 0;
 
-/** @typedef {{waitUntil: Array<'fcp'|'load'|'navigated'>} & Partial<LH.Config.Settings>} NavigationOptions */
+/** @typedef {{waitUntil: Array<'fcp'|'load'|'navigated'>, signal?: AbortSignal, criticalNetworkQuietThresholdMs?: number} & Partial<LH.Config.Settings>} NavigationOptions */
 
 /** @param {NavigationOptions} options */
 function resolveWaitForFullyLoadedOptions(options) {
-  let {pauseAfterFcpMs, pauseAfterLoadMs, networkQuietThresholdMs, cpuQuietThresholdMs} = options;
+  let {
+    pauseAfterFcpMs,
+    pauseAfterLoadMs,
+    networkQuietThresholdMs,
+    criticalNetworkQuietThresholdMs,
+    cpuQuietThresholdMs,
+  } = options;
   let maxWaitMs = options.maxWaitForLoad;
   let maxFCPMs = options.maxWaitForFcp;
 
@@ -58,10 +63,26 @@ function resolveWaitForFullyLoadedOptions(options) {
 
   if (!options.waitUntil.includes('fcp')) maxFCPMs = undefined;
 
+  const isObservedThrottling = Boolean(
+    options.throttlingMethod && options.throttlingMethod !== 'simulate'
+  );
+  if (
+    typeof criticalNetworkQuietThresholdMs !== 'number' &&
+    isObservedThrottling &&
+    networkQuietThresholdMs === constants.nonSimulatedSettingsOverrides.networkQuietThresholdMs
+  ) {
+    // Observed throttling raises networkQuietThresholdMs to 5250ms for TTI's network-2-idle
+    // window, but critical network idle only needs the 1000ms default so periodic High-priority
+    // beacons don't reset a 5250ms timer. Leave explicit custom networkQuietThresholdMs values
+    // untouched.
+    criticalNetworkQuietThresholdMs = constants.defaultSettings.networkQuietThresholdMs;
+  }
+
   return {
     pauseAfterFcpMs,
     pauseAfterLoadMs,
     networkQuietThresholdMs,
+    criticalNetworkQuietThresholdMs,
     cpuQuietThresholdMs,
     maxWaitForLoadedMs: maxWaitMs,
     maxWaitForFcpMs: maxFCPMs,
@@ -107,23 +128,49 @@ async function gotoURL(driver, requestor, options) {
 
   /** @type {Array<Promise<{timedOut: boolean}>>} */
   const waitConditionPromises = [];
+  /** @type {Array<() => void>} */
+  const cleanups = [];
+
+  /** @type {(event: Event) => void} */
+  let onAbort = () => {};
+  /** @type {Promise<never>} */
+  const abortPromise = new Promise((_, reject) => {
+    if (!options.signal) return;
+    options.signal.throwIfAborted();
+    onAbort = () => reject(new Error('Navigation aborted by signal'));
+    options.signal.addEventListener('abort', onAbort, {once: true});
+  });
+  if (options.signal) cleanups.push(() => options.signal?.removeEventListener('abort', onAbort));
 
   if (waitForNavigated) {
-    const navigatedPromise = waitForFrameNavigated(session).promise;
-    waitConditionPromises.push(navigatedPromise.then(() => ({timedOut: false})));
+    const {promise, cancel} = waitForFrameNavigated(session);
+    cleanups.push(() => cancel());
+    waitConditionPromises.push(promise
+      .then(() => ({timedOut: false}))
+      .catch(() => ({timedOut: false})));
   }
 
   if (waitForLoad) {
     const waitOptions = resolveWaitForFullyLoadedOptions(options);
-    waitConditionPromises.push(waitForFullyLoaded(session, networkMonitor, waitOptions));
+    waitConditionPromises.push(
+      waitForFullyLoaded(session, networkMonitor, waitOptions, options.signal)
+    );
   } else if (waitForFcp) {
     throw new Error('Cannot wait for FCP without waiting for page load');
   }
 
-  const waitConditions = await Promise.race([
+  const waitConditionsRace = [
     session.onCrashPromise(),
     Promise.all(waitConditionPromises),
-  ]);
+  ];
+  if (options.signal) waitConditionsRace.push(abortPromise);
+
+  let waitConditions;
+  try {
+    waitConditions = await Promise.race(waitConditionsRace);
+  } finally {
+    for (const cleanup of cleanups) cleanup();
+  }
   const timedOut = waitConditions.some(condition => condition.timedOut);
   const navigationUrls = await networkMonitor.getNavigationUrls();
 
@@ -142,7 +189,9 @@ async function gotoURL(driver, requestor, options) {
   const mainDocumentUrl = navigationUrls.mainDocumentUrl || requestedUrl;
 
   // Bring `Page.navigate` errors back into the promise chain. See https://github.com/GoogleChrome/lighthouse/pull/6739.
-  await waitForNavigationTriggered;
+  await Promise.race(options.signal ?
+    [waitForNavigationTriggered, abortPromise] :
+    [waitForNavigationTriggered]);
 
   if (options.debugNavigation) {
     await waitForUserToContinue(driver);
@@ -177,4 +226,4 @@ function getNavigationWarnings(navigation) {
   return warnings;
 }
 
-export {gotoURL, getNavigationWarnings, UIStrings};
+export {gotoURL, getNavigationWarnings, resolveWaitForFullyLoadedOptions, UIStrings};

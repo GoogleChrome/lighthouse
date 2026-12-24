@@ -5,8 +5,8 @@
  */
 
 import puppeteer from 'puppeteer-core';
-import log from 'lighthouse-logger';
 
+import log from '../lib/lighthouse-logger.js';
 import {Driver} from './driver.js';
 import {Runner} from '../runner.js';
 import {getEmptyArtifactState, collectPhaseArtifacts, awaitArtifacts} from './runner-helpers.js';
@@ -32,6 +32,7 @@ import {NetworkRecords} from '../computed/network-records.js';
  * @property {LH.NavigationRequestor} requestor
  * @property {LH.BaseArtifacts} baseArtifacts
  * @property {Map<string, LH.ArbitraryEqualityMap>} computedCache
+ * @property {AbortSignal} [signal]
  */
 
 /** @typedef {Omit<Parameters<typeof collectPhaseArtifacts>[0], 'phase'>} PhaseState */
@@ -79,12 +80,13 @@ async function _cleanupNavigation({driver}) {
  * @return {Promise<{requestedUrl: string, mainDocumentUrl: string, navigationError: LH.LighthouseError | undefined}>}
  */
 async function _navigate(navigationContext) {
-  const {driver, resolvedConfig, requestor} = navigationContext;
+  const {driver, resolvedConfig, requestor, signal} = navigationContext;
 
   try {
     const {requestedUrl, mainDocumentUrl, warnings} = await gotoURL(driver, requestor, {
       ...resolvedConfig.settings,
       waitUntil: resolvedConfig.settings.pauseAfterFcpMs ? ['fcp', 'load'] : ['load'],
+      signal,
     });
 
     navigationContext.baseArtifacts.LighthouseRunWarnings.push(...warnings);
@@ -196,6 +198,7 @@ async function _navigation(navigationContext) {
     artifactState,
     baseArtifacts: navigationContext.baseArtifacts,
     settings: navigationContext.resolvedConfig.settings,
+    audits: navigationContext.resolvedConfig.audits,
   };
 
   const disableAsyncStacks =
@@ -217,14 +220,18 @@ async function _navigation(navigationContext) {
   phaseState.url = navigateResult.mainDocumentUrl;
 
   await collectPhaseArtifacts({phase: 'stopSensitiveInstrumentation', ...phaseState});
+
+  // Clear throttling before stopping non-sensitive instrumentation so `Profiler.takePreciseCoverage`
+  // and domain teardown don't execute under CPU throttling, while sensitive instrumentation
+  // (`Trace`, `DevtoolsLog`) has already stopped.
+  await _cleanupNavigation(navigationContext);
+
   await collectPhaseArtifacts({phase: 'stopInstrumentation', ...phaseState});
 
   // bf-cache-failures can emit `Page.frameNavigated` at the end of the run.
   // This can cause us to issue protocol commands after the target closes.
   // We should disable our `Page.frameNavigated` handlers before that.
   await disableAsyncStacks();
-
-  await _cleanupNavigation(navigationContext);
 
   return _computeNavigationResult(navigationContext, phaseState, navigateResult);
 }
@@ -251,11 +258,11 @@ async function _cleanup({requestedUrl, driver, resolvedConfig, lhBrowser, lhPage
 /**
  * @param {LH.Puppeteer.Page|undefined} page
  * @param {LH.NavigationRequestor|undefined} requestor
- * @param {{config?: LH.Config, flags?: LH.Flags}} [options]
+ * @param {{config?: LH.Config, flags?: LH.Flags, signal?: AbortSignal }} [options]
  * @return {Promise<LH.Gatherer.GatherResult>}
  */
 async function navigationGather(page, requestor, options = {}) {
-  const {flags = {}, config} = options;
+  const {flags = {}, config, signal} = options;
   log.setLevel(flags.logLevel || 'error');
 
   const {resolvedConfig} = await initializeConfig('navigation', config, flags);
@@ -291,6 +298,7 @@ async function navigationGather(page, requestor, options = {}) {
       resolvedConfig,
       requestor: normalizedRequestor,
       computedCache,
+      signal,
     };
     const {baseArtifacts} = await _setup(context);
 

@@ -27,7 +27,10 @@ const FLAKY_AUDIT_IDS_APPLICABILITY = new Set([
 
 const UNIT_OUTPUT_DIR = `${LH_ROOT}/.tmp/unit-failures`;
 
-function createTestState() {
+/**
+ * @param {{chromeArgs?: string[], port?: number, secondaryPort?: number}} [options]
+ */
+function createTestState({chromeArgs, port = 0, secondaryPort = 0} = {}) {
   /** @param {string} name @return {any} */
   const any = name => new Proxy({}, {get: () => {
     throw new Error(`${name} used without invoking \`state.before\``);
@@ -46,10 +49,10 @@ function createTestState() {
 
     installSetupAndTeardownHooks() {
       before(async () => {
-        this.server = new Server(10200);
-        this.secondaryServer = new Server(10503);
-        await this.server.listen(10200, '127.0.0.1');
-        await this.secondaryServer.listen(10503, '127.0.0.1');
+        this.server = new Server(port);
+        this.secondaryServer = new Server(secondaryPort);
+        await this.server.listen(port, '127.0.0.1');
+        await this.secondaryServer.listen(secondaryPort, '127.0.0.1');
         this.serverBaseUrl = `http://localhost:${this.server.getPort()}`;
         this.secondaryServerBaseUrl = `http://localhost:${this.secondaryServer.getPort()}`;
       });
@@ -58,6 +61,7 @@ function createTestState() {
         this.browser = await puppeteer.launch({
           executablePath: getChromePath(),
           ignoreDefaultArgs: ['--enable-automation'],
+          args: chromeArgs,
         });
       });
 

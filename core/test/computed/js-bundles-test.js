@@ -4,14 +4,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import * as jestMock from 'jest-mock';
+
 import {JSBundles} from '../../computed/js-bundles.js';
 import {createScript, loadSourceMapFixture} from '../test-utils.js';
 
 describe('JSBundles computed artifact', () => {
   it('collates script element and source map', async () => {
+    /** @type {Pick<LH.Artifacts, 'SourceMaps'|'Scripts'>} */
     const artifacts = {
       SourceMaps: [{
-        scriptId: '1', scriptUrl: 'https://www.example.com/app.js', map: {sources: ['index.js'], mappings: 'AAAA'},
+        scriptId: '1',
+        scriptUrl: 'https://www.example.com/app.js',
+        map: {version: 3, sources: ['index.js'], mappings: 'AAAA'},
       }],
       Scripts: [{scriptId: '1', url: 'https://www.example.com/app.js', content: ''}].map(createScript),
     };
@@ -64,8 +69,9 @@ describe('JSBundles computed artifact', () => {
         "sourceURL": "src/foo.js",
       }
     `);
+    if (!entry) throw new Error('expected entry');
     expect(result.map.sourceLineMapping(
-      entry.sourceURL, entry.sourceLineNumber, entry.sourceColumnNumber)).toBe(entry);
+      entry.sourceURL ?? '', entry.sourceLineNumber, entry.sourceColumnNumber)).toBe(entry);
 
     expect(result.map.sourceLineMapping('bogus', 0, 0)).toBe(null);
   });
@@ -74,6 +80,7 @@ describe('JSBundles computed artifact', () => {
     // This map is from source-map-explorer.
     // https://github.com/danvk/source-map-explorer/tree/4b95f6e7dfe0058d791dcec2107fee43a1ebf02e/tests
     const {map, content} = loadSourceMapFixture('foo.min');
+    // @ts-expect-error - testing null source entry in malformed source map
     map.sources[1] = null;
     const artifacts = {
       SourceMaps: [{scriptId: '1', scriptUrl: 'https://example.com/foo.min.js', map}],
@@ -112,8 +119,106 @@ describe('JSBundles computed artifact', () => {
         "sourceURL": "src/foo.js",
       }
     `);
+    if (!entry) throw new Error('expected entry');
     expect(result.map.sourceLineMapping(
-      entry.sourceURL, entry.sourceLineNumber, entry.sourceColumnNumber)).toBe(entry);
+      entry.sourceURL ?? '', entry.sourceLineNumber, entry.sourceColumnNumber)).toBe(entry);
+  });
+
+  it('works (index map)', async () => {
+    const {map: sectionMap, content} = loadSourceMapFixture('foo.min');
+    const map = {
+      version: 3,
+      sources: [],
+      sections: [{offset: {line: 0, column: 0}, map: sectionMap}],
+    };
+    const artifacts = {
+      SourceMaps: [{scriptId: '1', scriptUrl: 'https://example.com/foo.min.js', map}],
+      Scripts: [{scriptId: '1', url: 'https://example.com/foo.min.js', content}].map(createScript),
+    };
+    const context = {computedCache: new Map()};
+    const results = await JSBundles.request(artifacts, context);
+
+    expect(results).toHaveLength(1);
+    const result = results[0];
+
+    expect(result.sizes).toMatchInlineSnapshot(`
+      Object {
+        "files": Object {
+          "node_modules/browser-pack/_prelude.js": 480,
+          "src/bar.js": 104,
+          "src/foo.js": 98,
+        },
+        "totalBytes": 718,
+        "unmappedBytes": 36,
+      }
+    `);
+  });
+
+  it('works (index map with several sections)', async () => {
+    const {map: sectionMap, content: sectionContent} = loadSourceMapFixture('foo.min');
+    // The first section covers the two lines of the fixture. The second one starts part way
+    // through the third line, and there is no top-level `sources`.
+    const content = `${sectionContent}\n/**/console.log('baz');`;
+    const map = {
+      version: 3,
+      sections: [
+        {offset: {line: 0, column: 0}, map: sectionMap},
+        {
+          offset: {line: 2, column: 4},
+          map: {version: 3, sources: ['src/baz.js'], names: [], mappings: 'AAAA,QAAQ'},
+        },
+      ],
+    };
+    const artifacts = {
+      SourceMaps: [{scriptId: '1', scriptUrl: 'https://example.com/foo.min.js', map}],
+      Scripts: [{scriptId: '1', url: 'https://example.com/foo.min.js', content}].map(createScript),
+    };
+    const context = {computedCache: new Map()};
+    const results = await JSBundles.request(artifacts, context);
+
+    expect(results).toHaveLength(1);
+    const result = results[0];
+
+    expect(result.sizes).toMatchInlineSnapshot(`
+      Object {
+        "files": Object {
+          "node_modules/browser-pack/_prelude.js": 480,
+          "src/bar.js": 104,
+          "src/baz.js": 20,
+          "src/foo.js": 98,
+        },
+        "totalBytes": 742,
+        "unmappedBytes": 40,
+      }
+    `);
+
+    // The first section maps as it does on its own.
+    expect(result.map.findEntry(0, 644)).toMatchObject({
+      lineNumber: 0,
+      columnNumber: 644,
+      sourceURL: 'src/foo.js',
+      sourceLineNumber: 3,
+      sourceColumnNumber: 15,
+    });
+
+    // The second section is offset in the script, and its sources come after the first one's.
+    expect(result.map.findEntry(2, 4)).toMatchObject({
+      lineNumber: 2,
+      columnNumber: 4,
+      lastColumnNumber: 12,
+      sourceIndex: 3,
+      sourceURL: 'src/baz.js',
+      sourceLineNumber: 0,
+      sourceColumnNumber: 0,
+    });
+    expect(result.map.findEntry(2, 12)).toMatchObject({
+      lineNumber: 2,
+      columnNumber: 12,
+      sourceIndex: 3,
+      sourceURL: 'src/baz.js',
+      sourceLineNumber: 0,
+      sourceColumnNumber: 8,
+    });
   });
 
   it('works (complex map)', async () => {
@@ -225,13 +330,17 @@ describe('JSBundles computed artifact', () => {
         "sourceURL": "webpack:///./src/components/compress/index.tsx",
       }
     `);
+    if (!entry) throw new Error('expected entry');
     expect(result.map.sourceLineMapping(
-      entry.sourceURL, entry.sourceLineNumber, entry.sourceColumnNumber)).toBe(entry);
+      entry.sourceURL ?? '', entry.sourceLineNumber, entry.sourceColumnNumber)).toBe(entry);
   });
 
   describe('fault tolerance', () => {
+    /** @type {ReturnType<typeof loadSourceMapFixture>} */
     let data;
+    /** @type {LH.Artifacts.StandardSourceMap} */
     let map;
+    /** @type {string} */
     let content;
 
     beforeEach(() => {
@@ -253,6 +362,7 @@ describe('JSBundles computed artifact', () => {
     }
 
     it('1', async () => {
+      const consoleErrorSpy = jestMock.spyOn(console, 'error').mockImplementation(() => {});
       map.mappings = 'blahblah blah';
       expect(await test()).toMatchInlineSnapshot(`
         Object {
@@ -264,6 +374,10 @@ describe('JSBundles computed artifact', () => {
           },
         }
       `);
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        'Failed to parse source map',
+        expect.any(Error)
+      );
     });
 
     it('2', async () => {

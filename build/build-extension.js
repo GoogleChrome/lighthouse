@@ -5,10 +5,10 @@
  */
 
 import fs from 'fs';
+import path from 'path';
 
-import archiver from 'archiver';
-import cpy from 'cpy';
 import esbuild from 'esbuild';
+import {zipSync} from 'fflate';
 
 import * as plugins from './esbuild-plugins.js';
 import {LH_ROOT} from '../shared/root.js';
@@ -50,15 +50,17 @@ async function buildEntryPoint() {
 }
 
 function copyAssets() {
-  cpy([
+  const patterns = [
     '*.html',
     'styles/**/*.css',
     'images/**/*',
     'manifest.json',
-  ], distDir, {
-    cwd: sourceDir,
-    parents: true,
-  });
+  ];
+  for (const relPath of fs.globSync(patterns, {cwd: sourceDir})) {
+    const srcPath = path.join(sourceDir, relPath);
+    if (!fs.statSync(srcPath).isFile()) continue;
+    fs.cpSync(srcPath, path.join(distDir, relPath));
+  }
 }
 
 /**
@@ -69,20 +71,17 @@ function copyAssets() {
 async function packageExtension() {
   await fs.promises.mkdir(packagePath, {recursive: true});
 
-  return new Promise((resolve, reject) => {
-    const archive = archiver('zip', {
-      zlib: {level: 9},
-    });
+  /** @type {import('fflate').Zippable} */
+  const files = {};
+  for (const relPath of fs.readdirSync(distDir, {recursive: true, encoding: 'utf-8'})) {
+    const filePath = path.join(distDir, relPath);
+    const entryPath = relPath.replaceAll(path.sep, '/');
+    if (fs.statSync(filePath).isDirectory()) files[`${entryPath}/`] = new Uint8Array();
+    else files[entryPath] = fs.readFileSync(filePath);
+  }
 
-    const outPath = `${packagePath}/lighthouse-${manifestVersion}.zip`;
-    const writeStream = fs.createWriteStream(outPath);
-    writeStream.on('finish', resolve);
-    writeStream.on('error', reject);
-
-    archive.pipe(writeStream);
-    archive.directory(distDir, false);
-    archive.finalize();
-  });
+  const outPath = `${packagePath}/lighthouse-${manifestVersion}.zip`;
+  await fs.promises.writeFile(outPath, zipSync(files, {level: 9}));
 }
 
 async function main() {

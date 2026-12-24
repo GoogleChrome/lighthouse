@@ -29,6 +29,7 @@ declare module 'expect' {
      */
     // tslint:disable-next-line: no-unnecessary-generics
     toMatchInlineSnapshot<U extends { [P in keyof T]: any }>(propertyMatchers: Partial<U>, snapshot?: string): R;
+    toMatchInlineSnapshot(snapshot?: string): R;
 
     // The following are custom matchers defined in expect-setup.js
 
@@ -47,6 +48,11 @@ declare module 'expect' {
      * Asserts that an i18n string (using en-US) matches an expected pattern.
      */
     toBeDisplayString: (pattern: RegExp | string) => R;
+  }
+
+  interface AsymmetricMatchers {
+    toBeApproximately(expected: number, numDigits?: number): ReturnType<AsymmetricMatchers['closeTo']>;
+    toBeDisplayString(pattern: RegExp | string): ReturnType<AsymmetricMatchers['closeTo']>;
   }
 }
 

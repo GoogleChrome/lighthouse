@@ -230,6 +230,30 @@ describeSkipOnWindows('inline-fs', () => {
       });
     });
 
+    it('substitutes `import.meta.dirname`', async () => {
+      fs.writeFileSync(tmpPath, 'import.meta.dirname text content');
+
+      const dirnamePath = `import.meta.dirname + '/../.tmp/inline-fs/test.txt'`;
+      const content = `const myTextContent = fs.readFileSync(${dirnamePath}, 'utf8');`;
+      const result = await inlineFs(content, filepath);
+      expect(result).toEqual({
+        code: `const myTextContent = "import.meta.dirname text content";`,
+        warnings: [],
+      });
+    });
+
+    it('substitutes `import.meta.filename`', async () => {
+      fs.writeFileSync(tmpPath, 'import.meta.filename text content');
+
+      const constructedPath = `path.dirname(import.meta.filename) + '/../.tmp/inline-fs/test.txt'`;
+      const content = `const myTextContent = fs.readFileSync(${constructedPath}, 'utf8');`;
+      const result = await inlineFs(content, filepath);
+      expect(result).toEqual({
+        code: `const myTextContent = "import.meta.filename text content";`,
+        warnings: [],
+      });
+    });
+
     it('warns and skips on unsupported path methods', async () => {
       // eslint-disable-next-line max-len
       const content = `const myTextContent = fs.readFileSync(path.isAbsolute('${tmpPath}'), 'utf8');`;
@@ -493,6 +517,26 @@ describeSkipOnWindows('inline-fs', () => {
             },
           }],
         });
+      });
+    });
+
+    describe('trackedFiles', () => {
+      it('tracks inlined paths in a Set', async () => {
+        fs.writeFileSync(tmpPath, 'tracked text');
+        /** @type {Set<string>} */
+        const tracked = new Set();
+        const content = `const text = fs.readFileSync('${tmpPath}', 'utf8');`;
+        await inlineFs(content, filepath, tracked);
+        expect([...tracked]).toEqual([tmpPath]);
+      });
+
+      it('tracks inlined paths keyed by importer path in a Map', async () => {
+        fs.writeFileSync(tmpPath, 'tracked text');
+        /** @type {Map<string, Set<string>>} */
+        const tracked = new Map();
+        const content = `const text = fs.readFileSync('${tmpPath}', 'utf8');`;
+        await inlineFs(content, filepath, tracked);
+        expect([...(tracked.get(filepath) ?? [])]).toEqual([tmpPath]);
       });
     });
   });

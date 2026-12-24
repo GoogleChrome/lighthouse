@@ -9,9 +9,8 @@ import fs from 'fs';
 
 import * as assetSaver from '../../lib/asset-saver.js';
 import {MetricTraceEvents} from '../../lib/traces/metric-trace-events.js';
-import {LighthouseError} from '../../lib/lh-error.js';
+import {LighthouseError, UIStrings as LhErrorUIStrings} from '../../lib/lh-error.js';
 import {LH_ROOT} from '../../../shared/root.js';
-import {getModuleDirectory} from '../../../shared/esm-utils.js';
 import {readJson} from '../test-utils.js';
 
 const traceEvents = readJson('../fixtures/traces/progressive-app.json', import.meta);
@@ -20,7 +19,7 @@ const dbwResults = readJson('../results/sample_v2.json', import.meta);
 const fullTraceObj = readJson('../fixtures/traces/progressive-app-m60.json', import.meta);
 const devtoolsLog = readJson('../fixtures/traces/progressive-app-m60.devtools.log.json', import.meta);
 
-const moduleDir = getModuleDirectory(import.meta);
+const moduleDir = import.meta.dirname;
 
 // deepStrictEqual can hang on a full trace, we assert trace same-ness like so
 function assertTraceEventsEqual(traceEventsA, traceEventsB) {
@@ -279,22 +278,22 @@ describe('asset-saver helper', () => {
       expect(artifactsList).toHaveLength(4);
 
       expect(artifactsList[0].GatherContext.gatherMode).toEqual('navigation');
-      expect(artifactsList[0].URL.finalDisplayedUrl).toEqual('https://www.mikescerealshack.co/');
+      expect(artifactsList[0].URL.finalDisplayedUrl).toEqual('https://mikescerealshack.v8r.app/');
       expect(artifactsList[0].DevtoolsLog.length).toBeGreaterThan(10);
       expect(artifactsList[0].Trace.traceEvents.length).toBeGreaterThan(10);
 
       expect(artifactsList[1].GatherContext.gatherMode).toEqual('timespan');
-      expect(artifactsList[1].URL.finalDisplayedUrl).toEqual('https://www.mikescerealshack.co/search?q=call+of+duty');
+      expect(artifactsList[1].URL.finalDisplayedUrl).toEqual('https://mikescerealshack.v8r.app/search?q=call+of+duty');
       expect(artifactsList[1].DevtoolsLog.length).toBeGreaterThan(10);
       expect(artifactsList[1].Trace.traceEvents.length).toBeGreaterThan(10);
 
       expect(artifactsList[2].GatherContext.gatherMode).toEqual('snapshot');
-      expect(artifactsList[2].URL.finalDisplayedUrl).toEqual('https://www.mikescerealshack.co/search?q=call+of+duty');
+      expect(artifactsList[2].URL.finalDisplayedUrl).toEqual('https://mikescerealshack.v8r.app/search?q=call+of+duty');
       expect(artifactsList[2].DevtoolsLog).toBeUndefined();
       expect(artifactsList[2].Trace).toBeUndefined();
 
       expect(artifactsList[3].GatherContext.gatherMode).toEqual('navigation');
-      expect(artifactsList[3].URL.finalDisplayedUrl).toEqual('https://www.mikescerealshack.co/corrections');
+      expect(artifactsList[3].URL.finalDisplayedUrl).toEqual('https://mikescerealshack.v8r.app/corrections');
       expect(artifactsList[3].DevtoolsLog.length).toBeGreaterThan(10);
       expect(artifactsList[3].Trace.traceEvents.length).toBeGreaterThan(10);
     });
@@ -425,6 +424,29 @@ describe('asset-saver helper', () => {
           /^LighthouseError: PROTOCOL_TIMEOUT.*test[\\/]lib[\\/]asset-saver-test\.js/s);
       expect(roundTripArtifacts.Scripts.friendlyMessage)
         .toBeDisplayString(/\(Method: Page\.getFastness\)/);
+    });
+
+    it('round trips LighthouseError with custom friendlyMessage', async () => {
+      const lhError = new LighthouseError(
+        {
+          ...LighthouseError.errors.ERRORED_DOCUMENT_REQUEST,
+          message: LhErrorUIStrings.pageLoadFailedBotProtection,
+        },
+        {statusCode: '403'});
+
+      const artifacts = {
+        PageLoadError: lhError,
+      };
+
+      await assetSaver.saveArtifacts(artifacts, outputPath);
+      const roundTripArtifacts = await assetSaver.loadArtifacts(outputPath);
+      expect(roundTripArtifacts).toStrictEqual(artifacts);
+
+      expect(roundTripArtifacts.PageLoadError).toBeInstanceOf(LighthouseError);
+      expect(roundTripArtifacts.PageLoadError.code).toEqual('ERRORED_DOCUMENT_REQUEST');
+      expect(roundTripArtifacts.PageLoadError.friendlyMessage).toBeDisplayString(
+        /bot protection, a firewall \(WAF\), or rate limiting.*Status code: 403/
+      );
     });
 
     it('saves artifacts in files concluding with a newline', async () => {

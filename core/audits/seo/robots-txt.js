@@ -27,7 +27,7 @@ const DIRECTIVE_SAFELIST = new Set([
   DIRECTIVE_ALLOW, DIRECTIVE_SITEMAP, // universally supported
   'crawl-delay', // yahoo, bing, yandex
   'clean-param', 'host', // yandex
-  'request-rate', 'visit-time', 'noindex', 'content-signal', // not officially supported, but used in the wild
+  'request-rate', 'visit-time', 'noindex', 'content-signal', 'license', 'agentmap', 'schemamap', // not officially supported, but used in the wild
 ]);
 const SITEMAP_VALID_PROTOCOLS = new Set(['https:', 'http:', 'ftp:']);
 
@@ -50,8 +50,19 @@ const UIStrings = {
     =1 {1 error found}
     other {# errors found}
     }`,
+  /**
+   * @description Explanatory message stating that there was a failure in an audit caused by Lighthouse not being able to download the robots.txt file for the site.  Note: "robots.txt" is a canonical filename and should not be translated.
+   * @example {Timed out fetching resource} error
+   * */
+  explanationWithError: 'Fetch of robots.txt failed: {error}',
   /** Explanatory message stating that there was a failure in an audit caused by Lighthouse not being able to download the robots.txt file for the site.  Note: "robots.txt" is a canonical filename and should not be translated. */
-  explanation: 'Lighthouse was unable to download a robots.txt file',
+  explanation: 'Fetch of robots.txt failed',
+  /** Label for a column in a data table; entries will be the line number in the robots.txt file where a validation error was found. */
+  columnLineNumber: 'Line #',
+  /** Label for a column in a data table; entries will be the text of a line in the robots.txt file that has a validation error. */
+  columnContent: 'Content',
+  /** Label for a column in a data table; entries will be a description of an error. */
+  columnError: 'Error',
 };
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
@@ -200,39 +211,43 @@ class RobotsTxt extends Audit {
     const {
       status,
       content,
+      errorMessage,
     } = artifacts.RobotsTxt;
 
-    if (!status) {
-      return {
-        score: 0,
-        explanation: str_(UIStrings.explanation),
-      };
-    }
-
-    if (status >= HTTP_SERVER_ERROR_CODE_LOW) {
+    // Do specific error messages first.
+    if (status && (status >= HTTP_SERVER_ERROR_CODE_LOW || status === 429)) {
       return {
         score: 0,
         displayValue: str_(UIStrings.displayValueHttpBadCode, {statusCode: status}),
       };
-    } else if (status >= HTTP_CLIENT_ERROR_CODE_LOW || content === '') {
+    } else if (status && status >= HTTP_CLIENT_ERROR_CODE_LOW || content === '') {
       return {
         score: 1,
         notApplicable: true,
       };
     }
 
-    // If status is good, content must be not null.
-    if (content === null) {
-      throw new Error(`Status ${status} was valid, but content was null`);
+    if (errorMessage) {
+      return {
+        score: 0,
+        explanation: str_(UIStrings.explanationWithError, {error: errorMessage}),
+      };
+    }
+
+    if (!status || content === null) {
+      return {
+        score: 0,
+        explanation: str_(UIStrings.explanation),
+      };
     }
 
     const validationErrors = validateRobots(content);
 
     /** @type {LH.Audit.Details.Table['headings']} */
     const headings = [
-      {key: 'index', valueType: 'text', label: 'Line #'},
-      {key: 'line', valueType: 'code', label: 'Content'},
-      {key: 'message', valueType: 'code', label: 'Error'},
+      {key: 'index', valueType: 'text', label: str_(UIStrings.columnLineNumber)},
+      {key: 'line', valueType: 'code', label: str_(UIStrings.columnContent)},
+      {key: 'message', valueType: 'code', label: str_(UIStrings.columnError)},
     ];
 
     const details = Audit.makeTableDetails(headings, validationErrors);

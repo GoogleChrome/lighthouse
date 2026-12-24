@@ -21,8 +21,7 @@ import fs from 'fs';
 import path from 'path';
 import url from 'url';
 
-import log from 'lighthouse-logger';
-
+import log from '../core/lib/lighthouse-logger.js';
 import * as commands from './commands/commands.js';
 import * as Printer from './printer.js';
 import {getFlags} from './cli-flags.js';
@@ -41,7 +40,7 @@ function isDev() {
 }
 
 /**
- * @return {Promise<LH.RunnerResult|void>}
+ * @return {Promise<LH.RunnerResult|LH.RunnerResult[]|void>}
  */
 async function begin() {
   const cliFlags = getFlags();
@@ -61,7 +60,7 @@ async function begin() {
     commands.listTraceCategories();
   }
 
-  const urlUnderTest = cliFlags._[0];
+  const urlsUnderTest = cliFlags._.length > 1 ? cliFlags._ : cliFlags._[0];
 
   /** @type {LH.Config|undefined} */
   let config;
@@ -89,6 +88,7 @@ async function begin() {
   log.setLevel(cliFlags.logLevel);
 
   if (
+    cliFlags._.length <= 1 &&
     cliFlags.output.length === 1 &&
     cliFlags.output[0] === Printer.OutputMode.json &&
     !cliFlags.outputPath
@@ -120,7 +120,7 @@ async function begin() {
   }
   if (cliFlags.enableErrorReporting) {
     await Sentry.init({
-      url: urlUnderTest,
+      url: cliFlags._.join(', '),
       flags: cliFlags,
       config,
       environmentData: {
@@ -131,7 +131,13 @@ async function begin() {
     });
   }
 
-  return runLighthouse(urlUnderTest, cliFlags, config);
+  try {
+    return await runLighthouse(urlsUnderTest, cliFlags, config);
+  } catch (err) {
+    // Report fatal CLI errors before Node exits (unhandled rejections are reported in run.js).
+    await Sentry.captureException(err, {level: 'fatal'});
+    throw err;
+  }
 }
 
 export {

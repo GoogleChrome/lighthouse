@@ -8,7 +8,7 @@
  * @fileoverview Mock driver for testing.
  */
 
-import jestMock from 'jest-mock';
+import * as jestMock from 'jest-mock';
 import * as td from 'testdouble';
 
 import {
@@ -21,14 +21,15 @@ import {fnAny} from '../test-utils.js';
 import {NetworkMonitor} from '../../gather/driver/network-monitor.js';
 
 /** @typedef {import('../../gather/driver.js').Driver} Driver */
-/** @typedef {import('../../gather/driver/execution-context.js')} ExecutionContext */
+/** @typedef {typeof import('../../gather/driver/execution-context.js')} ExecutionContext */
 
 function createMockSession() {
   const mockSendCommand = createMockSendCommandFn();
   return {
     setTargetInfo: fnAny(),
     sendCommand: mockSendCommand,
-    sendCommandAndIgnore: mockSendCommand,
+    /** @type {LH.Gatherer.ProtocolSession['sendCommandAndIgnore']} */
+    sendCommandAndIgnore: (...args) => mockSendCommand(...args).catch(() => {}),
     setNextProtocolTimeout: fnAny(),
     hasNextProtocolTimeout: fnAny(),
     getNextProtocolTimeout: fnAny(),
@@ -110,6 +111,8 @@ function createMockPage() {
   return {
     url: fnAny().mockReturnValue('https://example.com'),
     goto: fnAny(),
+    on: fnAny(),
+    close: fnAny(),
     target: () => ({createCDPSession: () => createMockSession()}),
 
     /** @return {LH.Puppeteer.Page} */
@@ -126,6 +129,8 @@ function createMockExecutionContext() {
     evaluateAsync: fnAny(),
     evaluateOnNewDocument: fnAny(),
     cacheNativesOnNewDocument: fnAny(),
+    evaluateOnObject: fnAny(),
+    evaluateOnObjectAsync: fnAny(),
 
     /** @return {ExecutionContext} */
     asExecutionContext() {

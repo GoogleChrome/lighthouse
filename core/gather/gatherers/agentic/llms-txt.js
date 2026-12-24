@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-
+import log from '../../../lib/lighthouse-logger.js';
 import BaseGatherer from '../../base-gatherer.js';
 
 class LlmsTxt extends BaseGatherer {
@@ -21,7 +21,10 @@ class LlmsTxt extends BaseGatherer {
     const {finalDisplayedUrl} = passContext.baseArtifacts.URL;
     const llmUrl = new URL('/llms.txt', finalDisplayedUrl).href;
     return passContext.driver.fetcher.fetchResource(llmUrl)
-      .catch(err => ({status: null, content: null, errorMessage: err.message}));
+      .catch(err => {
+        log.error('LlmsTxt', err);
+        return {status: null, content: null, errorMessage: err.message};
+      });
   }
 }
 

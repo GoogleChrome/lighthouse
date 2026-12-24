@@ -10,12 +10,11 @@
 import fs from 'fs';
 import path from 'path';
 import {pathToFileURL} from 'url';
+import {isDeepStrictEqual as isEqual} from 'util';
 
-import glob from 'glob';
 import {expect} from 'expect';
 import tsc from 'typescript';
-import MessageParser from '@formatjs/icu-messageformat-parser';
-import {isEqual} from 'lodash-es';
+import * as MessageParser from '@formatjs/icu-messageformat-parser';
 
 import {Util} from '../../../shared/util.js';
 import {collectAndBakeCtcStrings} from './bake-ctc-to-lhl.js';
@@ -28,7 +27,7 @@ import {escapeIcuMessage} from '../../../shared/localization/format.js';
 // Match declarations of UIStrings, terminating in either a `};\n` (very likely to always be right)
 // or `}\n\n` (allowing semicolon to be optional, but insisting on a double newline so that an
 // closing brace in the middle of the declaration does not prematurely end the pattern)
-const UISTRINGS_REGEX = /\bUIStrings = .*?\}(;|\n)\n/s;
+const UISTRINGS_REGEX = /\bUIStrings = .*?\}(;|\r?\n)\r?\n/s;
 
 /** @typedef {import('./bake-ctc-to-lhl.js').CtcMessage} CtcMessage */
 /** @typedef {Required<Pick<CtcMessage, 'message'|'placeholders'>>} IncrementalCtc */
@@ -560,11 +559,11 @@ async function collectAllStringsInDir(dir) {
   /** @type {Record<string, CtcMessage>} */
   const strings = {};
 
-  const globPattern = path.join(path.relative(LH_ROOT, dir), '/**/*.js');
-  const files = glob.sync(globPattern, {
+  const globPattern = `${path.relative(LH_ROOT, dir).replace(/\\/g, '/')}/**/*.js`;
+  const files = fs.globSync(globPattern, {
     cwd: LH_ROOT,
-    ignore: ignoredPathComponents,
-  });
+    exclude: ignoredPathComponents,
+  }).sort();
 
   for (const relativeToRootPath of files) {
     const absolutePath = path.join(LH_ROOT, relativeToRootPath);
@@ -606,7 +605,8 @@ async function collectAllStringsInDir(dir) {
         placeholders,
       };
 
-      const messageKey = `${relativeToRootPath} | ${key}`;
+      const unixStylePath = relativeToRootPath.replace(/\\/g, '/');
+      const messageKey = `${unixStylePath} | ${key}`;
       strings[messageKey] = ctc;
     }
   }
@@ -740,6 +740,10 @@ function checkKnownFixedCollisions(strings) {
       'Element',
       'Element',
       'Element',
+      'Error',
+      'Error',
+      'Error',
+      'Error',
       'Est Savings',
       'Est Savings',
       'Failing Elements',
@@ -750,6 +754,7 @@ function checkKnownFixedCollisions(strings) {
       'Name',
       'No $MARKDOWN_SNIPPET_0$ directive found',
       'No $MARKDOWN_SNIPPET_0$ directive found',
+      'Severity',
       'Severity',
       'Severity',
       'Severity',
@@ -795,8 +800,9 @@ function sortObject(obj) {
 function injectTraceEngineStrings() {
   const traceEngineStringsDir = `${LH_ROOT}/node_modules/@paulirish/trace_engine/locales`;
   const lhStringsDir = `${LH_ROOT}/shared/localization/locales`;
-  for (const file of glob.sync(`${lhStringsDir}/*.json`)) {
-    let name = path.basename(file);
+  for (const filename of fs.globSync('*.json', {cwd: lhStringsDir}).sort()) {
+    const file = path.join(lhStringsDir, filename);
+    let name = filename;
     if (name.endsWith('.ctc.json')) {
       continue;
     }

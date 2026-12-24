@@ -11,8 +11,7 @@
 
 import {EventEmitter} from 'events';
 
-import log from 'lighthouse-logger';
-
+import log from '../../lib/lighthouse-logger.js';
 import * as LH from '../../../types/lh.js';
 import {NetworkRecorder} from '../../lib/network-recorder.js';
 import {NetworkRequest} from '../../lib/network-request.js';
@@ -47,7 +46,16 @@ class NetworkMonitor extends NetworkMonitorEventEmitter {
     /** @param {LH.Protocol.RawEventMessage} event */
     this._onProtocolMessage = event => {
       if (!this._networkRecorder) return;
+      const wasCriticalIdle = event.method === 'Network.resourceChangedPriority' ?
+        this.isCriticalIdle() :
+        undefined;
       this._networkRecorder.dispatch(event);
+      if (wasCriticalIdle !== undefined) {
+        const isCriticalIdle = this.isCriticalIdle();
+        if (isCriticalIdle !== wasCriticalIdle) {
+          this.emit(isCriticalIdle ? 'network-critical-idle' : 'network-critical-busy');
+        }
+      }
     };
   }
 
@@ -120,9 +128,16 @@ class NetworkMonitor extends NetworkMonitorEventEmitter {
   /**
    * @return {Array<NetworkRequest>}
    */
-  getInflightRequests() {
+  getRawRecords() {
     if (!this._networkRecorder) return [];
-    return this._networkRecorder.getRawRecords().filter(request => !request.finished);
+    return this._networkRecorder.getRawRecords();
+  }
+
+  /**
+   * @return {Array<NetworkRequest>}
+   */
+  getInflightRequests() {
+    return this.getRawRecords().filter(request => !request.finished);
   }
 
   /**

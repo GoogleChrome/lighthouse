@@ -27,12 +27,24 @@ class ExecutionContext {
     // We use isolated execution contexts for `evaluateAsync` that can be destroyed through navigation
     // and other page actions. Cleanup our relevant bookkeeping as we see those events.
     // Domains are enabled when a dedicated execution context is requested.
-    session.on('Page.frameNavigated', () => this.clearContextId());
-    session.on('Runtime.executionContextDestroyed', event => {
+    this._onFrameNavigated = () => this.clearContextId();
+    /** @param {LH.Crdp.Runtime.ExecutionContextDestroyedEvent} event */
+    this._onExecutionContextDestroyed = event => {
       if (event.executionContextId === this._executionContextId) {
         this.clearContextId();
       }
-    });
+    };
+    session.on('Page.frameNavigated', this._onFrameNavigated);
+    session.on('Runtime.executionContextDestroyed', this._onExecutionContextDestroyed);
+  }
+
+  /**
+   * Detaches protocol event listeners registered by this execution context.
+   */
+  dispose() {
+    this._session.off('Page.frameNavigated', this._onFrameNavigated);
+    this._session.off('Runtime.executionContextDestroyed', this._onExecutionContextDestroyed);
+    this.clearContextId();
   }
 
   /**
@@ -223,6 +235,7 @@ class ExecutionContext {
 
     const expression = `(() => {
       ${ExecutionContext._cachedNativesPreamble};
+      ${pageFunctions.esbuildFunctionWrapperString}
       ${depsSerialized};
       (${mainFn})(${argsSerialized});
     })()
@@ -232,20 +245,100 @@ class ExecutionContext {
   }
 
   /**
+   * Call a function on the given object.
+   * Returns a promise that resolves on a value of `mainFn`'s return type.
+   * @template {unknown[]} T, R
+   * @param {((thisArg: any, ...args: T) => R)} mainFn The main function to call.
+   * @param {{args: T, objectId: string, deps?: Array<Function|string>}} options `args` should
+   *   match the args of `mainFn`, and can be any serializable value. `deps` are functions that must be
+   *   defined for `mainFn` to work.
+   * @return {Promise<Awaited<R>>}
+   */
+  evaluateOnObject(mainFn, options) {
+    const argsSerialized = ExecutionContext.serializeArguments(options.args);
+    const depsSerialized = ExecutionContext.serializeDeps(options.deps);
+
+    const argsString = argsSerialized ? `this, ${argsSerialized}` : 'this';
+    const functionDeclaration = `function() {
+      ${depsSerialized}
+      return (${mainFn})(${argsString});
+    }`;
+    return this._callFunctionOn(functionDeclaration, options);
+  }
+
+  /**
+   * @param {string} functionDeclaration
+   * @param {{objectId: string}} options
+   * @return {Promise<*>}
+   */
+  async _callFunctionOn(functionDeclaration, options) {
+    const timeout = this._session.hasNextProtocolTimeout() ?
+      this._session.getNextProtocolTimeout() :
+      60000;
+
+    const evaluationParams = {
+      functionDeclaration: `function wrapInNativePromise() {
+        ${ExecutionContext._cachedNativesPreamble};
+        ${pageFunctions.esbuildFunctionWrapperString}
+        const self = this;
+        const args = arguments;
+        return new Promise(function (resolve) {
+          return Promise.resolve()
+            .then(_ => (${functionDeclaration}).apply(self, args))
+            .catch(${pageFunctions.wrapRuntimeEvalErrorInBrowser})
+            .then(resolve);
+        });
+      }
+      //# sourceURL=_lighthouse-eval.js
+      `,
+      objectId: options.objectId,
+      returnByValue: true,
+      awaitPromise: true,
+      timeout,
+    };
+
+    this._session.setNextProtocolTimeout(timeout);
+    const response = await this._session.sendCommand('Runtime.callFunctionOn', evaluationParams);
+
+    const ex = response.exceptionDetails;
+    if (ex) {
+      const elidedExpression = functionDeclaration.replace(/\s+/g, ' ').substring(0, 100);
+      const messageLines = [
+        'Runtime.callFunctionOn exception',
+        `Expression: ${elidedExpression}\n---- (elided)`,
+        !ex.stackTrace ? `Parse error at: ${ex.lineNumber + 1}:${ex.columnNumber + 1}` : null,
+        ex.exception?.description || ex.text,
+      ].filter(Boolean);
+      const evaluationError = new Error(messageLines.join('\n'));
+      return Promise.reject(evaluationError);
+    }
+
+    if (response.result === undefined) {
+      return Promise.reject(
+        new Error('Runtime.callFunctionOn response did not contain a "result" object'));
+    }
+    const value = response.result.value;
+    if (value?.__failedInBrowser) {
+      return Promise.reject(Object.assign(new Error(), value));
+    } else {
+      return value;
+    }
+  }
+
+  /**
    * Cache native functions/objects inside window so we are sure polyfills do not overwrite the
    * native implementations when the page loads.
    * @return {Promise<void>}
    */
   async cacheNativesOnNewDocument() {
     await this.evaluateOnNewDocument(() => {
-      /* c8 ignore start */
       window.__nativePromise = window.Promise;
       window.__nativeURL = window.URL;
       window.__nativePerformance = window.performance;
       window.__nativeFetch = window.fetch;
+      window.__nativeMap = window.Map;
       window.__ElementMatches = window.Element.prototype.matches;
       window.__HTMLElementBoundingClientRect = window.HTMLElement.prototype.getBoundingClientRect;
-      /* c8 ignore stop */
     }, {args: []});
   }
 
@@ -259,6 +352,7 @@ class ExecutionContext {
     'const URL = globalThis.__nativeURL || globalThis.URL',
     'const performance = globalThis.__nativePerformance || globalThis.performance',
     'const fetch = globalThis.__nativeFetch || globalThis.fetch',
+    'const Map = globalThis.__nativeMap || globalThis.Map',
   ].join(';\n');
 
   /**
@@ -279,7 +373,10 @@ class ExecutionContext {
    * @return {string}
    */
   static serializeDeps(deps) {
-    deps = [pageFunctions.esbuildFunctionWrapperString, ...deps || []];
+    if (!deps) {
+      return '';
+    }
+
     return deps.map(dep => {
       if (typeof dep === 'function') {
         // esbuild will change the actual function name (ie. function actualName() {})

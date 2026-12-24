@@ -76,7 +76,7 @@ Object {
     "type": "subitems",
   },
   "url": "https://www.googletagmanager.com/a.js",
-  "wastedBytes": 27910,
+  "wastedBytes": 28042,
 }
 `);
   });
@@ -109,7 +109,7 @@ Object {
   it('uses source maps to identify polyfills', () => {
     const map = {
       sources: ['node_modules/blah/blah/es.string.repeat.js'],
-      mappings: 'blah',
+      mappings: '',
     };
     const script = {code: 'blah blah', url: 'https://www.example.com/0.js', map};
     const result = getResult([script]);

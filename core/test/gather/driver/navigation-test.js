@@ -13,7 +13,11 @@ import {
 
 // Some imports needs to be done dynamically, so that their dependencies will be mocked.
 // https://github.com/GoogleChrome/lighthouse/blob/main/docs/hacking-tips.md#mocking-modules-with-testdouble
-const {gotoURL, getNavigationWarnings} = await import('../../../gather/driver/navigation.js');
+const {
+  gotoURL,
+  getNavigationWarnings,
+  resolveWaitForFullyLoadedOptions,
+} = await import('../../../gather/driver/navigation.js');
 
 describe('.gotoURL', () => {
   before(() => timers.useFakeTimers());
@@ -243,6 +247,66 @@ describe('.gotoURL', () => {
       message: 'Cannot wait for FCP without waiting for page load',
     });
   });
+
+  it('aborts when signal is already aborted before gotoURL is called', async () => {
+    mockDriver.defaultSession.on = mockDriver.defaultSession.once;
+    await driver.networkMonitor.enable();
+
+    const url = 'https://www.example.com';
+    const controller = new AbortController();
+    controller.abort();
+
+    const loadPromise = makePromiseInspectable(
+      gotoURL(driver, url, {waitUntil: ['navigated'], signal: controller.signal})
+    );
+
+    await expect(loadPromise).rejects.toThrow('This operation was aborted');
+  });
+
+  it('aborts when signal is aborted before wait conditions resolve', async () => {
+    mockDriver.defaultSession.on = mockDriver.defaultSession.once;
+    await driver.networkMonitor.enable();
+
+    const url = 'https://www.example.com';
+    const controller = new AbortController();
+
+    const loadPromise = makePromiseInspectable(
+      gotoURL(driver, url, {waitUntil: ['navigated'], signal: controller.signal})
+    );
+    await flushAllTimersAndMicrotasks();
+    expect(loadPromise).not.toBeDone('Did not wait for frameNavigated');
+
+    controller.abort();
+    await flushAllTimersAndMicrotasks();
+
+    await expect(loadPromise).rejects.toThrow('Navigation aborted by signal');
+  });
+
+  it('aborts when signal is aborted while waiting for navigated', async () => {
+    mockDriver.defaultSession.on = mockDriver.defaultSession.once;
+    await driver.networkMonitor.enable();
+
+    const url = 'https://www.example.com';
+    const controller = new AbortController();
+
+    const loadPromise = makePromiseInspectable(
+      gotoURL(driver, url, {waitUntil: ['navigated', 'load'], signal: controller.signal})
+    );
+    await flushAllTimersAndMicrotasks();
+    expect(loadPromise).not.toBeDone('Did not wait for frameNavigated/load');
+
+    // Simulate navigation resolving
+    const [_, navigatedListener] = mockDriver.defaultSession.on.getListeners('Page.frameNavigated');
+    navigatedListener({frame: {url: 'https://www.example.com'}});
+    await flushAllTimersAndMicrotasks();
+    expect(loadPromise).not.toBeDone('Did not wait for load');
+
+    // Abort before load happens
+    controller.abort();
+    await flushAllTimersAndMicrotasks();
+
+    await expect(loadPromise).rejects.toThrow('Navigation aborted by signal');
+  });
 });
 
 describe('.getNavigationWarnings()', () => {
@@ -285,5 +349,55 @@ describe('.getNavigationWarnings()', () => {
     const mainDocumentUrl = 'chrome-error://chromewebdata/';
     const warnings = getNavigationWarnings({...normalNavigation, mainDocumentUrl});
     expect(warnings).toHaveLength(1);
+  });
+});
+
+describe('.resolveWaitForFullyLoadedOptions()', () => {
+  it('bounds criticalNetworkQuietThresholdMs only for default observed throttling', () => {
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+    }).criticalNetworkQuietThresholdMs).toBeUndefined();
+
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'simulate',
+      networkQuietThresholdMs: 5250,
+    }).criticalNetworkQuietThresholdMs).toBeUndefined();
+
+    // Default observed throttling (5250ms from nonSimulatedSettingsOverrides) caps critical to 1s.
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'devtools',
+      networkQuietThresholdMs: 5250,
+    }).criticalNetworkQuietThresholdMs).toBe(1000);
+
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'provided',
+      networkQuietThresholdMs: 5250,
+    }).criticalNetworkQuietThresholdMs).toBe(1000);
+
+    // Explicit custom networkQuietThresholdMs values are honored without clamping.
+    const highThreshold = resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'provided',
+      networkQuietThresholdMs: 10000,
+    });
+    expect(highThreshold.networkQuietThresholdMs).toBe(10000);
+    expect(highThreshold.criticalNetworkQuietThresholdMs).toBeUndefined();
+
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'provided',
+      networkQuietThresholdMs: 2000,
+    }).criticalNetworkQuietThresholdMs).toBeUndefined();
+
+    // Explicit criticalNetworkQuietThresholdMs option is passed through directly.
+    expect(resolveWaitForFullyLoadedOptions({
+      waitUntil: ['load'],
+      throttlingMethod: 'provided',
+      networkQuietThresholdMs: 10000,
+      criticalNetworkQuietThresholdMs: 1500,
+    }).criticalNetworkQuietThresholdMs).toBe(1500);
   });
 });
