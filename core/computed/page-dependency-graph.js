@@ -69,13 +69,15 @@ class PageDependencyGraph {
     // Use the last render-blocking status of preloaded requests to match TraceEngine's
     // NetworkRequestsHandler.
     const statusChanges = getPreloadRenderBlockingStatusChanges(trace);
-    for (const request of lanternRequests) {
-      // Without a status from the protocol (before M145), Lantern uses the priority instead.
-      if (!request.renderBlocking) continue;
+    if (statusChanges.size) {
+      for (const request of lanternRequests) {
+        // Without a status from the protocol (before M145), Lantern uses the priority instead.
+        if (!request.renderBlocking) continue;
 
-      const requestId = NetworkRequest.getRequestIdForBackend(request.requestId);
-      const renderBlocking = statusChanges.get(requestId)?.args.data?.renderBlocking;
-      if (renderBlocking) request.renderBlocking = renderBlocking;
+        const requestId = NetworkRequest.getRequestIdForBackend(request.requestId);
+        const renderBlocking = statusChanges.get(requestId)?.args.data?.renderBlocking;
+        if (renderBlocking) request.renderBlocking = renderBlocking;
+      }
     }
 
     return Lantern.Graph.PageDependencyGraph.createGraph(mainThreadEvents, lanternRequests, URL);
