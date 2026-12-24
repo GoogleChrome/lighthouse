@@ -12,6 +12,7 @@
 
 
 import {Audit} from './audit.js';
+import {NetworkRecords} from '../computed/network-records.js';
 import UrlUtils from '../lib/url-utils.js';
 import * as i18n from '../lib/i18n/i18n.js';
 
@@ -46,6 +47,7 @@ class ImageAspectRatio extends Audit {
       failureTitle: str_(UIStrings.failureTitle),
       description: str_(UIStrings.description),
       requiredArtifacts: ['ImageElements'],
+      __internalOptionalArtifacts: ['DevtoolsLog'],
     };
   }
 
@@ -83,10 +85,19 @@ class ImageAspectRatio extends Audit {
 
   /**
    * @param {LH.Artifacts} artifacts
-   * @return {LH.Audit.Product}
+   * @param {LH.Audit.Context} context
+   * @return {Promise<LH.Audit.Product>}
    */
-  static audit(artifacts) {
+  static async audit(artifacts, context) {
     const images = artifacts.ImageElements;
+
+    // The URL of an SVG doesn't have to end in `.svg`, so check the actual mimeType too.
+    // There is no DevtoolsLog in snapshot mode.
+    const networkRecords = artifacts.DevtoolsLog ?
+      await NetworkRecords.request(artifacts.DevtoolsLog, context) : [];
+    const svgUrls = new Set(networkRecords
+      .filter(record => record.mimeType === 'image/svg+xml')
+      .map(record => record.url));
 
     /** @type {Array<{url: string, node: LH.Audit.Details.NodeValue, displayedAspectRatio: string, actualAspectRatio: string, doRatiosMatch: boolean}>} */
     const results = [];
@@ -98,6 +109,7 @@ class ImageAspectRatio extends Audit {
       // - filter all svgs as they have no natural dimensions to audit
       // - filter out images that have falsy naturalWidth or naturalHeight
       return !image.isCss &&
+        !svgUrls.has(image.src) &&
         UrlUtils.guessMimeType(image.src) !== 'image/svg+xml' &&
         image.naturalDimensions &&
         image.naturalDimensions.height > 5 &&
