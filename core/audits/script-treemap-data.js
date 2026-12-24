@@ -85,8 +85,9 @@ class ScriptTreemapDataAudit extends Audit {
       new Map()
     );
 
-    // JsUsage is collected from the main target's V8 isolate. Avoid matching scriptIds
-    // from other isolates (e.g. OOPIFs/workers) that may collide numerically.
+    // Main-target JsUsage entries are keyed by raw scriptId, while OOPIF target entries
+    // are disambiguated as `${frameId}:${scriptId}`. Avoid matching raw scriptIds from
+    // other isolates (e.g. OOPIFs/workers) that may collide numerically.
     const mainFrameId = data.Meta.mainFrameId;
     /** @type {Set<string>} */
     const mainProcessFrames = new Set();
@@ -111,10 +112,13 @@ class ScriptTreemapDataAudit extends Audit {
       const canMatchMainIsolate = mainFrameId ?
         (mainIsolate !== undefined && script.isolate === mainIsolate) :
         uniqueIsolates.size <= 1;
-      if (!canMatchMainIsolate) continue;
-
-      const scriptCoverage = /** @type {LH.Artifacts['JsUsage'][string] | undefined} */
-        (artifacts.JsUsage[script.scriptId]);
+      let scriptId = `${script.frame}:${script.scriptId}`;
+      /** @type {LH.Artifacts['JsUsage'][string] | undefined} */
+      let scriptCoverage = artifacts.JsUsage[scriptId];
+      if (!scriptCoverage && canMatchMainIsolate) {
+        scriptId = script.scriptId;
+        scriptCoverage = artifacts.JsUsage[scriptId];
+      }
       if (!scriptCoverage) continue;
 
       const bundle = script.sourceMap ?
@@ -126,7 +130,7 @@ class ScriptTreemapDataAudit extends Audit {
         } :
         null;
       const unusedJavascriptSummary = await UnusedJavascriptSummary.request(
-        {scriptId: script.scriptId, scriptCoverage, bundle},
+        {scriptId, scriptCoverage, bundle},
         context
       );
 
