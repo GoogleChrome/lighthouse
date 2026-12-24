@@ -4,6 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import * as jestMock from 'jest-mock';
+
+import log from '../../../lib/lighthouse-logger.js';
 import {createMockDriver} from '../mock-driver.js';
 import {
   makePromiseInspectable,
@@ -18,6 +21,9 @@ const {
   getNavigationWarnings,
   resolveWaitForFullyLoadedOptions,
 } = await import('../../../gather/driver/navigation.js');
+
+// Fake timers are used below, so hold on to the real thing.
+const realSetImmediate = setImmediate;
 
 describe('.gotoURL', () => {
   before(() => timers.useFakeTimers());
@@ -134,6 +140,200 @@ describe('.gotoURL', () => {
     );
   });
 
+  describe('when triggering the navigation fails', () => {
+    /** @type {Array<unknown>} */
+    let unhandledRejections = [];
+    /** @param {unknown} reason */
+    const onUnhandledRejection = reason => unhandledRejections.push(reason);
+
+    beforeEach(() => {
+      unhandledRejections = [];
+      process.on('unhandledRejection', onUnhandledRejection);
+
+      // Replace the default mock so that `Page.navigate` rejects.
+      mockDriver = createMockDriver();
+      driver = mockDriver.asDriver();
+      mockDriver.defaultSession.sendCommand.mockImplementation(async command => {
+        if (command === 'Page.navigate') {
+          throw new Error('Protocol error (Page.navigate): Cannot navigate to invalid URL');
+        }
+      });
+    });
+
+    afterEach(() => {
+      process.off('unhandledRejection', onUnhandledRejection);
+    });
+
+    /** Gives Node a chance to report promises that were rejected without a handler. */
+    const flushUnhandledRejections = () => new Promise(resolve => realSetImmediate(resolve));
+
+    it('rejects without waiting for the page to load', async () => {
+      await driver.networkMonitor.enable();
+
+      const url = 'https://www.example.com/%00';
+      const loadPromise = makePromiseInspectable(gotoURL(driver, url, {waitUntil: ['navigated']}));
+      await flushAllTimersAndMicrotasks();
+
+      // No `Page.frameNavigated` event is ever going to be fired for a navigation that didn't start.
+      expect(loadPromise).toBeDone('Did not reject when Page.navigate failed');
+      await expect(loadPromise).rejects.toThrow('Cannot navigate to invalid URL');
+
+      await flushUnhandledRejections();
+      expect(unhandledRejections).toEqual([]);
+    });
+
+    it('rejects when a callback requestor fails', async () => {
+      await driver.networkMonitor.enable();
+
+      const requestor = () => Promise.reject(new Error('Requestor failed'));
+      const loadPromise = makePromiseInspectable(
+        gotoURL(driver, requestor, {waitUntil: ['navigated']})
+      );
+      await flushAllTimersAndMicrotasks();
+
+      expect(loadPromise).toBeDone('Did not reject when the requestor failed');
+      await expect(loadPromise).rejects.toThrow('Requestor failed');
+
+      await flushUnhandledRejections();
+      expect(unhandledRejections).toEqual([]);
+    });
+
+    /**
+     * Everything a pending wait condition holds on to: timers, and listeners on the session and
+     * the network monitor.
+     */
+    const getPendingWork = () => {
+      const {on, once, off} = mockDriver.defaultSession;
+      const added = new Set([...on.mock.calls, ...once.mock.calls].map(call => call[1]));
+      for (const call of off.mock.calls) added.delete(call[1]);
+      // The network monitor's strict emitter type only exposes per-event methods.
+      const networkMonitor = /** @type {import('events').EventEmitter} */ (
+        /** @type {unknown} */ (driver.networkMonitor));
+      const networkMonitorListeners = networkMonitor.eventNames()
+        .map(event => networkMonitor.listenerCount(event))
+        .reduce((sum, count) => sum + count, 0);
+      return {
+        timers: timers.getTimerCount(),
+        sessionListeners: added.size,
+        networkMonitorListeners,
+      };
+    };
+
+    /** How many times a listener was added to the session, removed since or not. */
+    const getSessionListenerCalls = () => {
+      const {on, once} = mockDriver.defaultSession;
+      return on.mock.calls.length + once.mock.calls.length;
+    };
+
+    /** @type {Array<import('../../../gather/driver/navigation.js').NavigationOptions['waitUntil']>} */
+    const loadWaitUntils = [['load'], ['load', 'fcp'], ['navigated', 'load', 'fcp']];
+
+    for (const waitUntil of loadWaitUntils) {
+      it(`rejects and stops waiting for [${waitUntil}]`, async () => {
+        await driver.networkMonitor.enable();
+        await flushAllTimersAndMicrotasks(10);
+        const pendingWorkBefore = getPendingWork();
+        const sessionListenerCallsBefore = getSessionListenerCalls();
+        expect(pendingWorkBefore.timers).toEqual(0);
+
+        const url = 'https://www.example.com/%00';
+        const loadPromise = makePromiseInspectable(gotoURL(driver, url, {
+          waitUntil,
+          throttlingMethod: 'devtools',
+          networkQuietThresholdMs: 5250,
+        }));
+        await flushAllTimersAndMicrotasks(10);
+
+        expect(loadPromise).toBeDone('Did not reject when Page.navigate failed');
+        await expect(loadPromise).rejects.toThrow('Cannot navigate to invalid URL');
+
+        // The wait conditions were started...
+        expect(getSessionListenerCalls()).toBeGreaterThan(sessionListenerCallsBefore);
+        // ...and nothing is left of them.
+        expect(getPendingWork()).toEqual(pendingWorkBefore);
+
+        // Nothing wakes up later to check on (or kill) a page that belongs to a later step.
+        await flushAllTimersAndMicrotasks(60_000);
+        expect(mockDriver.defaultSession.sendCommand.findAllInvocations('Runtime.evaluate'))
+          .toHaveLength(0);
+
+        await flushUnhandledRejections();
+        expect(unhandledRejections).toEqual([]);
+      });
+    }
+
+    it('does not leave an unhandled rejection with verbose logging', async () => {
+      const isVerboseMock = jestMock.spyOn(log, 'isVerbose').mockReturnValue(true);
+      try {
+        await driver.networkMonitor.enable();
+
+        const url = 'https://www.example.com/%00';
+        const loadPromise = gotoURL(driver, url, {waitUntil: ['load', 'fcp']});
+        await expect(loadPromise).rejects.toThrow('Cannot navigate to invalid URL');
+
+        await flushUnhandledRejections();
+        expect(unhandledRejections).toEqual([]);
+      } finally {
+        isVerboseMock.mockRestore();
+      }
+    });
+
+    it('stops waiting for load when a callback requestor fails', async () => {
+      await driver.networkMonitor.enable();
+      await flushAllTimersAndMicrotasks(10);
+      const pendingWorkBefore = getPendingWork();
+
+      const requestor = () => Promise.reject(new Error('Requestor failed'));
+      const loadPromise = makePromiseInspectable(gotoURL(driver, requestor, {waitUntil: ['load']}));
+      await flushAllTimersAndMicrotasks(10);
+
+      expect(loadPromise).toBeDone('Did not reject when the requestor failed');
+      await expect(loadPromise).rejects.toThrow('Requestor failed');
+      expect(getPendingWork()).toEqual(pendingWorkBefore);
+    });
+
+    it('does not leave an unhandled rejection when the signal is aborted first', async () => {
+      await driver.networkMonitor.enable();
+
+      const url = 'https://www.example.com/%00';
+      const controller = new AbortController();
+      controller.abort();
+
+      const loadPromise =
+        gotoURL(driver, url, {waitUntil: ['navigated'], signal: controller.signal});
+      await expect(loadPromise).rejects.toThrow('This operation was aborted');
+
+      await flushUnhandledRejections();
+      expect(unhandledRejections).toEqual([]);
+    });
+
+    it('leaves no load wait behind when the signal is aborted first', async () => {
+      await driver.networkMonitor.enable();
+      await flushAllTimersAndMicrotasks(10);
+      const pendingWorkBefore = getPendingWork();
+
+      const url = 'https://www.example.com/%00';
+      const controller = new AbortController();
+      controller.abort();
+
+      const loadPromise = makePromiseInspectable(
+        gotoURL(driver, url, {waitUntil: ['load'], signal: controller.signal})
+      );
+      await flushAllTimersAndMicrotasks(10);
+
+      expect(loadPromise).toBeDone('Did not reject when the signal was already aborted');
+      await expect(loadPromise).rejects.toThrow('This operation was aborted');
+      expect(getPendingWork()).toEqual(pendingWorkBefore);
+
+      await flushAllTimersAndMicrotasks(60_000);
+      expect(mockDriver.defaultSession.sendCommand.findAllInvocations('Runtime.evaluate'))
+        .toHaveLength(0);
+
+      await flushUnhandledRejections();
+      expect(unhandledRejections).toEqual([]);
+    });
+  });
+
   it('does not add warnings when URLs are equal', async () => {
     mockDriver.defaultSession.on = mockDriver.defaultSession.once;
     await driver.networkMonitor.enable();
@@ -246,6 +446,9 @@ describe('.gotoURL', () => {
     await expect(loadPromise).rejects.toMatchObject({
       message: 'Cannot wait for FCP without waiting for page load',
     });
+    // The options are validated before anything is sent to the page.
+    expect(mockDriver.defaultSession.sendCommand.findAllInvocations('Page.navigate'))
+      .toHaveLength(0);
   });
 
   it('aborts when signal is already aborted before gotoURL is called', async () => {
