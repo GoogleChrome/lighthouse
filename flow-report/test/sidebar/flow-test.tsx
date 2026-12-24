@@ -23,10 +23,10 @@ describe('SidebarFlow', () => {
   it('renders flow steps', async () => {
     const root = render(<SidebarFlow/>, {wrapper});
 
-    const navigation = root.getByText('Navigation report (www.mikescerealshack.co/)');
+    const navigation = root.getByText('Navigation report (mikescerealshack.v8r.app/)');
     const timespan = root.getByText('Search input');
     const snapshot = root.getByText('Search results');
-    const navigation2 = root.getByText('Navigation report (www.mikescerealshack.co/corrections)');
+    const navigation2 = root.getByText('Navigation report (mikescerealshack.v8r.app/corrections)');
 
     const links = root.getAllByRole('link') as HTMLAnchorElement[];
     expect(links.map(a => a.textContent)).toEqual([

@@ -504,6 +504,13 @@ describe('.resolveAuditsToDefns', () => {
     expect(result?.[2].implementation.meta).toMatchObject({id: 'valid-audit'});
   });
 
+  it('should find custom audits with a named export', async () => {
+    const result = await resolveAuditsToDefns([
+      '../fixtures/valid-custom-audit-named-export.js',
+    ], moduleDir);
+    expect(result?.[0].implementation.meta).toMatchObject({id: 'named-export-audit'});
+  });
+
   it('should handle multiple audit definition styles', async () => {
     const result = await resolveAuditsToDefns(['user-timings', {implementation: UserTimingsAudit}]);
 
