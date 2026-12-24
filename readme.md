@@ -381,6 +381,8 @@ This section details services that have integrated Lighthouse data. If you're wo
 
 * **[LightKeeper](https://www.lightkeeper.cloud)** - Lighthouse testing service with free HAR Matrix view and multi-region testing (3 free regions, 25+ paid), supporting authenticated pages and cross-region performance comparison
 
+* **[WatchFor](https://watchfor.io/core-web-vitals-monitoring)** - Uptime and infrastructure monitoring that runs Lighthouse on a schedule in a real Chromium browser, tracks LCP, CLS, TBT and Lighthouse scores over time and alerts when performance regresses. The free [Core Web Vitals checker](https://watchfor.io/core-web-vitals-checker) runs a one-off Lighthouse audit with no signup.
+
 ## Lighthouse Integrations in non-Web Perf services
 
 * **[PageWatch](https://pagewatch.dev/)** — PageWatch is a tool to find problem pages on your website.  It provides insights into spelling errors, layout issues, slow pages (powered by Lighthouse) and more.  PageWatch is offered via free and paid plans.
