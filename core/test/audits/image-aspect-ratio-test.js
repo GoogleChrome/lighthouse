@@ -7,6 +7,7 @@
 import assert from 'assert/strict';
 
 import ImageAspectRatioAudit from '../../audits/image-aspect-ratio.js';
+import {networkRecordsToDevtoolsLog} from '../network-records-to-devtools-log.js';
 
 function generateImage(clientSize, naturalDimensions, props, src = 'https://google.com/logo.png') {
   return {
@@ -22,8 +23,8 @@ function generateImage(clientSize, naturalDimensions, props, src = 'https://goog
 describe('Images: aspect-ratio audit', () => {
   function testImage(condition, data) {
     const description = `identifies when an image ${condition}`;
-    it(description, () => {
-      const result = ImageAspectRatioAudit.audit({
+    it(description, async () => {
+      const result = await ImageAspectRatioAudit.audit({
         ImageElements: [
           generateImage(
             {displayedWidth: data.clientSize[0], displayedHeight: data.clientSize[1]},
@@ -145,8 +146,8 @@ describe('Images: aspect-ratio audit', () => {
     },
   });
 
-  it('skips svg images', () => {
-    const result = ImageAspectRatioAudit.audit({
+  it('skips svg images', async () => {
+    const result = await ImageAspectRatioAudit.audit({
       ImageElements: [
         generateImage(
           {width: 150, height: 150},
@@ -162,5 +163,25 @@ describe('Images: aspect-ratio audit', () => {
     });
 
     assert.strictEqual(result.score, 1, 'score does not match');
+  });
+
+  it('skips svg images without an svg extension', async () => {
+    const svgUrl = 'https://google.com/logo?id=1';
+    const pngUrl = 'https://google.com/logo?id=2';
+    const clientSize = {displayedWidth: 150, displayedHeight: 150};
+    const naturalDimensions = {width: 100, height: 200};
+
+    const result = await ImageAspectRatioAudit.audit({
+      ImageElements: [
+        generateImage(clientSize, naturalDimensions, {isCss: false}, svgUrl),
+        generateImage(clientSize, naturalDimensions, {isCss: false}, pngUrl),
+      ],
+      DevtoolsLog: networkRecordsToDevtoolsLog([
+        {url: svgUrl, mimeType: 'image/svg+xml'},
+        {url: pngUrl, mimeType: 'image/png'},
+      ]),
+    }, {computedCache: new Map()});
+
+    assert.deepStrictEqual(result.details.items.map(item => item.url), [pngUrl]);
   });
 });
