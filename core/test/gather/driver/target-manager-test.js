@@ -390,5 +390,102 @@ describe('TargetManager', () => {
       rootSession.onMessage({method: 'DOM.documentUpdated'});
       expect(allListener).toHaveBeenCalledTimes(1);
     });
+
+    it('should invoke onTargetAttached for existing and newly attached targets', async () => {
+      const rootSession = createCdpSession('root');
+      const rootTargetInfo = createTargetInfo({type: 'page', targetId: 'root-page'});
+      rootSession.send = createMockSendCommandFn()
+        .mockResponse('Page.enable')
+        .mockResponse('Page.getFrameTree', {frameTree: {frame: {id: ''}}})
+        .mockResponse('Runtime.enable')
+        .mockResponse('Target.getTargetInfo', {targetInfo: rootTargetInfo})
+        .mockResponse('Network.enable')
+        .mockResponse('Target.setAutoAttach')
+        .mockResponse('Runtime.runIfWaitingForDebugger');
+
+      const targetManager = new TargetManager(rootSession);
+      await targetManager.enable();
+
+      /** @type {string[]} */
+      const attachedTargetIds = [];
+      /** @param {LH.Gatherer.TargetWithSession} targetWithSession */
+      const listener = async ({target, session}) => {
+        attachedTargetIds.push(target.targetId);
+        if (target.type === 'iframe') await session.sendCommand('Debugger.enable');
+      };
+
+      await targetManager.onTargetAttached(listener);
+      expect(attachedTargetIds).toEqual(['root-page']);
+
+      const iframeSession = createCdpSession('iframe');
+      const iframeTargetInfo = createTargetInfo({type: 'iframe', targetId: 'oopif-1'});
+      const iframeSend = createMockSendCommandFn()
+        .mockResponse('Target.getTargetInfo', {targetInfo: iframeTargetInfo})
+        .mockResponse('Network.enable')
+        .mockResponse('Target.setAutoAttach')
+        .mockResponse('Debugger.enable')
+        .mockResponse('Runtime.runIfWaitingForDebugger');
+      iframeSession.send = iframeSend;
+
+      rootSession.emit('sessionattached', iframeSession);
+      await setTimeout(0);
+
+      expect(attachedTargetIds).toEqual(['root-page', 'oopif-1']);
+      // The listener must run before the new target is resumed.
+      expect(iframeSend.mock.calls.map(c => c[0])).toEqual([
+        'Target.getTargetInfo',
+        'Network.enable',
+        'Target.setAutoAttach',
+        'Debugger.enable',
+        'Runtime.runIfWaitingForDebugger',
+      ]);
+
+      targetManager.offTargetAttached(listener);
+
+      const iframeSession2 = createCdpSession('iframe-2');
+      const iframeTargetInfo2 = createTargetInfo({type: 'iframe', targetId: 'oopif-2'});
+      iframeSession2.send = createMockSendCommandFn()
+        .mockResponse('Target.getTargetInfo', {targetInfo: iframeTargetInfo2})
+        .mockResponse('Network.enable')
+        .mockResponse('Target.setAutoAttach')
+        .mockResponse('Runtime.runIfWaitingForDebugger');
+
+      rootSession.emit('sessionattached', iframeSession2);
+      await setTimeout(0);
+
+      expect(attachedTargetIds).toEqual(['root-page', 'oopif-1']);
+    });
+
+    it('should clear onTargetAttached listeners on disable', async () => {
+      const rootSession = createCdpSession('root');
+      const rootTargetInfo = createTargetInfo({type: 'page', targetId: 'root-page'});
+      rootSession.send = createMockSendCommandFn()
+        .mockResponse('Page.enable')
+        .mockResponse('Page.getFrameTree', {frameTree: {frame: {id: ''}}})
+        .mockResponse('Runtime.enable')
+        .mockResponse('Target.getTargetInfo', {targetInfo: rootTargetInfo})
+        .mockResponse('Network.enable')
+        .mockResponse('Target.setAutoAttach')
+        .mockResponse('Runtime.runIfWaitingForDebugger')
+        .mockResponse('Page.disable')
+        .mockResponse('Runtime.disable')
+        .mockResponse('Page.enable')
+        .mockResponse('Page.getFrameTree', {frameTree: {frame: {id: ''}}})
+        .mockResponse('Runtime.enable')
+        .mockResponse('Target.getTargetInfo', {targetInfo: rootTargetInfo})
+        .mockResponse('Network.enable')
+        .mockResponse('Target.setAutoAttach')
+        .mockResponse('Runtime.runIfWaitingForDebugger');
+
+      const targetManager = new TargetManager(rootSession);
+      await targetManager.enable();
+      const listener = fnAny();
+      await targetManager.onTargetAttached(listener);
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      await targetManager.disable();
+      await targetManager.enable();
+      expect(listener).toHaveBeenCalledTimes(1);
+    });
   });
 });
