@@ -416,11 +416,17 @@ describe('constructResults', () => {
   });
 
   it('omits the preload warning for preloaded public suffixes', () => {
-    const {score, results} = HasHsts.constructResults(
-        ['max-age=31536000', 'includesubdomains'],
-        'https://example.now.sh');
-    expect(score).toEqual(1);
-    expect(results).toEqual([]);
+    for (const url of [
+      'https://example.now.sh',
+      'https://example.service.gov.scot',
+      'https://expo.dev./',
+    ]) {
+      const {score, results} = HasHsts.constructResults(
+          ['max-age=31536000', 'includesubdomains'],
+          url);
+      expect(score).toEqual(1);
+      expect(results).toEqual([]);
+    }
   });
 
   it('returns single item for no HSTS', () => {

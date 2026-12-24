@@ -37,7 +37,10 @@ const UIStrings = {
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
 
 // Keep in sync with Chromium HSTS preload entries whose `policy` is
-// `public-suffix`, `mode` is `force-https`, and `include_subdomains` is true.
+// `public-suffix`, `mode` is `force-https`, and `include_subdomains` is true:
+// https://source.chromium.org/chromium/chromium/src/+/main:net/http/transport_security_state_static.json
+// Ideally Chromium would expose static HSTS preload status via a trace event
+// (or CDP) so Lighthouse wouldn't need to maintain this static list.
 const HSTS_PRELOADED_PUBLIC_SUFFIXES = new Set([
   'amazon',
   'android',
@@ -65,6 +68,7 @@ const HSTS_PRELOADED_PUBLIC_SUFFIXES = new Set([
   'gmail',
   'google',
   'hangout',
+  'here',
   'hotmail',
   'imdb',
   'ing',
@@ -86,8 +90,10 @@ const HSTS_PRELOADED_PUBLIC_SUFFIXES = new Set([
   'prof',
   'rsvp',
   'search',
+  'service.gov.scot',
   'silk',
   'skype',
+  'web',
   'windows',
   'xbox',
   'xn--cckwcxetd',
@@ -159,13 +165,14 @@ class HasHsts extends Audit {
 
     let hostname;
     try {
-      hostname = new URL(url).hostname.toLowerCase();
+      hostname = new URL(url).hostname.toLowerCase().replace(/\.$/, '');
     } catch {
       return false;
     }
 
-    for (const suffix of HSTS_PRELOADED_PUBLIC_SUFFIXES) {
-      if (hostname === suffix || hostname.endsWith(`.${suffix}`)) {
+    const labels = hostname.split('.');
+    for (let i = 0; i < labels.length; i++) {
+      if (HSTS_PRELOADED_PUBLIC_SUFFIXES.has(labels.slice(i).join('.'))) {
         return true;
       }
     }
@@ -175,17 +182,17 @@ class HasHsts extends Audit {
 
   /**
    * @param {string[]} hstsHeaders
-   * @param {string=} finalDisplayedUrl
+   * @param {string=} mainDocumentUrl
    * @return {{score: number, results: LH.Audit.Details.TableItem[]}}
    */
-  static constructResults(hstsHeaders, finalDisplayedUrl) {
+  static constructResults(hstsHeaders, mainDocumentUrl) {
     const rawHsts = [...hstsHeaders];
     const allowedDirectives = ['max-age', 'includesubdomains', 'preload'];
     const violations = [];
     const warnings = [];
     const syntax = [];
     const hasPublicSuffixPreload =
-        this.isUrlCoveredByHstsPreloadedPublicSuffix(finalDisplayedUrl);
+        this.isUrlCoveredByHstsPreloadedPublicSuffix(mainDocumentUrl);
 
     if (!rawHsts.length) {
       return {
@@ -275,7 +282,7 @@ class HasHsts extends Audit {
   static async audit(artifacts, context) {
     const hstsHeaders = await this.getRawHsts(artifacts, context);
     const {score, results} =
-      this.constructResults(hstsHeaders, artifacts.URL.finalDisplayedUrl);
+      this.constructResults(hstsHeaders, artifacts.URL.mainDocumentUrl);
 
     /** @type {LH.Audit.Details.Table['headings']} */
     const headings = [
