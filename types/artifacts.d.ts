@@ -953,6 +953,7 @@ export interface TraceEvent {
       blockingDuration?: number;
       candidateIndex?: number;
       priority?: string;
+      renderBlocking?: Lantern.Types.RenderBlocking;
       requestMethod?: string;
       resourceType?: string;
       fromCache?: boolean;
