@@ -95,6 +95,61 @@ it('max-age too low, but other directives present', async () => {
   ]);
 });
 
+it('max-age too low when the value is a quoted-string', async () => {
+  const artifacts = {
+    DevtoolsLog: networkRecordsToDevtoolsLog([
+      {
+        url: 'https://example.com',
+        responseHeaders: [
+          {
+            name: 'Strict-Transport-Security',
+            value: `max-age="1337"; includeSubDomains; preload`,
+          },
+        ],
+      },
+    ]),
+    URL: {
+      requestedUrl: 'https://example.com',
+      mainDocumentUrl: 'https://example.com',
+      finalDisplayedUrl: 'https://example.com',
+    },
+  };
+
+  const results = await HasHsts.audit(artifacts, {computedCache: new Map()});
+  expect(results.score).toBe(0);
+  expect(results.details.items[0].description)
+      .toBeDisplayString('`max-age` is too low');
+  expect(results.details.items).toMatchObject([
+    {
+      directive: 'max-age',
+    },
+  ]);
+});
+
+it('accepts a quoted-string max-age that is long enough', async () => {
+  const artifacts = {
+    DevtoolsLog: networkRecordsToDevtoolsLog([
+      {
+        url: 'https://example.com',
+        responseHeaders: [
+          {
+            name: 'Strict-Transport-Security',
+            value: `max-age="63072000"; includeSubDomains; preload`,
+          },
+        ],
+      },
+    ]),
+    URL: {
+      requestedUrl: 'https://example.com',
+      mainDocumentUrl: 'https://example.com',
+      finalDisplayedUrl: 'https://example.com',
+    },
+  };
+
+  const results = await HasHsts.audit(artifacts, {computedCache: new Map()});
+  expect(results.score).toBe(1);
+});
+
 it('includeSubDomains missing, but other directives present', async () => {
   const artifacts = {
     DevtoolsLog: networkRecordsToDevtoolsLog([
