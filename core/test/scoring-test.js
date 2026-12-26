@@ -29,6 +29,20 @@ describe('ReportScoring', () => {
         {score: 0.2, weight: 1},
       ]), 0.04);
     });
+
+    it('should be null if a weighted score is null', () => {
+      assert.equal(ReportScoring.arithmeticMean([
+        {score: 1, weight: 1},
+        {score: null, weight: 1},
+      ]), null);
+    });
+
+    it('should ignore a null score with no weight', () => {
+      assert.equal(ReportScoring.arithmeticMean([
+        {score: 1, weight: 1},
+        {score: null, weight: 0},
+      ]), 1);
+    });
   });
 
   describe('#scoreAllCategories', () => {

@@ -159,6 +159,31 @@ it('preload missing, but other directives present', async () => {
   ]);
 });
 
+it('preload missing on a preloaded public suffix', async () => {
+  const artifacts = {
+    DevtoolsLog: networkRecordsToDevtoolsLog([
+      {
+        url: 'https://expo.dev',
+        responseHeaders: [
+          {
+            name: 'Strict-Transport-Security',
+            value: `max-age=63072000; includeSubDomains`,
+          },
+        ],
+      },
+    ]),
+    URL: {
+      requestedUrl: 'https://expo.dev',
+      mainDocumentUrl: 'https://expo.dev',
+      finalDisplayedUrl: 'https://expo.dev',
+    },
+  };
+
+  const results = await HasHsts.audit(artifacts, {computedCache: new Map()});
+  expect(results.details.items).toHaveLength(0);
+  expect(results.notApplicable).toBeTruthy();
+});
+
 it('No HSTS header found', async () => {
   const artifacts = {
     DevtoolsLog: networkRecordsToDevtoolsLog([
@@ -262,6 +287,31 @@ it('Messed up directive and one more directive missing.', async () => {
   ]);
 });
 
+it('ignores empty directives, such as a trailing semicolon', async () => {
+  const artifacts = {
+    DevtoolsLog: networkRecordsToDevtoolsLog([
+      {
+        url: 'https://example.com',
+        responseHeaders: [
+          {
+            name: 'Strict-Transport-Security',
+            value: `max-age=63072000; includeSubDomains;; preload;`,
+          },
+        ],
+      },
+    ]),
+    URL: {
+      requestedUrl: 'https://example.com',
+      mainDocumentUrl: 'https://example.com',
+      finalDisplayedUrl: 'https://example.com',
+    },
+  };
+
+  const results = await HasHsts.audit(artifacts, {computedCache: new Map()});
+  expect(results.details.items).toHaveLength(0);
+  expect(results.notApplicable).toBeTruthy();
+});
+
 describe('getRawHsts', () => {
   it('basic case', async () => {
     const artifacts = {
@@ -363,6 +413,20 @@ describe('constructResults', () => {
         directive: 'foo-directive',
       },
     ]);
+  });
+
+  it('omits the preload warning for preloaded public suffixes', () => {
+    for (const url of [
+      'https://example.now.sh',
+      'https://example.service.gov.scot',
+      'https://expo.dev./',
+    ]) {
+      const {score, results} = HasHsts.constructResults(
+          ['max-age=31536000', 'includesubdomains'],
+          url);
+      expect(score).toEqual(1);
+      expect(results).toEqual([]);
+    }
   });
 
   it('returns single item for no HSTS', () => {

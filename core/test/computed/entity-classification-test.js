@@ -100,6 +100,21 @@ describe('Entity Classification computed artifact', () => {
     expect(result.entityByUrl.size).toBe(4);
   });
 
+  it('does not treat unclassified URLs as 1st party when there is no 1st party', async () => {
+    artifacts.URL = {
+      mainDocumentUrl: 'file:///tmp/index.html',
+    };
+    artifacts.devtoolsLog = networkRecordsToDevtoolsLog([
+      {url: 'file:///tmp/index.html'},
+      {url: 'http://third-party.com/script.js'},
+    ]);
+    const result = await EntityClassification.request(artifacts, context);
+    expect(result.firstParty).toBeUndefined();
+    expect(result.isFirstParty('file:///tmp/index.html')).toEqual(false);
+    expect(result.isFirstParty('about:blank')).toEqual(false);
+    expect(result.isFirstParty('http://third-party.com/script.js')).toEqual(false);
+  });
+
   it('prioritizes mainDocumentUrl over finalDisplayUrl when both are available', async () => {
     artifacts.URL = {
       finalDisplayedUrl: 'http://example.com',

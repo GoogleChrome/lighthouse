@@ -150,6 +150,27 @@ describe('DetailsRenderer', () => {
       assert.equal(el.querySelectorAll('td')[2].textContent, '1,235\xa0ms');
     });
 
+    it('distinguishes tiny layout shifts from zero', () => {
+      const el = renderer.render({
+        type: 'table',
+        headings: [{key: 'score', valueType: 'numeric', granularity: 0.001}],
+        items: [0, 0.00001, 0.000499, 0.0005, 0.0008, 0.1236].map(score => ({score})),
+      });
+
+      assert.deepEqual([...el.querySelectorAll('td')].map(cell => cell.textContent),
+          ['0.000', '<0.001', '<0.001', '0.001', '0.001', '0.124']);
+    });
+
+    it('does not mark small values in coarse numeric columns', () => {
+      const el = renderer.render({
+        type: 'table',
+        headings: [{key: 'count', valueType: 'numeric', granularity: 1}],
+        items: [{count: 0.2}],
+      });
+
+      assert.equal(el.querySelector('td').textContent, '0');
+    });
+
     it('renders critical request chains', () => {
       const details = {
         type: 'criticalrequestchain',

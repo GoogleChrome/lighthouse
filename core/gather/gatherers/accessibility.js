@@ -46,6 +46,10 @@ async function runA11yChecks(auditIds) {
 
   const axeResults = await axe.run(document, {
     elementRef: true,
+    // axe is only injected into the main frame, so frames can never answer its ping and axe would
+    // wait 500ms (`pingWaitTime`) before giving up on them. Frame content is not checked either
+    // way, see https://github.com/GoogleChrome/lighthouse/issues/10302.
+    iframes: false,
     runOnly,
     // resultTypes doesn't limit the output of the axeResults object. Instead, if it's defined,
     // some expensive element identification is done only for the respective types. https://github.com/dequelabs/axe-core/blob/f62f0cf18f7b69b247b0b6362cf1ae71ffbf3a1b/lib/core/reporters/helpers/process-aggregate.js#L61-L97

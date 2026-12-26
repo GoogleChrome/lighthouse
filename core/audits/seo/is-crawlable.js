@@ -24,6 +24,13 @@ const BLOCKLIST = new Set([
 ]);
 const ROBOTS_HEADER = 'x-robots-tag';
 const UNAVAILABLE_AFTER = 'unavailable_after';
+// Directives with a value after a colon, which look like a user agent prefix in a header.
+const DIRECTIVES_WITH_VALUE = new Set([
+  UNAVAILABLE_AFTER,
+  'max-snippet',
+  'max-image-preview',
+  'max-video-preview',
+]);
 
 const UIStrings = {
   /** Title of a Lighthouse audit that provides detail on if search-engine crawlers are blocked from indexing the page. This title is shown when the page is not blocked from indexing and can be crawled. */
@@ -76,8 +83,8 @@ function getUserAgentFromHeaderDirectives(directives) {
   const parts = directives.match(/^([^,:]+):/);
 
   // Check if directives are prefixed with `googlebot:`, `googlebot-news:`, `otherbot:`, etc.
-  // but ignore `unavailable_after:` which is a valid directive
-  if (!!parts && parts[1].toLowerCase() !== UNAVAILABLE_AFTER) {
+  // but ignore `unavailable_after:`, `max-snippet:`, etc. which are valid directives
+  if (!!parts && !DIRECTIVES_WITH_VALUE.has(parts[1].toLowerCase())) {
     return parts[1];
   }
 }
@@ -124,12 +131,11 @@ class IsCrawlable extends Audit {
     /** @type {LH.Audit.Details.Table['items']} */
     const blockingDirectives = [];
 
-    // Prefer a meta element specific to a user agent, fallback to generic 'robots' if not present.
+    // Prefer meta elements specific to a user agent, fallback to generic 'robots' if not present.
     // https://developers.google.com/search/blog/2007/03/using-robots-meta-tag#directing-a-robots-meta-tag-specifically-at-googlebot
-    let meta;
-    if (userAgent) meta = metaElements.find(meta => meta.name === userAgent.toLowerCase());
-    if (!meta) meta = metaElements.find(meta => meta.name === 'robots');
-    if (meta) {
+    let metas = metaElements.filter(meta => userAgent && meta.name === userAgent.toLowerCase());
+    if (!metas.length) metas = metaElements.filter(meta => meta.name === 'robots');
+    for (const meta of metas) {
       const blockingDirective = IsCrawlable.handleMetaElement(meta);
       if (blockingDirective) blockingDirectives.push(blockingDirective);
     }
@@ -137,12 +143,13 @@ class IsCrawlable extends Audit {
     for (const header of mainResource.responseHeaders || []) {
       if (header.name.toLowerCase() !== ROBOTS_HEADER) continue;
 
-      const directiveUserAgent = getUserAgentFromHeaderDirectives(header.value);
-      if (directiveUserAgent !== userAgent && directiveUserAgent !== undefined) continue;
-
       let directiveWithoutUserAgentPrefix = header.value.trim();
-      if (userAgent && header.value.startsWith(`${userAgent}:`)) {
-        directiveWithoutUserAgentPrefix = header.value.replace(`${userAgent}:`, '');
+      const directiveUserAgent = getUserAgentFromHeaderDirectives(directiveWithoutUserAgentPrefix);
+      if (directiveUserAgent !== undefined) {
+        // User agent names are not case sensitive, e.g. `googlebot: noindex`.
+        if (directiveUserAgent.toLowerCase() !== userAgent?.toLowerCase()) continue;
+        directiveWithoutUserAgentPrefix =
+          directiveWithoutUserAgentPrefix.slice(directiveUserAgent.length + 1);
       }
       if (!hasBlockingDirective(directiveWithoutUserAgentPrefix)) continue;
 

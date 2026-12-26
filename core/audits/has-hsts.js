@@ -36,6 +36,73 @@ const UIStrings = {
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
 
+// Keep in sync with Chromium HSTS preload entries whose `policy` is
+// `public-suffix`, `mode` is `force-https`, and `include_subdomains` is true:
+// https://source.chromium.org/chromium/chromium/src/+/main:net/http/transport_security_state_static.json
+// Ideally Chromium would expose static HSTS preload status via a trace event
+// (or CDP) so Lighthouse wouldn't need to maintain this static list.
+const HSTS_PRELOADED_PUBLIC_SUFFIXES = new Set([
+  'amazon',
+  'android',
+  'app',
+  'audible',
+  'azure',
+  'bank',
+  'bing',
+  'bmoattachments.org',
+  'boo',
+  'channel',
+  'chrome',
+  'cnpy.gdn',
+  'dad',
+  'day',
+  'dev',
+  'eat',
+  'esq',
+  'fire',
+  'fly',
+  'foo',
+  'fujitsu',
+  'gentapps.com',
+  'gle',
+  'gmail',
+  'google',
+  'hangout',
+  'here',
+  'hotmail',
+  'imdb',
+  'ing',
+  'insurance',
+  'kindle',
+  'meet',
+  'meme',
+  'microsoft',
+  'mov',
+  'new',
+  'nexus',
+  'now.sh',
+  'office',
+  'onavstack.net',
+  'page',
+  'phd',
+  'play',
+  'prime',
+  'prof',
+  'rsvp',
+  'search',
+  'service.gov.scot',
+  'silk',
+  'skype',
+  'web',
+  'windows',
+  'xbox',
+  'xn--cckwcxetd',
+  'xn--jlq480n2rg',
+  'youtube',
+  'zappos',
+  'zip',
+]);
+
 class HasHsts extends Audit {
   /**
    * @return {LH.Audit.Meta}
@@ -90,15 +157,42 @@ class HasHsts extends Audit {
   }
 
   /**
+   * @param {string=} url
+   * @return {boolean}
+   */
+  static isUrlCoveredByHstsPreloadedPublicSuffix(url) {
+    if (!url) return false;
+
+    let hostname;
+    try {
+      hostname = new URL(url).hostname.toLowerCase().replace(/\.$/, '');
+    } catch {
+      return false;
+    }
+
+    const labels = hostname.split('.');
+    for (let i = 0; i < labels.length; i++) {
+      if (HSTS_PRELOADED_PUBLIC_SUFFIXES.has(labels.slice(i).join('.'))) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
    * @param {string[]} hstsHeaders
+   * @param {string=} mainDocumentUrl
    * @return {{score: number, results: LH.Audit.Details.TableItem[]}}
    */
-  static constructResults(hstsHeaders) {
+  static constructResults(hstsHeaders, mainDocumentUrl) {
     const rawHsts = [...hstsHeaders];
     const allowedDirectives = ['max-age', 'includesubdomains', 'preload'];
     const violations = [];
     const warnings = [];
     const syntax = [];
+    const hasPublicSuffixPreload =
+        this.isUrlCoveredByHstsPreloadedPublicSuffix(mainDocumentUrl);
 
     if (!rawHsts.length) {
       return {
@@ -129,7 +223,7 @@ class HasHsts extends Audit {
       });
     }
 
-    if (!hstsHeaders.toString().includes('preload')) {
+    if (!hstsHeaders.toString().includes('preload') && !hasPublicSuffixPreload) {
       // No preload might be even wanted. But would be preferred.
       warnings.push({
         severity: str_(i18n.UIStrings.itemSeverityMedium),
@@ -139,6 +233,9 @@ class HasHsts extends Audit {
     }
 
     for (const actualDirective of hstsHeaders) {
+      // RFC 6797 allows empty directives, e.g. from a trailing `;`.
+      if (!actualDirective) continue;
+
       // We recommend 2y max-age. But if it's lower than 1y, it's a violation.
       if (actualDirective.includes('max-age') &&
           parseInt(actualDirective.split('=')[1], 10) < 31536000) {
@@ -184,7 +281,8 @@ class HasHsts extends Audit {
    */
   static async audit(artifacts, context) {
     const hstsHeaders = await this.getRawHsts(artifacts, context);
-    const {score, results} = this.constructResults(hstsHeaders);
+    const {score, results} =
+      this.constructResults(hstsHeaders, artifacts.URL.mainDocumentUrl);
 
     /** @type {LH.Audit.Details.Table['headings']} */
     const headings = [

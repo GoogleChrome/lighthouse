@@ -141,6 +141,7 @@ class EntityClassification {
      * @return {boolean}
      */
     function isFirstParty(url) {
+      if (!firstParty) return false;
       const entityUrl = entityByUrl.get(url);
       return entityUrl === firstParty;
     }
