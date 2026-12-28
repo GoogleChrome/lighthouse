@@ -216,7 +216,8 @@ class FullPageScreenshot extends BaseGatherer {
       for (const [node, id] of lhIdToElements.entries()) {
         // @ts-expect-error - getBoundingClientRect put into scope via stringification
         const rect = getBoundingClientRect(node);
-        nodes[id] = {id: node.id, ...rect};
+        // Use the attribute: `form.id` can return a form control, which may not be serializable.
+        nodes[id] = {id: node.getAttribute('id') || '', ...rect};
       }
 
       return nodes;
