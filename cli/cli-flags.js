@@ -621,6 +621,18 @@ function coerceEmulatedUserAgentMetadata(value) {
 
   /** @type {Array<keyof LH.UserAgentMetadataSettings>} */
   const keys = ['platform', 'platformVersion', 'architecture', 'model'];
+  /** @type {Set<string>} */
+  const validKeys = new Set([
+    ...keys,
+    // Yargs keeps the dashed key alongside its camelCase expansion (e.g. `platform-version`).
+    'platform-version',
+  ]);
+  for (const key of Object.keys(value)) {
+    if (!validKeys.has(key)) {
+      throw new Error(`Unrecognized emulatedUserAgentMetadata option: ${key}`);
+    }
+  }
+
   /** @type {Partial<LH.UserAgentMetadataSettings>} */
   const userAgentMetadata = {};
 
