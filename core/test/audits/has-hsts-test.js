@@ -151,12 +151,16 @@ it('accepts a quoted-string max-age that is long enough', async () => {
 });
 
 for (const [value, directive] of [
-  ['max-age=63072000, includeSubDomains, preload', 'max-age=63072000,includesubdomains,preload'],
-  ['max-age: 63072000; includeSubDomains; preload', 'max-age:63072000'],
+  ['max-age=63072000, includeSubDomains, preload', 'max-age=63072000, includesubdomains, preload'],
+  ['max-age: 63072000; includeSubDomains; preload', 'max-age: 63072000'],
   ['max-age=2y; includeSubDomains; preload', 'max-age=2y'],
   ['max-age="63072000; includeSubDomains; preload', 'max-age="63072000'],
+  ['max-age=63072000"; includeSubDomains; preload', 'max-age=63072000"'],
+  ['max-age=""; includeSubDomains; preload', 'max-age=""'],
   ['max-age=; includeSubDomains; preload', 'max-age='],
   ['max-age; includeSubDomains; preload', 'max-age'],
+  ['max-age=6307 2000; includeSubDomains; preload', 'max-age=6307 2000'],
+  ['max-age=" 63072000 "; includeSubDomains; preload', 'max-age=" 63072000 "'],
 ]) {
   it(`fails if max-age is not a number: ${value}`, async () => {
     const artifacts = {
@@ -181,6 +185,130 @@ for (const [value, directive] of [
     expect(results.details.items[0].directive).toEqual(directive);
   });
 }
+
+it('accepts optional whitespace around = in max-age', async () => {
+  for (const value of [
+    'max-age = 63072000; includeSubDomains; preload',
+    'max-age = "63072000"; includeSubDomains; preload',
+    'max-age\t=\t63072000; includeSubDomains; preload',
+  ]) {
+    const artifacts = {
+      DevtoolsLog: networkRecordsToDevtoolsLog([
+        {
+          url: 'https://example.com',
+          responseHeaders: [{name: 'Strict-Transport-Security', value}],
+        },
+      ]),
+      URL: {
+        requestedUrl: 'https://example.com',
+        mainDocumentUrl: 'https://example.com',
+        finalDisplayedUrl: 'https://example.com',
+      },
+    };
+
+    const results = await HasHsts.audit(artifacts, {computedCache: new Map()});
+    expect(results.score).toBe(1);
+    expect(results.notApplicable).toBeTruthy();
+  }
+});
+
+it('flags internal whitespace in non-max-age directives', async () => {
+  const artifacts = {
+    DevtoolsLog: networkRecordsToDevtoolsLog([
+      {
+        url: 'https://example.com',
+        responseHeaders: [
+          {
+            name: 'Strict-Transport-Security',
+            value: 'max-age=63072000; include SubDomains; preload',
+          },
+        ],
+      },
+    ]),
+    URL: {
+      requestedUrl: 'https://example.com',
+      mainDocumentUrl: 'https://example.com',
+      finalDisplayedUrl: 'https://example.com',
+    },
+  };
+
+  const results = await HasHsts.audit(artifacts, {computedCache: new Map()});
+  expect(results.score).toBe(0);
+  expect(results.details.items).toHaveLength(2);
+  expect(results.details.items[0].severity).toBeDisplayString('Medium');
+  expect(results.details.items[0].description)
+      .toBeDisplayString('No `includeSubDomains` directive found');
+  expect(results.details.items[0].directive).toEqual('includeSubDomains');
+  expect(results.details.items[1].severity).toBeDisplayString('Low');
+  expect(results.details.items[1].description).toBeDisplayString('Invalid syntax');
+  expect(results.details.items[1].directive).toEqual('include subdomains');
+});
+
+it('treats unknown directives containing max-age as low-severity invalid syntax', async () => {
+  const artifacts = {
+    DevtoolsLog: networkRecordsToDevtoolsLog([
+      {
+        url: 'https://example.com',
+        responseHeaders: [
+          {
+            name: 'Strict-Transport-Security',
+            value: 'max-age=63072000; x-max-age=1; max-age-extra=1; ' +
+              'max-age.v2=1; includeSubDomains; preload',
+          },
+        ],
+      },
+    ]),
+    URL: {
+      requestedUrl: 'https://example.com',
+      mainDocumentUrl: 'https://example.com',
+      finalDisplayedUrl: 'https://example.com',
+    },
+  };
+
+  const results = await HasHsts.audit(artifacts, {computedCache: new Map()});
+  expect(results.score).toBe(0);
+  expect(results.details.items).toHaveLength(3);
+  expect(results.details.items[0].severity).toBeDisplayString('Low');
+  expect(results.details.items[0].description).toBeDisplayString('Invalid syntax');
+  expect(results.details.items[0].directive).toEqual('x-max-age=1');
+  expect(results.details.items[1].severity).toBeDisplayString('Low');
+  expect(results.details.items[1].description).toBeDisplayString('Invalid syntax');
+  expect(results.details.items[1].directive).toEqual('max-age-extra=1');
+  expect(results.details.items[2].severity).toBeDisplayString('Low');
+  expect(results.details.items[2].description).toBeDisplayString('Invalid syntax');
+  expect(results.details.items[2].directive).toEqual('max-age.v2=1');
+});
+
+it('flags missing max-age when only an unknown directive contains max-age', async () => {
+  const artifacts = {
+    DevtoolsLog: networkRecordsToDevtoolsLog([
+      {
+        url: 'https://example.com',
+        responseHeaders: [
+          {
+            name: 'Strict-Transport-Security',
+            value: 'x-max-age=63072000; includeSubDomains; preload',
+          },
+        ],
+      },
+    ]),
+    URL: {
+      requestedUrl: 'https://example.com',
+      mainDocumentUrl: 'https://example.com',
+      finalDisplayedUrl: 'https://example.com',
+    },
+  };
+
+  const results = await HasHsts.audit(artifacts, {computedCache: new Map()});
+  expect(results.score).toBe(0);
+  expect(results.details.items).toHaveLength(2);
+  expect(results.details.items[0].severity).toBeDisplayString('High');
+  expect(results.details.items[0].description).toBeDisplayString('No `max-age` directive');
+  expect(results.details.items[0].directive).toEqual('max-age');
+  expect(results.details.items[1].severity).toBeDisplayString('Low');
+  expect(results.details.items[1].description).toBeDisplayString('Invalid syntax');
+  expect(results.details.items[1].directive).toEqual('x-max-age=63072000');
+});
 
 it('includeSubDomains missing, but other directives present', async () => {
   const artifacts = {
