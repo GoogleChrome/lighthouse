@@ -176,7 +176,7 @@ class Canonical extends Audit {
     ) {
       return {
         score: 0,
-        explanation: str_(UIStrings.explanationPointsElsewhere, {url: baseURL.href}),
+        explanation: str_(UIStrings.explanationPointsElsewhere, {url: canonicalURL.href}),
       };
     }
 
