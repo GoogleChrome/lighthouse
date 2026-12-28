@@ -168,6 +168,21 @@ describe('CLI flags', function() {
       expect(() => getFlags(`${url} --no-emulatedUserAgentMetadata.model`, {noExitOnFailure: true}))
         .toThrow(`Invalid value: 'emulatedUserAgentMetadata.model' must be a string`);
     });
+
+    it('accepts kebab-case sub-properties', () => {
+      const flags = getFlags(`${url} --emulatedUserAgentMetadata.platform-version=13.0`,
+          {noExitOnFailure: true});
+      expect(flags.emulatedUserAgentMetadata).toStrictEqual({platformVersion: '13.0'});
+    });
+
+    it('throws on an unrecognized property', () => {
+      expect(() => getFlags(`${url} --emulatedUserAgentMetadata.platformVersoin=13.0`,
+          {noExitOnFailure: true}))
+        .toThrow('Unrecognized emulatedUserAgentMetadata option: platformVersoin');
+      expect(() => getFlags(`${url} --emulatedUserAgentMetadata.mobile=false`,
+          {noExitOnFailure: true}))
+        .toThrow('Unrecognized emulatedUserAgentMetadata option: mobile');
+    });
   });
 
   describe('screenEmulation', () => {
