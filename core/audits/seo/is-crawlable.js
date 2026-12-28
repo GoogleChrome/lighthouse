@@ -69,7 +69,9 @@ function isUnavailable(directive) {
  * @return {boolean}
  */
 function hasBlockingDirective(directives) {
-  return directives.split(',')
+  // A comma followed by a digit is inside an `unavailable_after` date such as
+  // `Fri, 25 Jun 2010 15:00:00 PST` (RFC 822) and does not start a new directive.
+  return directives.split(/,(?!\s*\d)/)
     .map(d => d.toLowerCase().trim())
     .some(d => BLOCKLIST.has(d) || isUnavailable(d));
 }

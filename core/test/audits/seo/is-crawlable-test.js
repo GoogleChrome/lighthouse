@@ -21,6 +21,7 @@ describe('SEO: Is page crawlable audit', () => {
       '     noindex      ',
       'all, unavailable_after: 25 Jun 2010 15:00:00 PST',
       ' Unavailable_after: 25-Aug-2007 15:00:00 EST, all',
+      'unavailable_after: Fri, 25 Jun 2010 15:00:00 PST',
     ];
 
     const allRuns = robotsValues.map(robotsValue => {
@@ -131,6 +132,9 @@ describe('SEO: Is page crawlable audit', () => {
         {name: 'x-robots-tag', value: 'all, unavailable_after: 25-Jun-2010 15:00:00 PST'},
       ],
       [
+        {name: 'x-robots-tag', value: 'all, unavailable_after: Friday, 25-Jun-10 15:00:00 GMT'},
+      ],
+      [
         {name: 'x-robots-tag', value: 'max-snippet:-1, noindex'},
       ],
       [
@@ -173,6 +177,7 @@ describe('SEO: Is page crawlable audit', () => {
       responseHeaders: [
         {name: 'X-Robots-Tag', value: 'all, nofollow'},
         {name: 'X-Robots-Tag', value: 'unavailable_after: 25 Jun 2045 15:00:00 PST'},
+        {name: 'X-Robots-Tag', value: 'unavailable_after: Sun, 25 Jun 2045 15:00:00 PST, all'},
         {name: 'X-Robots-Tag', value: 'max-image-preview: none'},
       ],
     };
