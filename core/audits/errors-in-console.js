@@ -96,9 +96,10 @@ class ErrorLogs extends Audit {
           description: item.text ? Util.truncate(item.text, 10 * KB) : undefined,
           sourceLocation: Audit.makeSourceLocationFromConsoleMessage(item, bundle),
         };
-      }).slice(0, MAX_CONSOLE_ERRORS);
+      });
 
     const tableRows = ErrorLogs.filterAccordingToOptions(consoleRows, auditOptions)
+      .slice(0, MAX_CONSOLE_ERRORS)
       .sort((a, b) => (a.description || '').localeCompare(b.description || ''));
 
     /** @type {LH.Audit.Details.Table['headings']} */
