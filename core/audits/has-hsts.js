@@ -237,8 +237,10 @@ class HasHsts extends Audit {
       if (!actualDirective) continue;
 
       // We recommend 2y max-age. But if it's lower than 1y, it's a violation.
+      // RFC 6797 allows the value as a quoted-string, e.g. `max-age="1337"`.
+      const maxAgeValue = actualDirective.split('=')[1]?.replace(/^"(.*)"$/, '$1');
       if (actualDirective.includes('max-age') &&
-          parseInt(actualDirective.split('=')[1], 10) < 31536000) {
+          parseInt(maxAgeValue ?? '', 10) < 31536000) {
         violations.push({
           severity: str_(i18n.UIStrings.itemSeverityHigh),
           description: str_(UIStrings.lowMaxAge),
