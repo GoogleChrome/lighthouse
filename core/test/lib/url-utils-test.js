@@ -323,9 +323,16 @@ describe('UrlUtils', () => {
     assert.ok(UrlUtils.isLikeLocalhost(new URL('http://127.0.0.1/page.html').hostname));
     assert.ok(UrlUtils.isLikeLocalhost(new URL('https://localhost/').hostname));
     assert.ok(UrlUtils.isLikeLocalhost(new URL('https://dev.localhost/').hostname));
+    assert.ok(UrlUtils.isLikeLocalhost(new URL('http://127.0.0.2:8080/').hostname));
+    assert.ok(UrlUtils.isLikeLocalhost(new URL('http://127.255.255.254/').hostname));
+    assert.ok(UrlUtils.isLikeLocalhost(new URL('http://[::1]:8080/').hostname));
+    assert.ok(UrlUtils.isLikeLocalhost(new URL('http://[0:0:0:0:0:0:0:1]/').hostname));
 
     assert.ok(!UrlUtils.isLikeLocalhost(new URL('http://8.8.8.8/').hostname));
     assert.ok(!UrlUtils.isLikeLocalhost(new URL('http://example.com/').hostname));
+    assert.ok(!UrlUtils.isLikeLocalhost(new URL('http://127.0.0.1.example.com/').hostname));
+    assert.ok(!UrlUtils.isLikeLocalhost(new URL('http://128.0.0.1/').hostname));
+    assert.ok(!UrlUtils.isLikeLocalhost(new URL('http://[::2]/').hostname));
   });
 
   it('isSecureScheme', () => {

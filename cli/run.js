@@ -19,7 +19,6 @@ import {openFile} from './open-file.js';
 import lighthouse from '../core/index.js';
 import {getLhrFilenamePrefix} from '../report/generator/file-namer.js';
 import * as assetSaver from '../core/lib/asset-saver.js';
-import UrlUtils from '../core/lib/url-utils.js';
 import {Sentry} from '../core/lib/sentry.js';
 
 /** @typedef {Error & {code: string, friendlyMessage?: string}} ExitError */
@@ -247,7 +246,10 @@ async function runLighthouse(urlOrUrls, flags, config) {
   const isBatch = urls.length > 1;
 
   const shouldGather = flags.gatherMode || flags.gatherMode === flags.auditMode;
-  const shouldUseLocalChrome = UrlUtils.isLikeLocalhost(flags.hostname);
+  // ChromeLauncher only looks for and starts Chrome on 127.0.0.1. Any other loopback address
+  // has to be a Chrome that is already running.
+  const shouldUseLocalChrome = ['localhost', '127.0.0.1'].includes(flags.hostname) ||
+    flags.hostname.endsWith('.localhost');
   const initialPort = flags.port;
   flags.channel = 'cli';
 
