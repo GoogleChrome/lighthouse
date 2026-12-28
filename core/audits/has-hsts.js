@@ -137,7 +137,7 @@ class HasHsts extends Audit {
             .flatMap(h => h.value.split(';'));
 
     // Sanitize the header value / directives.
-    hstsHeaders = hstsHeaders.map(v => v.toLowerCase().replace(/\s/g, ''));
+    hstsHeaders = hstsHeaders.map(v => v.trim().toLowerCase());
 
     return hstsHeaders;
   }
@@ -187,7 +187,9 @@ class HasHsts extends Audit {
    */
   static constructResults(hstsHeaders, mainDocumentUrl) {
     const rawHsts = [...hstsHeaders];
-    const allowedDirectives = ['max-age', 'includesubdomains', 'preload'];
+    const allowedDirectives = ['includesubdomains', 'preload'];
+    const isMaxAgeDirective =
+      (/** @type {string} */ d) => /^max-age(?=$|[^!#$%&'*+\-.^_`|~0-9a-z])/.test(d);
     const violations = [];
     const warnings = [];
     const syntax = [];
@@ -206,7 +208,7 @@ class HasHsts extends Audit {
     }
 
     // No max-age is a violation and renders the HSTS header useless.
-    if (!hstsHeaders.toString().includes('max-age')) {
+    if (!hstsHeaders.some(isMaxAgeDirective)) {
       violations.push({
         severity: str_(i18n.UIStrings.itemSeverityHigh),
         description: str_(UIStrings.noMaxAge),
@@ -236,9 +238,9 @@ class HasHsts extends Audit {
       // RFC 6797 allows empty directives, e.g. from a trailing `;`.
       if (!actualDirective) continue;
 
-      if (actualDirective.includes('max-age')) {
+      if (isMaxAgeDirective(actualDirective)) {
         // RFC 6797 allows the value as a quoted-string, e.g. `max-age="1337"`.
-        const maxAge = actualDirective.match(/^max-age=("?)(\d+)\1$/)?.[2];
+        const maxAge = actualDirective.match(/^max-age[ \t]*=[ \t]*("?)(\d+)\1$/)?.[2];
         if (!maxAge) {
           // Browsers ignore the whole header, e.g. `max-age=31536000, includeSubDomains`.
           violations.push({
@@ -254,11 +256,8 @@ class HasHsts extends Audit {
             directive: 'max-age',
           });
         }
-      }
-
-      // If there is a directive that's not an official HSTS directive.
-      if (!allowedDirectives.includes(actualDirective) &&
-          !actualDirective.includes('max-age')) {
+      } else if (!allowedDirectives.includes(actualDirective)) {
+        // If there is a directive that's not an official HSTS directive.
         syntax.push({
           severity: str_(i18n.UIStrings.itemSeverityLow),
           description: str_(UIStrings.invalidSyntax),
