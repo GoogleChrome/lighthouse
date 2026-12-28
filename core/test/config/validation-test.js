@@ -260,6 +260,35 @@ describe('Config Validation', () => {
       const invocation = () => validation.assertValidCategories(categories, audits, null);
       expect(invocation).toThrow(/references unknown group/);
     });
+
+    it('should validate auditRef tags', () => {
+      const audits = [{id: 'audit', options: {}, implementation: ExampleAudit}];
+      const groups = {known: {title: 'Known'}};
+
+      const validCategories = {
+        id: {title: 'Category', auditRefs: [{id: 'audit', weight: 0, tags: ['known']}]},
+      };
+      expect(() => validation.assertValidCategories(validCategories, audits, groups)).not.toThrow();
+
+      const missingTagCategories = {
+        id: {title: 'Category', auditRefs: [{id: 'audit', weight: 0, tags: ['known', 'missing']}]},
+      };
+      expect(() => validation.assertValidCategories(missingTagCategories, audits, groups))
+        .toThrow(/references unknown tag missing/);
+
+      const noGroupsCategories = {
+        id: {title: 'Category', auditRefs: [{id: 'audit', weight: 0, tags: ['missing']}]},
+      };
+      expect(() => validation.assertValidCategories(noGroupsCategories, audits, null))
+        .toThrow(/references unknown tag/);
+
+      const nonArrayCategories = {
+        id: {title: 'Category', auditRefs: [{id: 'audit', weight: 0, tags: 'known'}]},
+      };
+      // @ts-expect-error - Intentionally malformed input.
+      expect(() => validation.assertValidCategories(nonArrayCategories, audits, groups))
+        .toThrow(/tags must be an array/);
+    });
   });
 
   describe('.assertValidSettings', () => {
