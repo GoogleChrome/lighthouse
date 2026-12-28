@@ -70,6 +70,7 @@ export import Protocol = Protocol_;
 export import Locale = Settings.Locale;
 export import ThrottlingSettings = Settings.ThrottlingSettings;
 export import ScreenEmulationSettings = Settings.ScreenEmulationSettings;
+export import UserAgentMetadataSettings = Settings.UserAgentMetadataSettings;
 export import SharedFlagsSettings = Settings.SharedFlagsSettings;
 export import OutputMode = Settings.OutputMode;
 export import PrecomputedLanternData = Settings.PrecomputedLanternData;

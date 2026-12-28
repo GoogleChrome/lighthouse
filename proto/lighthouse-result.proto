@@ -296,6 +296,12 @@ message LighthouseResult {
 
     // Precomputed lantern estimates to use instead of observed analysis.
     google.protobuf.Struct precomputed_lantern_data = 32;
+
+    // User agent client hints to apply along with the emulated user agent.
+    // Can be an object with any of `platform`, `platformVersion`,
+    // `architecture` and `model`, `false` to apply no client hints, or `null`
+    // to use the defaults for the form factor.
+    google.protobuf.Value emulated_user_agent_metadata = 33;
   }
 
   // The settings that were used to run this audit

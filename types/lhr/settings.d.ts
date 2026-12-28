@@ -46,6 +46,17 @@ export type ScreenEmulationSettings = {
   disabled: boolean;
 };
 
+export type UserAgentMetadataSettings = {
+  /** The platform (operating system) the browser runs on, e.g. `Android` or `Windows`. */
+  platform: string;
+  /** The version of the platform, e.g. `13.0.0`. */
+  platformVersion: string;
+  /** The CPU architecture, e.g. `x86` or `arm`. An empty string for mobile devices. */
+  architecture: string;
+  /** The device model, e.g. `Pixel 7`. An empty string for desktop devices. */
+  model: string;
+};
+
 /**
  * Options that are found in both the flags used by the Lighthouse module
  * interface and the Config's `settings` object.
@@ -90,6 +101,8 @@ export type ScreenEmulationSettings = {
   screenEmulation?: Partial<ScreenEmulationSettings>;
   /** User Agent string to apply, `false` to not change the host's UA string, or `true` to use Lighthouse's default UA string. */
   emulatedUserAgent?: string | boolean;
+  /** User agent client hints (the `Sec-CH-UA-*` request headers and `navigator.userAgentData`) to apply along with `emulatedUserAgent`. Any property that is not set uses the default for the form factor. `false` to apply the UA string without any client hints. */
+  emulatedUserAgentMetadata?: Partial<UserAgentMetadataSettings> | false | null;
 
   /** The method used to throttle the network. */
   throttlingMethod?: 'devtools'|'simulate'|'provided';

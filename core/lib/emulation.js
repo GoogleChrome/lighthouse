@@ -19,10 +19,13 @@ const NO_CPU_THROTTLE_METRICS = {
 
 /**
  * @param {string} fullVersion
- * @param {LH.Config.Settings['formFactor']} formFactor
+ * @param {LH.Config.Settings} settings
  * @return {LH.Crdp.Emulation.SetUserAgentOverrideRequest['userAgentMetadata']}
  */
-function parseUseragentIntoMetadata(fullVersion, formFactor) {
+function parseUseragentIntoMetadata(fullVersion, settings) {
+  // Without metadata, Chrome sends no client hints along with the overridden useragent.
+  if (settings.emulatedUserAgentMetadata === false) return undefined;
+
   const [version] = fullVersion.split('.', 1);
   const brands = [
     {brand: 'Chromium', version},
@@ -41,15 +44,19 @@ function parseUseragentIntoMetadata(fullVersion, formFactor) {
     architecture: 'x86',
     model: '',
   };
-  const mobile = formFactor === 'mobile';
+  const mobile = settings.formFactor === 'mobile';
+  const defaultDetails = mobile ? motoGPowerDetails : macDesktopDetails;
+  // Since config users can supply a custom useragent, they likely are emulating something
+  // other than Moto G Power and MacOS Desktop, which `emulatedUserAgentMetadata` can describe.
+  const customDetails = settings.emulatedUserAgentMetadata || {};
 
   return {
     brands,
     fullVersion,
-    // Since config users can supply a custom useragent, they likely are emulating something
-    // other than Moto G Power and MacOS Desktop.
-    // TODO: Determine how to thoughtfully expose this metadata/client-hints configurability.
-    ...(mobile ? motoGPowerDetails : macDesktopDetails),
+    platform: customDetails.platform ?? defaultDetails.platform,
+    platformVersion: customDetails.platformVersion ?? defaultDetails.platformVersion,
+    architecture: customDetails.architecture ?? defaultDetails.architecture,
+    model: customDetails.model ?? defaultDetails.model,
     mobile,
   };
 }
@@ -78,7 +85,7 @@ async function emulate(session, settings) {
     const {tweakedUA, fullVersion} = await matchHostUAVersion(session, userAgent);
     await session.sendCommand('Network.setUserAgentOverride', {
       userAgent: tweakedUA,
-      userAgentMetadata: parseUseragentIntoMetadata(fullVersion, settings.formFactor),
+      userAgentMetadata: parseUseragentIntoMetadata(fullVersion, settings),
     });
   }
   // See devtools-entry for one usecase for disabling screenEmulation
