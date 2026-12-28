@@ -807,12 +807,15 @@ describe('CategoryRenderer', () => {
     });
 
     it('does not render a filter when no failing audits are tagged', () => {
-      const untaggedCategory = {
+      const untaggedFailingCategory = {
         ...category,
-        auditRefs: category.auditRefs.map(ref => ({...ref, tags: undefined})),
+        auditRefs: category.auditRefs.map(ref =>
+          ref.result.score === 1 ? ref : {...ref, tags: undefined}),
       };
-      const categoryDOM = renderer.render(untaggedCategory, groupDefinitions);
+      const categoryDOM = renderer.render(untaggedFailingCategory, groupDefinitions);
       expect(categoryDOM.querySelector('.lh-metricfilter')).toBeNull();
+      // Passed audits still render their pills.
+      expect(categoryDOM.querySelectorAll('#audit-4 .lh-audit__adorn').length).toBe(1);
     });
 
     it('renders a tag filter that filters failing and passed audits', () => {
@@ -848,12 +851,20 @@ describe('CategoryRenderer', () => {
       expect(getHiddenAuditIds()).toEqual(['audit-1', 'audit-3', 'audit-4', 'audit-5']);
       assert.equal(isGroupHidden('severity-high'), true);
       assert.equal(isGroupHidden('severity-low'), false);
+      assert.equal(
+        categoryDOM.querySelector('.lh-clump--passed').closest('.lh-audit-group').hidden,
+        true
+      );
 
       selectFilter('All');
       assert.equal(categoryDOM.classList.contains('lh-category--filtered'), false);
       expect(getHiddenAuditIds()).toEqual([]);
       assert.equal(isGroupHidden('severity-high'), false);
       assert.equal(isGroupHidden('severity-low'), false);
+      assert.equal(
+        categoryDOM.querySelector('.lh-clump--passed').closest('.lh-audit-group').hidden,
+        false
+      );
     });
   });
 });

@@ -572,13 +572,14 @@ export class CategoryRenderer {
     // Render a tag filter if any failing audits are tagged.
     const failingTags =
       new Set(failedAudits.flatMap(auditRef => tagsByAuditId.get(auditRef.id) || []));
-    const filterableTags = groupIds.filter(id => failingTags.has(id));
-    if (filterableTags.length) {
-      const filterChoices = filterableTags.map(id => ({
+    const filterChoices = groupIds
+      .filter(id => failingTags.has(id))
+      .map(id => ({
         id,
         label: groupDefinitions[id].title,
         title: groupDefinitions[id].description,
       }));
+    if (filterChoices.length) {
       this.renderAuditFilter(filterChoices, element, selectedTag => {
         for (const auditEl of element.querySelectorAll('div.lh-audit')) {
           const tags = tagsByAuditId.get(auditEl.id) || [];
@@ -612,8 +613,10 @@ export class CategoryRenderer {
 
     // Add a pill for each of an audit's tags.
     for (const auditEl of element.querySelectorAll('div.lh-audit')) {
-      for (const tag of tagsByAuditId.get(auditEl.id) || []) {
-        const descEl = this.dom.find('.lh-audit__description', auditEl);
+      const tags = tagsByAuditId.get(auditEl.id);
+      if (!tags) continue;
+      const descEl = this.dom.find('.lh-audit__description', auditEl);
+      for (const tag of tags) {
         const adornEl = this.dom.createChildOf(descEl, 'span', 'lh-audit__adorn');
         adornEl.title = groupDefinitions[tag].description || '';
         adornEl.textContent = groupDefinitions[tag].title;

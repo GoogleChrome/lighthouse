@@ -104,7 +104,7 @@ class ConfigPlugin {
     }
 
     return auditRefsJson.map(auditRefJson => {
-      const {id, weight, group, ...invalidRest} = auditRefJson;
+      const {id, weight, group, tags, ...invalidRest} = auditRefJson;
       assertNoExcessProperties(invalidRest, pluginName, 'auditRef');
 
       if (typeof id !== 'string') {
@@ -116,12 +116,20 @@ class ConfigPlugin {
       if (typeof group !== 'string' && typeof group !== 'undefined') {
         throw new Error(`${pluginName} has an invalid auditRef group.`);
       }
+      if (
+        typeof tags !== 'undefined' &&
+        (!Array.isArray(tags) || !tags.every(t => typeof t === 'string'))
+      ) {
+        throw new Error(`${pluginName} has invalid auditRef tags.`);
+      }
 
       const prependedGroup = group ? `${pluginName}-${group}` : group;
+      const prependedTags = tags?.map(tag => `${pluginName}-${tag}`);
       return {
         id,
         weight,
         group: prependedGroup,
+        ...(prependedTags && {tags: prependedTags}),
       };
     });
   }
