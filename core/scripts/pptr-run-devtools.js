@@ -327,6 +327,33 @@ function dismissDialog(dialog) {
 }
 
 /**
+ * @param {puppeteer.Target} target
+ * @return {boolean}
+ */
+function isDevtoolsTarget(target) {
+  const url = target.url();
+  return (target.type() === 'page' || target.type() === 'other') &&
+    (url.startsWith('devtools://') || url.startsWith('chrome-devtools://'));
+}
+
+/**
+ * Find the non-DevTools page to navigate. With `--auto-open-devtools-for-tabs`,
+ * the DevTools window is also a `page` target and can appear before the initial tab.
+ * @param {puppeteer.Browser} browser
+ * @return {Promise<puppeteer.Page>}
+ */
+async function findInspectedPage(browser) {
+  const pageTarget = await browser.waitForTarget(
+    t => t.type() === 'page' && !t.subtype() && !isDevtoolsTarget(t)
+  );
+  const page = await pageTarget.page();
+  if (!page) {
+    throw new Error(`Could not get page for target: ${pageTarget.url()}`);
+  }
+  return page;
+}
+
+/**
  * @param {string} url
  * @param {{config?: LH.Config, chromeFlags?: string[]}} [options]
  * @return {Promise<{lhr: LH.Result, artifacts: LH.Artifacts, logs: string[]}>}
@@ -364,13 +391,7 @@ async function testUrlFromDevtools(url, options = {}) {
       throw new Error('You cannot use headless');
     }
 
-    const page = (await browser.pages())[0];
-    page.on('crash', () => logEvent('PAGE_CRASHED'));
-    page.on('close', () => logEvent('PAGE_CLOSED'));
-
-    const inspectorTarget = await browser.waitForTarget(
-      t => (t.type() === 'page' || t.type() === 'other') && t.url().includes('devtools')
-    );
+    const inspectorTarget = await browser.waitForTarget(isDevtoolsTarget);
     browser.on('targetdestroyed', t => {
       if (t === inspectorTarget) {
         logEvent(`TARGET_DESTROYED: ${t.type()} ${t.url()}`);
@@ -379,6 +400,10 @@ async function testUrlFromDevtools(url, options = {}) {
     inspectorSession = await inspectorTarget.createCDPSession();
 
     await installConsoleListener(inspectorSession, logs);
+
+    const page = await findInspectedPage(browser);
+    page.on('crash', () => logEvent('PAGE_CRASHED'));
+    page.on('close', () => logEvent('PAGE_CLOSED'));
 
     page.on('dialog', dismissDialog);
 
@@ -500,4 +525,4 @@ if (import.meta.main) {
   await main();
 }
 
-export {testUrlFromDevtools, waitForFunction};
+export {findInspectedPage, isDevtoolsTarget, testUrlFromDevtools, waitForFunction};
