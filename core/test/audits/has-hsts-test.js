@@ -150,6 +150,38 @@ it('accepts a quoted-string max-age that is long enough', async () => {
   expect(results.score).toBe(1);
 });
 
+for (const [value, directive] of [
+  ['max-age=63072000, includeSubDomains, preload', 'max-age=63072000,includesubdomains,preload'],
+  ['max-age: 63072000; includeSubDomains; preload', 'max-age:63072000'],
+  ['max-age=2y; includeSubDomains; preload', 'max-age=2y'],
+  ['max-age="63072000; includeSubDomains; preload', 'max-age="63072000'],
+  ['max-age=; includeSubDomains; preload', 'max-age='],
+  ['max-age; includeSubDomains; preload', 'max-age'],
+]) {
+  it(`fails if max-age is not a number: ${value}`, async () => {
+    const artifacts = {
+      DevtoolsLog: networkRecordsToDevtoolsLog([
+        {
+          url: 'https://example.com',
+          responseHeaders: [{name: 'Strict-Transport-Security', value}],
+        },
+      ]),
+      URL: {
+        requestedUrl: 'https://example.com',
+        mainDocumentUrl: 'https://example.com',
+        finalDisplayedUrl: 'https://example.com',
+      },
+    };
+
+    const results = await HasHsts.audit(artifacts, {computedCache: new Map()});
+    expect(results.score).toBe(0);
+    expect(results.details.items).toHaveLength(1);
+    expect(results.details.items[0].severity).toBeDisplayString('High');
+    expect(results.details.items[0].description).toBeDisplayString('Invalid syntax');
+    expect(results.details.items[0].directive).toEqual(directive);
+  });
+}
+
 it('includeSubDomains missing, but other directives present', async () => {
   const artifacts = {
     DevtoolsLog: networkRecordsToDevtoolsLog([

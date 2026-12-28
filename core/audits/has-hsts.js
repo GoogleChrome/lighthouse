@@ -236,16 +236,24 @@ class HasHsts extends Audit {
       // RFC 6797 allows empty directives, e.g. from a trailing `;`.
       if (!actualDirective) continue;
 
-      // We recommend 2y max-age. But if it's lower than 1y, it's a violation.
-      // RFC 6797 allows the value as a quoted-string, e.g. `max-age="1337"`.
-      const maxAgeValue = actualDirective.split('=')[1]?.replace(/^"(.*)"$/, '$1');
-      if (actualDirective.includes('max-age') &&
-          parseInt(maxAgeValue ?? '', 10) < 31536000) {
-        violations.push({
-          severity: str_(i18n.UIStrings.itemSeverityHigh),
-          description: str_(UIStrings.lowMaxAge),
-          directive: 'max-age',
-        });
+      if (actualDirective.includes('max-age')) {
+        // RFC 6797 allows the value as a quoted-string, e.g. `max-age="1337"`.
+        const maxAge = actualDirective.match(/^max-age=("?)(\d+)\1$/)?.[2];
+        if (!maxAge) {
+          // Browsers ignore the whole header, e.g. `max-age=31536000, includeSubDomains`.
+          violations.push({
+            severity: str_(i18n.UIStrings.itemSeverityHigh),
+            description: str_(UIStrings.invalidSyntax),
+            directive: actualDirective,
+          });
+        } else if (parseInt(maxAge, 10) < 31536000) {
+          // We recommend 2y max-age. But if it's lower than 1y, it's a violation.
+          violations.push({
+            severity: str_(i18n.UIStrings.itemSeverityHigh),
+            description: str_(UIStrings.lowMaxAge),
+            directive: 'max-age',
+          });
+        }
       }
 
       // If there is a directive that's not an official HSTS directive.
