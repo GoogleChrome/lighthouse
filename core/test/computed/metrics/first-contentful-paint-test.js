@@ -7,6 +7,8 @@
 import assert from 'assert/strict';
 
 import {FirstContentfulPaint} from '../../../computed/metrics/first-contentful-paint.js';
+import {createTestTrace} from '../../create-test-trace.js';
+import {networkRecordsToDevtoolsLog} from '../../network-records-to-devtools-log.js';
 import {getURLArtifactFromDevtoolsLog, readJson} from '../../test-utils.js';
 
 const trace = readJson('../../fixtures/artifacts/progressive-app/trace.json', import.meta);
@@ -67,6 +69,86 @@ describe('Metrics: FCP', () => {
       context);
 
     assert.equal(Math.round(result.timing), 1107);
+  });
+
+  it('should include a preloaded stylesheet that became render-blocking', async () => {
+    const mainDocUrl = 'http://www.example.com/';
+    const stylesheetUrl = 'http://www.example.com/style.css';
+
+    /** @type {Array<import('../../network-records-to-devtools-log.js').NetworkRequestInput>} */
+    const networkRecords = [
+      {
+        requestId: '1',
+        url: mainDocUrl,
+        resourceType: 'Document',
+        priority: 'VeryHigh',
+        networkRequestTime: 0,
+        networkEndTime: 100,
+        transferSize: 10_000,
+        frameId: 'ROOT_FRAME',
+      },
+      {
+        requestId: '2',
+        url: stylesheetUrl,
+        resourceType: 'Stylesheet',
+        priority: 'VeryHigh',
+        isLinkPreload: true,
+        // The preload request is not render-blocking when it is sent.
+        renderBlocking: 'non_blocking',
+        initiator: {type: 'parser', url: mainDocUrl},
+        networkRequestTime: 150,
+        networkEndTime: 500,
+        transferSize: 50_000,
+        frameId: 'ROOT_FRAME',
+      },
+    ];
+    const testTrace = createTestTrace({
+      frameUrl: mainDocUrl,
+      firstContentfulPaint: 1000,
+      traceEnd: 4000,
+      networkRecords,
+    });
+    // A stylesheet link then uses the preload, which the trace notes as a status change.
+    testTrace.traceEvents.push({
+      name: 'PreloadRenderBlockingStatusChange',
+      cat: 'devtools.timeline',
+      ph: 'I',
+      s: 't',
+      pid: 1111,
+      tid: 222,
+      ts: 550_000,
+      dur: 0,
+      args: {data: {requestId: '2', url: stylesheetUrl, renderBlocking: 'blocking'}},
+    });
+
+    /** @type {LH.Artifacts.ComputedSettings} */
+    const settings = {throttlingMethod: 'simulate'};
+    const context = {settings, computedCache: new Map()};
+    const result = await FirstContentfulPaint.request({
+      trace: testTrace,
+      devtoolsLog: networkRecordsToDevtoolsLog(networkRecords),
+      gatherContext,
+      settings,
+      URL: {requestedUrl: mainDocUrl, mainDocumentUrl: mainDocUrl, finalDisplayedUrl: mainDocUrl},
+      SourceMaps: [],
+      HostDPR: 1,
+      simulator: null,
+    }, context);
+    assert('optimisticEstimate' in result);
+
+    /** @type {string[]} */
+    const optimisticUrls = [];
+    result.optimisticGraph.traverse(node => {
+      if (node.type === 'network') optimisticUrls.push(node.request.url);
+    });
+    /** @type {string[]} */
+    const pessimisticUrls = [];
+    result.pessimisticGraph.traverse(node => {
+      if (node.type === 'network') pessimisticUrls.push(node.request.url);
+    });
+
+    expect(optimisticUrls).toEqual([mainDocUrl, stylesheetUrl]);
+    expect(pessimisticUrls).toEqual([mainDocUrl, stylesheetUrl]);
   });
 
   it('should compute an observed value (desktop)', async () => {
