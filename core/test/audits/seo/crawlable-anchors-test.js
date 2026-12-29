@@ -184,6 +184,13 @@ describe('SEO: Crawlable anchors audit', () => {
     );
   });
 
+  it('allows javascript:void in a URL query', () => {
+    assert.equal(runAudit({
+      rawHref: '/search?q=javascript:void(0)',
+      href: 'https://example.com/search?q=javascript:void(0)',
+    }), 1);
+  });
+
   it('handles javascript:void expressions in the onclick attribute', () => {
     const expectedAuditFailures = [
       'javascript:void(0)',
