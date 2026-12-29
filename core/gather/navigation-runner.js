@@ -41,10 +41,10 @@ const DEFAULT_HOSTNAME = '127.0.0.1';
 const DEFAULT_PORT = 9222;
 
 /**
- * @param {{driver: Driver, resolvedConfig: LH.Config.ResolvedConfig, requestor: LH.NavigationRequestor}} args
+ * @param {{driver: Driver, resolvedConfig: LH.Config.ResolvedConfig, requestor: LH.NavigationRequestor, benchmarkIndex?: number}} args
  * @return {Promise<{baseArtifacts: LH.BaseArtifacts}>}
  */
-async function _setup({driver, resolvedConfig, requestor}) {
+async function _setup({driver, resolvedConfig, requestor, benchmarkIndex}) {
   await driver.connect();
 
   // We can't trigger the navigation through user interaction if we reset the page before starting.
@@ -58,7 +58,12 @@ async function _setup({driver, resolvedConfig, requestor}) {
     await driver._networkMonitor?.enable();
   }
 
-  const baseArtifacts = await getBaseArtifacts(resolvedConfig, driver, {gatherMode: 'navigation'});
+  const baseArtifacts = await getBaseArtifacts(
+    resolvedConfig,
+    driver,
+    {gatherMode: 'navigation'},
+    {benchmarkIndex}
+  );
 
   const {warnings} =
     await prepare.prepareTargetForNavigationMode(driver, resolvedConfig.settings, requestor);
@@ -258,11 +263,11 @@ async function _cleanup({requestedUrl, driver, resolvedConfig, lhBrowser, lhPage
 /**
  * @param {LH.Puppeteer.Page|undefined} page
  * @param {LH.NavigationRequestor|undefined} requestor
- * @param {{config?: LH.Config, flags?: LH.Flags, signal?: AbortSignal }} [options]
+ * @param {{config?: LH.Config, flags?: LH.Flags, signal?: AbortSignal, benchmarkIndex?: number}} [options]
  * @return {Promise<LH.Gatherer.GatherResult>}
  */
 async function navigationGather(page, requestor, options = {}) {
-  const {flags = {}, config, signal} = options;
+  const {flags = {}, config, signal, benchmarkIndex} = options;
   log.setLevel(flags.logLevel || 'error');
 
   const {resolvedConfig} = await initializeConfig('navigation', config, flags);
@@ -299,6 +304,7 @@ async function navigationGather(page, requestor, options = {}) {
       requestor: normalizedRequestor,
       computedCache,
       signal,
+      benchmarkIndex,
     };
     const {baseArtifacts} = await _setup(context);
 
