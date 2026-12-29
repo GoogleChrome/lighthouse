@@ -155,7 +155,7 @@ These are intentional public APIs. They are separate from the flow-attached meth
 
 Standalone runners do **not** attach to a flow. If you call `startTimespan(page)` (or `navigation` / `snapshot`) while a `startFlow` session is open, that run will not appear in `flow.generateReport()`. To include a timespan in a flow report you must use `flow.startTimespan()` / `flow.endTimespan()`.
 
-Each standalone call returns a Lighthouse `RunnerResult` (`{lhr, report, artifacts}`). You can write `result.report` for HTML, `JSON.stringify(result.lhr)` for JSON (also viewable in the [Lighthouse Viewer](https://googlechrome.github.io/lighthouse/viewer/)), or pass `result.lhr` to `generateReport`.
+Each standalone call resolves to a Lighthouse `RunnerResult` (`{lhr, report, artifacts}`, or `undefined` in `gatherMode`). `result.report` uses the format configured by `flags.output` (which defaults to `'json'`). To get an HTML report, either pass `{flags: {output: 'html'}}` and write `result.report`, or pass `result.lhr` to `generateReport` (which defaults to `'html'`). You can also write `JSON.stringify(result.lhr)` for JSON (viewable in the [Lighthouse Viewer](https://googlechrome.github.io/lighthouse/viewer/)).
 
 ### Standalone timespan example
 
@@ -169,7 +169,7 @@ const page = await browser.newPage();
 
 await page.goto('https://example.com');
 
-const timespan = await startTimespan(page);
+const timespan = await startTimespan(page, {flags: {output: 'html'}});
 
 // Interact within the timespan (avoid hard navigations here; use navigation mode for those).
 await page.type('#search', 'performance');
@@ -181,7 +181,8 @@ if (!result) throw new Error('Lighthouse failed to produce a result');
 
 writeFileSync('timespan-result.json', JSON.stringify(result.lhr, null, 2));
 writeFileSync('timespan-report.html', result.report);
-// Or: writeFileSync('timespan-report.html', generateReport(result.lhr));
+// Or, without setting `flags.output`:
+// writeFileSync('timespan-report.html', generateReport(result.lhr));
 
 await browser.close();
 ```
