@@ -119,7 +119,6 @@ describe('waitForFullyLoaded (real Chrome)', function() {
 
     browser = await puppeteer.launch({
       executablePath: getChromePath(),
-      ignoreDefaultArgs: ['--enable-automation'],
     });
   });
 

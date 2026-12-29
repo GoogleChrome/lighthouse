@@ -91,7 +91,6 @@ const config = {
  */
 async function rebaselineArtifacts(artifactKeys) {
   const browser = await puppeteer.launch({
-    ignoreDefaultArgs: ['--enable-automation'],
     executablePath: getChromePath(),
     headless: false,
   });

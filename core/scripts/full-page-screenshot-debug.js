@@ -26,7 +26,6 @@ async function getDebugImage(lhr) {
   const browser = await puppeteer.launch({
     headless: true,
     executablePath: getChromePath(),
-    ignoreDefaultArgs: ['--enable-automation'],
   });
   const page = await browser.newPage();
 
