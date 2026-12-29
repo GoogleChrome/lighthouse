@@ -171,7 +171,7 @@ export class LighthouseReportViewer {
     const reportVersion = reportJson.lighthouseVersion.replace(semverRe, '$1.$2');
     const lhVersion = window.LH_CURRENT_VERSION.replace(semverRe, '$1.$2');
 
-    if (reportVersion < lhVersion) {
+    if (reportVersion.localeCompare(lhVersion, 'en', {numeric: true}) < 0) {
       // TODO: figure out how to handler older reports. All permalinks to older
       // reports will start to throw this warning when the viewer rev's its
       // minor LH version.

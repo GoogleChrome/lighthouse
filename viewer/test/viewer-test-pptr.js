@@ -335,6 +335,23 @@ describe('Lighthouse Viewer', () => {
     });
   });
 
+  it('warns only when the report is from an earlier minor version', async () => {
+    await viewerPage.goto(viewerUrl, {waitUntil: 'networkidle2', timeout: 30000});
+    const versions = ['9.6.8', '10.4.0', '13.8.0', '13.9.0', '13.10.0', '9.6', '13.9.1-beta'];
+    const versionsWithWarning = await viewerPage.evaluate((lhr, versions) => {
+      window.LH_CURRENT_VERSION = '13.9.1';
+      return versions.filter(lighthouseVersion => {
+        const logEl = document.querySelector('#lh-log');
+        logEl.textContent = '';
+        window.viewer._replaceReportHtml({...lhr, lighthouseVersion});
+        return logEl.textContent.includes('Report was created with an earlier version');
+      });
+    }, JSON.parse(fs.readFileSync(sampleLhr, 'utf-8')), versions);
+
+    expect(versionsWithWarning).toEqual(['9.6.8', '10.4.0', '13.8.0', '9.6']);
+    await ensureNoErrors();
+  });
+
   describe('PSI', () => {
     itIfProtoExists('Renders proto roundtrip report', async () => {
       await verifyLhrLoadsWithNoErrors(`${LH_ROOT}/.tmp/sample_v2_round_trip.json`);
