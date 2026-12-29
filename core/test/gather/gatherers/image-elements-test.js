@@ -85,28 +85,12 @@ describe('ImageElements', () => {
       }
     });
 
-    it('uses natural dimensions from cache without evaluating', async () => {
-      const element = mockElement({src: 'https://example.com/cached.png'});
-      gatherer._naturalSizeCache.set(element.src, {
-        naturalWidth: 300,
-        naturalHeight: 150,
-      });
-
-      const skipped = await gatherer.fetchElementsWithSizeInformation(driver.asDriver(), [element]);
-
-      expect(skipped).toEqual([]);
-      expect(driver._executionContext.evaluate).not.toHaveBeenCalled();
-      expect(element.naturalDimensions).toEqual({width: 300, height: 150});
-    });
-
     it('deduplicates URLs, skips empty src, and handles partial failures in one batch',
       async () => {
         const elA1 = mockElement({src: 'https://example.com/a.png'});
         const elA2 = mockElement({src: 'https://example.com/a.png'});
         const elB = mockElement({src: 'https://example.com/broken.png'});
         const elEmpty = mockElement({src: ''});
-        const elCached = mockElement({src: 'https://example.com/cached.png'});
-        gatherer._naturalSizeCache.set(elCached.src, {naturalWidth: 50, naturalHeight: 60});
 
         driver._executionContext.evaluate.mockResolvedValue([
           {naturalWidth: 400, naturalHeight: 300},
@@ -115,7 +99,7 @@ describe('ImageElements', () => {
 
         const skipped = await gatherer.fetchElementsWithSizeInformation(
           driver.asDriver(),
-          [elA1, elA2, elB, elEmpty, elCached]
+          [elA1, elA2, elB, elEmpty]
         );
 
         expect(skipped).toEqual([]);
@@ -129,12 +113,6 @@ describe('ImageElements', () => {
         expect(elA2.naturalDimensions).toEqual({width: 400, height: 300});
         expect(elB.naturalDimensions).toBeUndefined();
         expect(elEmpty.naturalDimensions).toBeUndefined();
-        expect(elCached.naturalDimensions).toEqual({width: 50, height: 60});
-        expect(gatherer._naturalSizeCache.get('https://example.com/a.png')).toEqual({
-          naturalWidth: 400,
-          naturalHeight: 300,
-        });
-        expect(gatherer._naturalSizeCache.has('https://example.com/broken.png')).toBe(false);
       }
     );
 
@@ -169,63 +147,17 @@ describe('ImageElements', () => {
       expect(driver.defaultSession.setNextProtocolTimeout).toHaveBeenCalledTimes(2);
     });
 
-    it('skips previously attempted URLs without retrying while still serving cached URLs',
-      async () => {
-        const attemptedUrls = new Set(['https://example.com/failed.png']);
-        gatherer._naturalSizeCache.set('https://example.com/ok.png', {
-          naturalWidth: 120,
-          naturalHeight: 80,
-        });
-        attemptedUrls.add('https://example.com/ok.png');
-
-        const elFailed = mockElement({src: 'https://example.com/failed.png'});
-        const elOk = mockElement({src: 'https://example.com/ok.png'});
-
-        await gatherer.fetchElementsWithSizeInformation(
-          driver.asDriver(),
-          [elFailed, elOk],
-          {attemptedUrls}
-        );
-
-        expect(driver._executionContext.evaluate).not.toHaveBeenCalled();
-        expect(elFailed.naturalDimensions).toBeUndefined();
-        expect(elOk.naturalDimensions).toEqual({width: 120, height: 80});
-      }
-    );
-
-    it('handles non-fatal evaluation errors cleanly and marks URLs attempted', async () => {
+    it('handles non-fatal evaluation errors cleanly', async () => {
       const element = mockElement({src: 'https://example.com/err.png'});
-      const attemptedUrls = new Set();
       driver._executionContext.evaluate.mockRejectedValue(new Error('protocol error'));
 
       const returnPromise = gatherer.fetchElementsWithSizeInformation(
         driver.asDriver(),
-        [element],
-        {attemptedUrls}
+        [element]
       );
 
       await expect(returnPromise).resolves.toEqual([]);
       expect(element.naturalDimensions).toBeUndefined();
-      expect(attemptedUrls.has('https://example.com/err.png')).toBe(true);
-    });
-
-    it('leaves attemptedUrls untouched on PROTOCOL_TIMEOUT so URLs can be retried', async () => {
-      const element = mockElement({src: 'https://example.com/timed-out.png'});
-      const attemptedUrls = new Set();
-      const timeoutErr = new LighthouseError(LighthouseError.errors.PROTOCOL_TIMEOUT, {
-        protocolMethod: 'Runtime.evaluate',
-      });
-      driver._executionContext.evaluate.mockRejectedValue(timeoutErr);
-
-      const skipped = await gatherer.fetchElementsWithSizeInformation(
-        driver.asDriver(),
-        [element],
-        {attemptedUrls}
-      );
-
-      expect(skipped).toEqual([]);
-      expect(element.naturalDimensions).toBeUndefined();
-      expect(attemptedUrls.size).toBe(0);
     });
 
     it('rethrows TARGET_CRASHED errors without issuing further batches', async () => {
@@ -241,20 +173,20 @@ describe('ImageElements', () => {
       expect(driver._executionContext.evaluate).toHaveBeenCalledTimes(1);
     });
 
-    it('batches >16 unique URLs and stops when budget is exceeded', async () => {
+    it('batches >16 unique URLs and stops when deadline is exceeded', async () => {
       const elements = Array.from({length: 20}, (_, i) =>
         mockElement({src: `https://example.com/img-${i}.png`})
       );
-      let budgetExceeded = false;
+      const deadline = Date.now() + 5000;
       driver._executionContext.evaluate.mockImplementation(async (_fn, {args: [urls]}) => {
-        budgetExceeded = true;
+        timers.advanceTimersByTime(5000);
         return urls.map(() => ({naturalWidth: 100, naturalHeight: 50}));
       });
 
       const skipped = await gatherer.fetchElementsWithSizeInformation(
         driver.asDriver(),
         elements,
-        {isBudgetExceeded: () => budgetExceeded}
+        {deadline}
       );
 
       expect(driver._executionContext.evaluate).toHaveBeenCalledTimes(1);
@@ -344,9 +276,6 @@ describe('ImageElements', () => {
   });
 
   describe('.collectExtraDetails', () => {
-    before(() => timers.useFakeTimers());
-    after(() => timers.dispose());
-
     let gatherer = makeImageElements();
     let driver = createMockDriver().asDriver();
 
@@ -356,118 +285,55 @@ describe('ImageElements', () => {
       gatherer.fetchElementsWithSizeInformation = fnAny().mockResolvedValue([]);
     });
 
-    it('processes priority-ordered chunks until the time budget is exceeded and logs a warning',
-      async () => {
-        const elements = Array.from({length: 40}, (_, i) =>
-          mockElement({src: `https://example.com/${i}.png`, isCss: true})
-        );
-        gatherer.fetchElementsWithSizeInformation = fnAny().mockImplementation(async () => {
-          timers.advanceTimersByTime(3000);
-          return [];
-        });
+    it('logs a warning when elements are skipped due to the time budget', async () => {
+      const elements = Array.from({length: 40}, (_, i) =>
+        mockElement({src: `https://example.com/${i}.png`, isCss: true})
+      );
+      gatherer.fetchElementsWithSizeInformation = fnAny().mockResolvedValue(elements.slice(32));
 
-        /** @type {Array<unknown>} */
-        const warnings = [];
-        /** @param {unknown} evt */
-        const saveWarning = evt => warnings.push(evt);
-        log.events.on('warning', saveWarning);
-        try {
-          await gatherer.collectExtraDetails(driver, elements);
-        } finally {
-          log.events.off('warning', saveWarning);
-        }
-
-        expect(gatherer.fetchElementsWithSizeInformation).toHaveBeenCalledTimes(2);
-        expect(gatherer.fetchElementsWithSizeInformation).toHaveBeenNthCalledWith(
-          1, driver, elements.slice(0, 16), expect.any(Object)
-        );
-        expect(gatherer.fetchElementsWithSizeInformation).toHaveBeenNthCalledWith(
-          2, driver, elements.slice(16, 32), expect.any(Object)
-        );
-        expect(warnings).toEqual([
-          ['ImageElements', 'Reached gathering budget of 5s. Skipped extra details for 8/40'],
-        ]);
+      /** @type {Array<unknown>} */
+      const warnings = [];
+      /** @param {unknown} evt */
+      const saveWarning = evt => warnings.push(evt);
+      log.events.on('warning', saveWarning);
+      try {
+        await gatherer.collectExtraDetails(driver, elements);
+      } finally {
+        log.events.off('warning', saveWarning);
       }
-    );
 
-    it('does not retry failed natural-size URLs across chunks', async () => {
+      expect(gatherer.fetchElementsWithSizeInformation).toHaveBeenCalledTimes(1);
+      expect(gatherer.fetchElementsWithSizeInformation).toHaveBeenCalledWith(
+        driver, elements, {deadline: expect.any(Number)}
+      );
+      expect(warnings).toEqual([
+        ['ImageElements', 'Reached gathering budget of 5s. Skipped extra details for 8/40'],
+      ]);
+    });
+
+    it('deduplicates URLs across all elements before batching', async () => {
       const mockDriver = createMockDriver();
       const realGatherer = makeImageElements();
-      mockDriver._executionContext.evaluate.mockResolvedValue([null]);
+      mockDriver._executionContext.evaluate.mockResolvedValue([
+        {naturalWidth: 320, naturalHeight: 240},
+        null,
+      ]);
 
-      const chunk1 = [
-        mockElement({src: 'https://example.com/broken.png', isCss: true}),
-        ...Array.from({length: 15}, (_, i) =>
-          mockElement({src: `https://example.com/other-${i}.png`, isCss: true})
-        ),
-      ];
-      const chunk2 = [
-        mockElement({src: 'https://example.com/broken.png', isCss: true}),
-      ];
+      const el1 = mockElement({src: 'https://example.com/ok.png', isCss: true});
+      const el2 = mockElement({src: 'https://example.com/broken.png', isCss: true});
+      const el3 = mockElement({src: 'https://example.com/ok.png', isCss: true});
+      const el4 = mockElement({src: 'https://example.com/broken.png', isCss: true});
 
-      await realGatherer.collectExtraDetails(mockDriver.asDriver(), [...chunk1, ...chunk2]);
+      await realGatherer.collectExtraDetails(mockDriver.asDriver(), [el1, el2, el3, el4]);
 
       expect(mockDriver._executionContext.evaluate).toHaveBeenCalledTimes(1);
       expect(mockDriver._executionContext.evaluate.mock.calls[0][1].args[0])
-        .toEqual(chunk1.map(element => element.src));
+        .toEqual(['https://example.com/ok.png', 'https://example.com/broken.png']);
+      expect(el1.naturalDimensions).toEqual({width: 320, height: 240});
+      expect(el2.naturalDimensions).toBeUndefined();
+      expect(el3.naturalDimensions).toEqual({width: 320, height: 240});
+      expect(el4.naturalDimensions).toBeUndefined();
     });
-
-    it('retries URLs in later chunks after PROTOCOL_TIMEOUT but not after completed null results',
-      async () => {
-        const mockDriver = createMockDriver();
-        const realGatherer = makeImageElements();
-
-        const timeoutErr = new LighthouseError(LighthouseError.errors.PROTOCOL_TIMEOUT, {
-          protocolMethod: 'Runtime.evaluate',
-        });
-        mockDriver._executionContext.evaluate
-          .mockRejectedValueOnce(timeoutErr)
-          .mockResolvedValueOnce([{naturalWidth: 320, naturalHeight: 240}, null]);
-
-        const elChunk1Ok = mockElement({src: 'https://example.com/ok.png', isCss: true});
-        const elChunk1Broken = mockElement({src: 'https://example.com/broken.png', isCss: true});
-        const chunk1 = [
-          elChunk1Ok,
-          elChunk1Broken,
-          ...Array.from({length: 14}, (_, i) =>
-            mockElement({src: `https://example.com/c1-other-${i}.png`, isCss: true})
-          ),
-        ];
-
-        const elChunk2Ok = mockElement({src: 'https://example.com/ok.png', isCss: true});
-        const elChunk2Broken = mockElement({src: 'https://example.com/broken.png', isCss: true});
-        const chunk2 = [
-          elChunk2Ok,
-          elChunk2Broken,
-          ...Array.from({length: 14}, (_, i) =>
-            mockElement({src: `https://example.com/c2-other-${i}.png`, isCss: true})
-          ),
-        ];
-
-        const elChunk3Ok = mockElement({src: 'https://example.com/ok.png', isCss: true});
-        const elChunk3Broken = mockElement({src: 'https://example.com/broken.png', isCss: true});
-        const chunk3 = [elChunk3Ok, elChunk3Broken];
-
-        await realGatherer.collectExtraDetails(
-          mockDriver.asDriver(),
-          [...chunk1, ...chunk2, ...chunk3]
-        );
-
-        // Chunk 1 timed out (not marked attempted); chunk 2 retried both URLs and completed;
-        // chunk 3 served ok.png from cache and skipped broken.png as already attempted.
-        expect(mockDriver._executionContext.evaluate).toHaveBeenCalledTimes(2);
-        expect(mockDriver._executionContext.evaluate.mock.calls[0][1].args[0])
-          .toEqual(chunk1.map(element => element.src));
-        expect(mockDriver._executionContext.evaluate.mock.calls[1][1].args[0])
-          .toEqual(chunk2.map(element => element.src));
-        expect(elChunk1Ok.naturalDimensions).toBeUndefined();
-        expect(elChunk1Broken.naturalDimensions).toBeUndefined();
-        expect(elChunk2Ok.naturalDimensions).toEqual({width: 320, height: 240});
-        expect(elChunk2Broken.naturalDimensions).toBeUndefined();
-        expect(elChunk3Ok.naturalDimensions).toEqual({width: 320, height: 240});
-        expect(elChunk3Broken.naturalDimensions).toBeUndefined();
-      }
-    );
 
     it('fetch size information for image with picture, css, or srcset with non-empty src',
       async () => {
@@ -485,11 +351,7 @@ describe('ImageElements', () => {
         expect(gatherer.fetchElementsWithSizeInformation).toHaveBeenCalledWith(
           driver,
           [elements[0], elements[1], elements[2]],
-          expect.objectContaining({
-            isBudgetExceeded: expect.any(Function),
-            deadline: expect.any(Number),
-            attemptedUrls: expect.any(Set),
-          })
+          {deadline: expect.any(Number)}
         );
       }
     );
@@ -512,23 +374,5 @@ describe('ImageElements', () => {
 
     expect(mockContext.driver.defaultSession.sendCommand).not.toHaveBeenCalled();
     expect(artifact).toEqual(elements);
-  });
-
-  it('clears cache when collectExtraDetails throws', async () => {
-    const gatherer = new ImageElements();
-    gatherer._naturalSizeCache.set('https://example.com/a.png', {
-      naturalWidth: 10,
-      naturalHeight: 10,
-    });
-    const mockContext = createMockContext();
-    mockContext.driver._executionContext.evaluate.mockReturnValue([mockElement()]);
-    gatherer.collectExtraDetails = fnAny().mockRejectedValue(new Error('boom'));
-
-    await expect(gatherer.getArtifact({
-      ...mockContext.asContext(),
-      dependencies: {DevtoolsLog: devtoolsLog},
-    })).rejects.toThrow('boom');
-
-    expect(gatherer._naturalSizeCache.size).toBe(0);
   });
 });
