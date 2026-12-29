@@ -74,6 +74,13 @@ describe('minification estimator', () => {
       assert.equal(computeCSSTokenLength(full), minified.length);
     });
 
+    it('should handle a trailing backslash at EOF', () => {
+      const full = '.my-class { color: red; }\\';
+      const minified = '.my-class{color:red;}\\';
+      assert.equal(computeCSSTokenLength(full), minified.length);
+      assert.equal(computeCSSTokenLength('\\'), 1);
+    });
+
     it('should handle comment edge cases', () => {
       const full = `
         /* here is a cool "string I found" */
