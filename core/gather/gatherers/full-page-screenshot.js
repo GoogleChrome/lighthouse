@@ -37,12 +37,45 @@ function getObservedDeviceMetrics() {
   return {
     width: window.outerWidth,
     height: window.outerHeight,
+    innerWidth: window.innerWidth,
+    innerHeight: window.innerHeight,
+    maxTouchPoints: window.navigator.maxTouchPoints,
     screenOrientation: {
       type: screenOrientationType,
       angle: window.screen.orientation.angle,
     },
     deviceScaleFactor: window.devicePixelRatio,
   };
+}
+
+/**
+ * @param {LH.Gatherer.Context} context
+ * @param {ReturnType<typeof getObservedDeviceMetrics>} observed
+ */
+async function getPuppeteerViewport(context, observed) {
+  // The cached viewport can be stale if another client has overridden device metrics.
+  // Desktop outer dimensions include browser UI. Mobile inner dimensions can be scaled.
+  const viewport = context.page.viewport();
+  if (!viewport ||
+      viewport.width !== (viewport.isMobile ? observed.width : observed.innerWidth) ||
+      viewport.height !== (viewport.isMobile ? observed.height : observed.innerHeight)) {
+    return null;
+  }
+
+  // Chrome stores the scale factor as a float. Zero requests the system default.
+  const dpr = Math.fround(observed.deviceScaleFactor);
+  if (viewport.deviceScaleFactor === 0) {
+    const screens = await context.driver.defaultSession.sendCommand('Emulation.getScreenInfos')
+      .catch(() => null);
+    // If the display DPR is unknown or ambiguous, don't assume Puppeteer owns it.
+    if (!screens?.screenInfos.length ||
+        !screens.screenInfos.every(screen => Math.fround(screen.devicePixelRatio) === dpr)) {
+      return null;
+    }
+  } else if (Math.fround(viewport.deviceScaleFactor ?? 1) !== dpr) {
+    return null;
+  }
+  return viewport;
 }
 
 function waitForDoubleRaf() {
@@ -93,8 +126,9 @@ class FullPageScreenshot extends BaseGatherer {
   /**
    * @param {LH.Gatherer.Context} context
    * @param {{height: number, width: number, mobile: boolean}} deviceMetrics
+   * @param {ReturnType<LH.Puppeteer.Page['viewport']>} puppeteerViewport
    */
-  async _resizeViewport(context, deviceMetrics) {
+  async _resizeViewport(context, deviceMetrics, puppeteerViewport) {
     const session = context.driver.defaultSession;
     const metrics = await session.sendCommand('Page.getLayoutMetrics');
 
@@ -106,11 +140,16 @@ class FullPageScreenshot extends BaseGatherer {
       metrics.cssLayoutViewport.clientHeight
     );
     const height = Math.min(fullHeight, MAX_WEBP_SIZE);
-    const deviceMetricsOverride = {
-      mobile: deviceMetrics.mobile,
-      deviceScaleFactor: 1,
-      height,
-      width: deviceMetrics.width,
+    const resize = () => {
+      if (puppeteerViewport) {
+        return context.page.setViewport({...puppeteerViewport, height, deviceScaleFactor: 1});
+      }
+      return session.sendCommand('Emulation.setDeviceMetricsOverride', {
+        mobile: deviceMetrics.mobile,
+        deviceScaleFactor: 1,
+        height,
+        width: deviceMetrics.width,
+      });
     };
 
     // Compare target dimensions directly against the observed layout viewport rather than
@@ -123,7 +162,7 @@ class FullPageScreenshot extends BaseGatherer {
     if (viewportResized) {
       const waitForNetworkIdleResult = this.waitForNetworkIdle(context);
       try {
-        await session.sendCommand('Emulation.setDeviceMetricsOverride', deviceMetricsOverride);
+        await resize();
 
         // Now that the viewport changed size, give the page some time to fetch new resources
         // that are now in view or triggered by media queries.
@@ -146,7 +185,7 @@ class FullPageScreenshot extends BaseGatherer {
     };
     context.driver.networkMonitor.on('requeststarted', onRequestStarted);
     try {
-      await session.sendCommand('Emulation.setDeviceMetricsOverride', deviceMetricsOverride);
+      await resize();
 
       // Viewport dimensions did not change, so no new below-the-fold content entered view.
       // Wait for layout/repaint after normalizing DPR.
@@ -177,22 +216,35 @@ class FullPageScreenshot extends BaseGatherer {
 
   /**
    * @param {LH.Gatherer.Context} context
+   * @param {{clip?: LH.Crdp.Page.Viewport}=} puppeteerOptions
    * @return {Promise<LH.Result.FullPageScreenshot['screenshot']>}
    */
-  async _takeScreenshot(context) {
-    const [metrics, result] = await Promise.all([
-      context.driver.defaultSession.sendCommand('Page.getLayoutMetrics'),
-      context.driver.defaultSession.sendCommand('Page.captureScreenshot', {
+  async _takeScreenshot(context, puppeteerOptions) {
+    const session = context.driver.defaultSession;
+    const clip = puppeteerOptions?.clip;
+    // Capture on the session that set the scale factor. A different session can
+    // produce an image at the system DPR even when the page reports a DPR of 1.
+    const [size, data] = await Promise.all([
+      clip ?? session.sendCommand('Page.getLayoutMetrics').then(({cssVisualViewport}) => ({
+        width: cssVisualViewport.clientWidth,
+        height: cssVisualViewport.clientHeight,
+      })),
+      puppeteerOptions ? context.page.screenshot({
+        clip,
+        captureBeyondViewport: Boolean(clip),
+        encoding: 'base64',
+        type: FULL_PAGE_SCREENSHOT_FORMAT,
+        quality: FULL_PAGE_SCREENSHOT_FORMAT === 'png' ? undefined : FULL_PAGE_SCREENSHOT_QUALITY,
+      }) : session.sendCommand('Page.captureScreenshot', {
         format: FULL_PAGE_SCREENSHOT_FORMAT,
         quality: FULL_PAGE_SCREENSHOT_QUALITY,
-      }),
+      }).then(result => result.data),
     ]);
-    const data = `data:image/${FULL_PAGE_SCREENSHOT_FORMAT};base64,` + result.data;
 
     return {
-      data,
-      width: metrics.cssVisualViewport.clientWidth,
-      height: metrics.cssVisualViewport.clientHeight,
+      data: `data:image/${FULL_PAGE_SCREENSHOT_FORMAT};base64,` + data,
+      width: size.width,
+      height: size.height,
     };
   }
 
@@ -204,18 +256,27 @@ class FullPageScreenshot extends BaseGatherer {
    * to re-collect the bounding client rectangle.
    * @see pageFunctions.getNodeDetails
    * @param {LH.Gatherer.Context} context
+   * @param {boolean} useDocumentCoordinates
    * @return {Promise<LH.Result.FullPageScreenshot['nodes']>}
    */
-  async _resolveNodes(context) {
-    function resolveNodes() {
+  async _resolveNodes(context, useDocumentCoordinates) {
+    /** @param {boolean} useDocumentCoordinates */
+    function resolveNodes(useDocumentCoordinates) {
       /** @type {LH.Result.FullPageScreenshot['nodes']} */
       const nodes = {};
       if (!window.__lighthouseNodesDontTouchOrAllVarianceGoesAway) return nodes;
 
+      // The full-page clip starts at the document origin, even when the viewport is scrolled.
+      const scrollX = useDocumentCoordinates ? window.scrollX : 0;
+      const scrollY = useDocumentCoordinates ? window.scrollY : 0;
       const lhIdToElements = window.__lighthouseNodesDontTouchOrAllVarianceGoesAway;
       for (const [node, id] of lhIdToElements.entries()) {
         // @ts-expect-error - getBoundingClientRect put into scope via stringification
         const rect = getBoundingClientRect(node);
+        rect.left += scrollX;
+        rect.right += scrollX;
+        rect.top += scrollY;
+        rect.bottom += scrollY;
         // Use the attribute: `form.id` can return a form control, which may not be serializable.
         nodes[id] = {id: node.getAttribute('id') || '', ...rect};
       }
@@ -228,7 +289,7 @@ class FullPageScreenshot extends BaseGatherer {
      */
     function resolveNodesInPage({useIsolation}) {
       return context.driver.executionContext.evaluate(resolveNodes, {
-        args: [],
+        args: [useDocumentCoordinates],
         useIsolation,
         deps: [pageFunctions.getBoundingClientRect],
       });
@@ -255,47 +316,61 @@ class FullPageScreenshot extends BaseGatherer {
     // Make a copy so we don't modify the config settings.
     /** @type {{width: number, height: number, deviceScaleFactor: number, mobile: boolean}} */
     const deviceMetrics = {...settings.screenEmulation};
+    let puppeteerViewport = null;
+    let clip;
 
+    if (!settings.usePassiveGathering && !lighthouseControlsEmulation) {
+      const observed = await executionContext.evaluate(getObservedDeviceMetrics, {
+        args: [],
+        useIsolation: true,
+        deps: [kebabCaseToCamelCase],
+      });
+      // Chrome clears overrides when the session that set them detaches. Resize and
+      // restore a Puppeteer viewport through the page's persistent session.
+      puppeteerViewport = await getPuppeteerViewport(context, observed);
+      deviceMetrics.height = puppeteerViewport?.height ?? observed.height;
+      deviceMetrics.width = puppeteerViewport?.width ?? observed.width;
+      deviceMetrics.deviceScaleFactor = observed.deviceScaleFactor;
+      deviceMetrics.mobile = settings.formFactor === 'mobile';
+
+      // setViewport also resets touch emulation to zero or one touch point. If another
+      // client controls touch, capture at CSS pixel resolution without resizing the page.
+      if (puppeteerViewport && observed.maxTouchPoints !== (puppeteerViewport.hasTouch ? 1 : 0)) {
+        const metrics = await session.sendCommand('Page.getLayoutMetrics');
+        clip = {
+          x: 0, y: 0,
+          width: Math.round(metrics.cssVisualViewport.clientWidth),
+          height: Math.min(Math.round(metrics.cssContentSize.height), MAX_WEBP_SIZE),
+          scale: 1 / observed.deviceScaleFactor,
+        };
+      }
+    }
+
+    const shouldResize = !settings.usePassiveGathering && !clip;
     try {
-      if (!settings.usePassiveGathering) {
-        // In case some other program is controlling emulation, remember what the device looks like now and reset after gatherer is done.
-        // If we're gathering with mobile screenEmulation on (overlay scrollbars, etc), continue to use that for this screenshot.
-        if (!lighthouseControlsEmulation) {
-          const observedDeviceMetrics = await executionContext.evaluate(getObservedDeviceMetrics, {
-            args: [],
-            useIsolation: true,
-            deps: [kebabCaseToCamelCase],
-          });
-          deviceMetrics.height = observedDeviceMetrics.height;
-          deviceMetrics.width = observedDeviceMetrics.width;
-          deviceMetrics.deviceScaleFactor = observedDeviceMetrics.deviceScaleFactor;
-          // If screen emulation is disabled, use formFactor to determine if we are on mobile.
-          deviceMetrics.mobile = settings.formFactor === 'mobile';
-        }
-
-        await this._resizeViewport(context, deviceMetrics);
+      if (shouldResize) {
+        await this._resizeViewport(context, deviceMetrics, puppeteerViewport);
       }
 
       // Issue both commands at once, to reduce the chance that the page changes between capturing
       // a screenshot and resolving the nodes. https://github.com/GoogleChrome/lighthouse/pull/14763
-      const [screenshot, nodes] =
-        await Promise.all([this._takeScreenshot(context), this._resolveNodes(context)]);
+      const [screenshot, nodes] = await Promise.all([
+        this._takeScreenshot(context, puppeteerViewport ? {clip} : undefined),
+        this._resolveNodes(context, Boolean(clip)),
+      ]);
       return {
         screenshot,
         nodes,
       };
     } finally {
-      if (!settings.usePassiveGathering) {
+      if (shouldResize) {
         // Revert resized page.
         if (lighthouseControlsEmulation) {
           await emulation.emulate(session, settings);
+        } else if (puppeteerViewport) {
+          await context.page.setViewport(puppeteerViewport);
         } else {
-          // Best effort to reset emulation to what it was.
-          // https://github.com/GoogleChrome/lighthouse/pull/10716#discussion_r428970681
-          // TODO: seems like this would be brittle. Should at least work for devtools, but what
-          // about scripted puppeteer usages? Better to introduce a "setEmulation" callback
-          // in the LH runner api, which for ex. puppeteer consumers would setup puppeteer emulation,
-          // and then just call that to reset?
+          // For other clients, restore the observed metrics as best we can.
           // https://github.com/GoogleChrome/lighthouse/issues/11122
           await session.sendCommand('Emulation.setDeviceMetricsOverride', {
             mobile: deviceMetrics.mobile,

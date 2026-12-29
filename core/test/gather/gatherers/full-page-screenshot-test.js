@@ -13,7 +13,7 @@ import * as LH from '../../../../types/lh.js';
 import {createMockContext} from '../../gather/mock-driver.js';
 import FullPageScreenshotGatherer from '../../../gather/gatherers/full-page-screenshot.js';
 import {fnAny} from '../../test-utils.js';
-import lighthouse from '../../../index.js';
+import lighthouse, {snapshot} from '../../../index.js';
 import {Server} from '../../../../cli/test/fixtures/static-server.js';
 
 /** @type {{width: number, height: number}} */
@@ -41,7 +41,11 @@ beforeEach(() => {
   screenshotSize = contentSize;
   screenshotData = [];
   mockContext = createMockContext();
-  mockContext.driver.defaultSession.sendCommand.mockImplementation((method) => {
+  const page = mockContext.driver._page.asPage();
+  page.viewport = () => null;
+  page.setViewport = fnAny();
+  mockContext.asContext().page = page;
+  mockContext.driver.defaultSession.sendCommand.mockImplementation(async (method) => {
     if (method === 'Page.getLayoutMetrics') {
       return {
         cssContentSize: contentSize,
@@ -57,6 +61,9 @@ beforeEach(() => {
       return {
         data: screenshotData?.length ? screenshotData.shift() : 'abc',
       };
+    }
+    if (method === 'Emulation.getScreenInfos') {
+      return {screenInfos: [{devicePixelRatio: 1}]};
     }
     if (method === 'Browser.getVersion') {
       return {
@@ -78,6 +85,9 @@ beforeEach(() => {
       return {
         width: screenSize.width,
         height: screenSize.height,
+        innerWidth: screenSize.width,
+        innerHeight: screenSize.height,
+        maxTouchPoints: 0,
         screenOrientation: {
           type: 'landscapePrimary',
           angle: 30,
@@ -197,6 +207,35 @@ describe('FullPageScreenshot gatherer', () => {
         width: 500,
       })
     );
+  });
+
+  for (const [deviceScaleFactor, dpr] of [[2, 1], [2, 2.5], [0, 2.5]]) {
+    it(`ignores Puppeteer DPR ${deviceScaleFactor} when live DPR is ${dpr}`, async () => {
+      const context = mockContext.asContext();
+      context.settings.screenEmulation.disabled = true;
+      context.page.viewport = () => ({width: 100, height: 100, deviceScaleFactor});
+      screenSize.dpr = dpr;
+
+      await fpsGatherer.getArtifact(context);
+
+      expect(context.page.setViewport).not.toHaveBeenCalled();
+    });
+  }
+
+  it('restores the Puppeteer viewport even when capture fails', async () => {
+    contentSize = {width: 500, height: 1500};
+    screenSize = {width: 500, height: 500, dpr: 2};
+    const viewport = {width: 500, height: 500, deviceScaleFactor: 2, isMobile: true};
+    const context = mockContext.asContext();
+    context.settings.screenEmulation.disabled = true;
+    context.page.viewport = () => viewport;
+    jestMock.spyOn(fpsGatherer, '_takeScreenshot').mockRejectedValue(new Error('capture failed'));
+
+    await expect(fpsGatherer.getArtifact(context)).rejects.toThrow('capture failed');
+
+    expect(context.page.setViewport).toHaveBeenNthCalledWith(1,
+      {...viewport, height: 1500, deviceScaleFactor: 1});
+    expect(context.page.setViewport).toHaveBeenLastCalledWith(viewport);
   });
 
   it('limits the screenshot height to the max Chrome can capture', async () => {
@@ -456,21 +495,21 @@ describe('FullPageScreenshot gatherer', () => {
           }
 
           const expectedColor = hexToRgb(node.id.includes('green') ? '#427f36' : '#8a4343');
-          const result = {id: node.id, success: true};
-          results.push(result);
-
-          const right = Math.min(node.right, canvasEl.width - 1);
-          const bottom = Math.min(node.bottom, canvasEl.height - 1);
-
+          const right = Math.min(node.right, canvasEl.width);
+          const bottom = Math.min(node.bottom, canvasEl.height);
+          let totalPixels = 0;
+          let matchingPixels = 0;
           const debugData = [];
-          for (let y = node.top; y <= bottom; y++) {
+          for (let y = node.top; y < bottom; y++) {
             const row = [];
             debugData.push(row);
 
-            for (let x = node.left; x <= right; x++) {
+            for (let x = node.left; x < right; x++) {
               const [r, g, b] = ctx.getImageData(x, y, 1, 1).data;
               const delta = colorDistance(expectedColor, {r, g, b});
-              const pass = delta > 0;
+              const pass = delta < 30;
+              totalPixels++;
+              if (pass) matchingPixels++;
 
               if (options.debugFormat === 'color') {
                 row.push((r << 16) | (g << 8) | b);
@@ -482,7 +521,10 @@ describe('FullPageScreenshot gatherer', () => {
             }
           }
 
+          // The grow fixture can move between looking up the rect and capturing the image.
+          const result = {id: node.id, success: matchingPixels > totalPixels / 2};
           if (options.debugFormat) result.debugData = debugData;
+          results.push(result);
         }
 
         return results;
@@ -547,6 +589,77 @@ describe('FullPageScreenshot gatherer', () => {
       expect(failingIds).toEqual([]);
 
       expect(results.length).toBeGreaterThan(0);
+    }
+
+    /**
+     * @param {string} data
+     * @param {number} x
+     * @param {number} y
+     */
+    async function getPixel(data, x, y) {
+      return page.evaluate(async (url, x, y) => {
+        const img = new globalThis.Image();
+        img.src = url;
+        await img.decode();
+        const canvas = globalThis.document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, -x, -y);
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+      }, data, x, y);
+    }
+
+    for (const {isMobile, deviceScaleFactor, touchOverride} of [
+      {isMobile: true, deviceScaleFactor: 2.7},
+      {isMobile: false, deviceScaleFactor: 1.2},
+      {isMobile: true, deviceScaleFactor: 0},
+      {isMobile: true, deviceScaleFactor: 2, touchOverride: 5},
+      {isMobile: false, deviceScaleFactor: 2, touchOverride: 5},
+    ]) {
+      const formFactor = isMobile ? 'mobile' : 'desktop';
+      const touchPoints = touchOverride ?? (isMobile ? 1 : 0);
+      const name = `${formFactor}, DPR ${deviceScaleFactor}, maxTouchPoints ${touchPoints}`;
+      it(`preserves the Puppeteer viewport after disconnect (${name})`, async () => {
+        const viewport = {
+          width: 390, height: 100, deviceScaleFactor,
+          isMobile, isLandscape: true, hasTouch: isMobile,
+        };
+        await page.setViewport(viewport);
+        if (touchOverride) {
+          const client = await page.createCDPSession();
+          await client.send('Emulation.setTouchEmulationEnabled', {
+            enabled: true, maxTouchPoints: touchOverride,
+          });
+        }
+        const dpr = await page.evaluate(() => globalThis.devicePixelRatio);
+        const capture = page.screenshot.bind(page);
+        let touchDuringCapture;
+        jestMock.spyOn(page, 'screenshot').mockImplementation(async options => {
+          touchDuringCapture = await page.evaluate(() => globalThis.navigator.maxTouchPoints);
+          return capture(options);
+        });
+        const runnerResult = await lighthouse(`${serverBaseUrl}/screenshot-nodes.html`, {
+          onlyAudits: ['aria-required-parent', 'image-alt'],
+          screenEmulation: {disabled: true},
+          formFactor,
+        }, undefined, page);
+        if (!runnerResult?.lhr.fullPageScreenshot) throw new Error('no screenshot');
+
+        // page.viewport() can still report the original settings after Chrome has lost them.
+        expect(await page.evaluate(() => [
+          globalThis.innerWidth, globalThis.innerHeight, globalThis.devicePixelRatio,
+          globalThis.screen.orientation.angle, globalThis.navigator.maxTouchPoints,
+        ])).toEqual([390, 100, dpr, 90, touchPoints]);
+        expect(touchDuringCapture).toBe(touchPoints);
+        expect(page.viewport()).toEqual(viewport);
+        const {screenshot} = runnerResult.lhr.fullPageScreenshot;
+        expect(screenshot).toMatchObject({width: 390, height: 160});
+        // Both points are below the original 100px viewport.
+        expect(await getPixel(screenshot.data, 70, 110)).toEqual([66, 127, 54, 255]);
+        expect(await getPixel(screenshot.data, 155, 110)).toEqual([138, 67, 67, 255]);
+        await verifyNodeRectsAlignWithImage(runnerResult.lhr, [
+          {id: 'el-2-green', top: 60, bottom: 120, left: 48, right: 108},
+        ]);
+      });
     }
 
     it('mobile dpr 1', async () => {
@@ -684,6 +797,58 @@ describe('FullPageScreenshot gatherer', () => {
       }
     }
 
+    for (const isMobile of [true, false]) {
+      const formFactor = isMobile ? 'mobile' : 'desktop';
+      it(`aligns a scrolled snapshot with a touch override (${formFactor})`, async () => {
+        await withLocalServer((req, res) => {
+          res.writeHead(200, {'Content-Type': 'text/html'});
+          res.end(`<!doctype html>
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <style>
+              body { margin: 0; height: 1800px; width: ${isMobile ? '100%' : '490px'}; }
+              div { position: absolute; left: 10px; width: 80px; height: 80px; }
+              #el-red { top: 40px; background: #8a4343; }
+              #el-green { top: 950px; background: #427f36; }
+            </style>
+            <div id="el-red" role="treeitem"></div>
+            <div id="el-green" role="treeitem"></div>`);
+        }, async url => {
+          const viewport = {
+            width: 390, height: 820, deviceScaleFactor: 2, isMobile, hasTouch: isMobile,
+          };
+          await page.setViewport(viewport);
+          await page.goto(url);
+          const client = await page.createCDPSession();
+          await client.send('Emulation.setTouchEmulationEnabled', {
+            enabled: true, maxTouchPoints: 5,
+          });
+          const scrollX = isMobile ? 0 : 64;
+          await page.evaluate(x => globalThis.scrollTo(x, 480), scrollX);
+
+          const result = await snapshot(page, {flags: {
+            onlyAudits: ['aria-required-parent', 'image-alt'],
+            screenEmulation: {disabled: true},
+            formFactor,
+            disableStorageReset: true,
+            usePassiveGathering: false,
+          }});
+          if (!result?.lhr.fullPageScreenshot) throw new Error('no screenshot');
+
+          expect(page.viewport()).toEqual(viewport);
+          expect(await page.evaluate(() => [
+            globalThis.scrollX, globalThis.scrollY, globalThis.innerWidth, globalThis.innerHeight,
+            globalThis.devicePixelRatio, globalThis.navigator.maxTouchPoints,
+          ])).toEqual([scrollX, 480, 390, 820, 2, 5]);
+          const {screenshot} = result.lhr.fullPageScreenshot;
+          expect(screenshot).toMatchObject({width: 390, height: 1800});
+          await verifyNodeRectsAlignWithImage(result.lhr, [
+            {id: 'el-red', top: 40, bottom: 120, left: 10, right: 90},
+            {id: 'el-green', top: 950, bottom: 1030, left: 10, right: 90},
+          ]);
+        });
+      });
+    }
+
     it('works if a form has a control named "id"', async () => {
       await withLocalServer((req, res) => {
         res.writeHead(200, {'Content-Type': 'text/html'});
@@ -797,22 +962,7 @@ describe('FullPageScreenshot gatherer', () => {
           // Verify the captured screenshot actually contains the delayed green 1x image (#427f36),
           // not the initial red 2x image (#8a4343).
           const dataUrl = runnerResult.lhr.fullPageScreenshot.screenshot.data;
-          const [r, g, b] = await page.evaluate(async url => {
-            const img = await new Promise((resolve, reject) => {
-              // eslint-disable-next-line no-undef
-              const el = new Image();
-              el.onload = () => resolve(el);
-              el.onerror = reject;
-              el.src = url;
-            });
-            // eslint-disable-next-line no-undef
-            const canvas = document.createElement('canvas');
-            canvas.width = img.width;
-            canvas.height = img.height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0);
-            return Array.from(ctx.getImageData(50, 50, 1, 1).data);
-          }, dataUrl);
+          const [r, g, b] = await getPixel(dataUrl, 50, 50);
           expect(g).toBeGreaterThan(r + 30);
           expect(g).toBeGreaterThan(b + 30);
         } finally {
