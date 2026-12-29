@@ -49,6 +49,14 @@ describe('Charset defined audit', () => {
     assert.equal(auditResult.score, 1);
   });
 
+  it('succeeds when the charset meta tag value has surrounding whitespace', async () => {
+    const htmlContent = HTML_PRE + '<meta charset=" utf-8 " >' + HTML_POST;
+    const [artifacts, context] = generateArtifacts(htmlContent);
+    artifacts.MetaElements = [{name: '', content: '', charset: ' utf-8 '}];
+    const auditResult = await CharsetDefinedAudit.audit(artifacts, context);
+    assert.equal(auditResult.score, 1);
+  });
+
   it('succeeds when the page has the charset defined in the content-type meta tag', async () => {
     const htmlContent = HTML_PRE +
       '<meta http-equiv="Content-type" content="text/html; charset=utf-8" />' + HTML_POST;
