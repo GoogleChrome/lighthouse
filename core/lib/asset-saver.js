@@ -66,11 +66,11 @@ function readJson(filename, reviver) {
 
 /**
  * @param {string} filename
- * @param {string} suffix
- * @returns
+ * @param {string} filenameToMatch
  */
-function endsWithSuffix(filename, suffix) {
-  return filename.endsWith(suffix) || filename.endsWith(suffix + '.gz');
+function isArtifactFile(filename, filenameToMatch) {
+  const name = filename.replace(/\.gz$/, '');
+  return name === filenameToMatch || name === errorPrefix + filenameToMatch;
 }
 
 /**
@@ -92,7 +92,7 @@ function loadArtifacts(basePath) {
 
   const filenames = fs.readdirSync(basePath);
 
-  filenames.filter(f => endsWithSuffix(f, devtoolsFilename)).forEach(filename => {
+  filenames.filter(f => isArtifactFile(f, devtoolsFilename)).forEach(filename => {
     const devtoolsLog = readJson(path.join(basePath, filename));
 
     if (filename.startsWith(devtoolsFilename)) {
@@ -102,7 +102,7 @@ function loadArtifacts(basePath) {
     }
   });
 
-  filenames.filter(f => endsWithSuffix(f, traceFilename)).forEach(filename => {
+  filenames.filter(f => isArtifactFile(f, traceFilename)).forEach(filename => {
     let trace = readJson(path.join(basePath, filename));
     if (Array.isArray(trace)) {
       trace = {traceEvents: trace};
@@ -248,9 +248,11 @@ async function saveArtifacts(artifacts, basePath, options = {}) {
   // Delete any previous artifacts in this directory.
   const filenames = fs.readdirSync(basePath);
   for (const filename of filenames) {
-    const isPreviousFile =
-      filename.endsWith(traceFilename) || filename.endsWith(devtoolsFilename) ||
-      filename.endsWith(traceFilename + '.gz') || filename.endsWith(devtoolsFilename + '.gz') ||
+    // Keep separately named --save-assets output, even if it shares this directory.
+    const legacyPass =
+      /^(defaultPass|pageLoadError-defaultPass|bestPass)\.(trace|devtoolslog)\.json(\.gz)?$/;
+    const isPreviousFile = legacyPass.test(filename) ||
+      isArtifactFile(filename, traceFilename) || isArtifactFile(filename, devtoolsFilename) ||
       filename === artifactsFilename || filename === artifactsFilename + '.gz';
     if (isPreviousFile) {
       fs.unlinkSync(`${basePath}/${filename}`);

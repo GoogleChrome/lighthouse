@@ -324,6 +324,36 @@ describe('asset-saver helper', () => {
       expect(roundTripArtifacts).toStrictEqual(originalArtifacts);
     });
 
+    it('preserves named report assets when reusing the artifact directory', async () => {
+      const artifacts = {
+        Trace: {traceEvents: []},
+        DevtoolsLog: [],
+        TraceError: {traceEvents: []},
+        DevtoolsLogError: [],
+      };
+      await assetSaver.saveArtifacts(artifacts, outputPath, {gzip: true});
+      expect(assetSaver.loadArtifacts(outputPath)).toEqual(artifacts);
+      await assetSaver.saveAssets(artifacts, undefined, outputPath + 'first');
+
+      await assetSaver.saveArtifacts({}, outputPath);
+
+      expect(fs.readdirSync(outputPath).sort()).toEqual([
+        'artifacts.json',
+        'first-0.devtoolslog.json',
+        'first-0.trace.json',
+        'first-1.devtoolslog.json',
+        'first-1.trace.json',
+      ]);
+    });
+
+    it('ignores unrelated trace and log files when loading artifacts', async () => {
+      await assetSaver.saveArtifacts({}, outputPath);
+      fs.writeFileSync(outputPath + 'other.trace.json', 'not JSON');
+      fs.writeFileSync(outputPath + 'other.devtoolslog.json', 'not JSON');
+
+      expect(assetSaver.loadArtifacts(outputPath)).toEqual({});
+    });
+
     it('round trips saved flow artifacts', async () => {
       const flowArtifactsPath = moduleDir + '/../fixtures/user-flows/artifacts/';
       const originalArtifacts = await assetSaver.loadFlowArtifacts(flowArtifactsPath);
