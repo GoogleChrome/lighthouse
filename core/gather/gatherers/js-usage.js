@@ -19,26 +19,64 @@ class JsUsage extends BaseGatherer {
     super();
     /** @type {LH.Crdp.Profiler.ScriptCoverage[]} */
     this._scriptUsages = [];
+    /** @type {Array<LH.Gatherer.TargetWithSession>} */
+    this._sessions = [];
+    /** @type {((targetWithSession: LH.Gatherer.TargetWithSession) => Promise<void>)|undefined} */
+    this._onTargetAttached = undefined;
   }
 
   /**
    * @param {LH.Gatherer.Context} context
    */
   async startInstrumentation(context) {
-    const session = context.driver.defaultSession;
-    await session.sendCommand('Profiler.enable');
-    await session.sendCommand('Profiler.startPreciseCoverage', {detailed: false});
+    this._scriptUsages = [];
+    this._sessions = [];
+    /** @param {LH.Gatherer.TargetWithSession} targetWithSession */
+    const onTargetAttached = async (targetWithSession) => {
+      const {target, session} = targetWithSession;
+      if (target.type !== 'page' && target.type !== 'iframe') return;
+
+      try {
+        await session.sendCommand('Profiler.enable');
+        await session.sendCommand('Profiler.startPreciseCoverage', {detailed: false});
+        if (this._onTargetAttached !== onTargetAttached) {
+          await session.sendCommandAndIgnore('Profiler.stopPreciseCoverage');
+          await session.sendCommandAndIgnore('Profiler.disable');
+          return;
+        }
+        this._sessions.push(targetWithSession);
+      } catch (err) {
+        // OOPIF targets may close at any time; only the main target is required.
+        if (target.type === 'page') throw err;
+      }
+    };
+    this._onTargetAttached = onTargetAttached;
+    await context.driver.targetManager.onTargetAttached(onTargetAttached);
   }
 
   /**
    * @param {LH.Gatherer.Context} context
    */
   async stopInstrumentation(context) {
-    const session = context.driver.defaultSession;
-    const coverageResponse = await session.sendCommand('Profiler.takePreciseCoverage');
-    this._scriptUsages = coverageResponse.result;
-    await session.sendCommand('Profiler.stopPreciseCoverage');
-    await session.sendCommand('Profiler.disable');
+    if (this._onTargetAttached) {
+      context.driver.targetManager.offTargetAttached(this._onTargetAttached);
+      this._onTargetAttached = undefined;
+    }
+    for (const {target, session} of this._sessions) {
+      try {
+        const coverageResponse = await session.sendCommand('Profiler.takePreciseCoverage');
+        for (const entry of coverageResponse.result) {
+          // Match the OOPIF scriptIds in the Scripts artifact.
+          if (target.type === 'iframe') entry.scriptId = `${target.targetId}:${entry.scriptId}`;
+          this._scriptUsages.push(entry);
+        }
+        await session.sendCommand('Profiler.stopPreciseCoverage');
+        await session.sendCommand('Profiler.disable');
+      } catch (err) {
+        if (target.type === 'page') throw err;
+      }
+    }
+    this._sessions = [];
   }
 
   /**
