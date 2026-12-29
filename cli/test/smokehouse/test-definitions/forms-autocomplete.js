@@ -473,6 +473,7 @@ const expectations = {
     //       'Review order of tokens: "mobile section-red shipping address-level2" in <input type="text" id="city_shipping" placeholder="city you live" autocomplete="mobile section-red shipping address-level2">',
     //       '`autocomplete` token(s): "sectio-red billing name" is invalid in <input type="text" id="name_billing" name="name_billing" placeholder="your name" autocomplete="sectio-red billing name">',
     //       '`autocomplete` token(s): "section-red shipping " is invalid in <input type="text" id="city_billing" name="city_billing" placeholder="city you live in" autocomplete="section-red shipping ">',
+    //       'Review order of tokens: "section-red shipping " in <input type="text" id="city_billing" name="city_billing" placeholder="city you live in" autocomplete="section-red shipping ">',
     //     ],
     //     details: {
     //       items: [
@@ -541,7 +542,7 @@ const expectations = {
     //               '<input type="text" id="city_billing" name="city_billing" placeholder="city you live in" autocomplete="section-red shipping ">',
     //             nodeLabel: 'input',
     //           },
-    //           suggestion: 'Requires manual review',
+    //           suggestion: 'Review order of tokens',
     //           current: 'section-red shipping ',
     //         },
     //         {

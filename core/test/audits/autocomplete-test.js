@@ -317,6 +317,28 @@ describe('Best Practices: autocomplete audit', () => {
     expect(details.items).toMatchObject(expectedItems);
   });
 
+  it('suggests cc-type for a credit card type field', () => {
+    const artifacts = {
+      Inputs: {
+        inputs: [
+          {
+            autocomplete: {
+              property: '',
+              attribute: null,
+              prediction: 'HTML_TYPE_CREDIT_CARD_TYPE',
+            },
+            node: {
+              nodeLabel: 'input',
+              snippet: '<input type="text" name="card_type">'},
+          },
+        ],
+        labels: [],
+      },
+    };
+    const {details} = Autocomplete.audit(artifacts);
+    expect(details.items).toMatchObject([{suggestion: 'cc-type'}]);
+  });
+
   it('creates a warning when there is an invalid attribute set', () => {
     const artifacts = {
       Inputs: {
@@ -508,4 +530,33 @@ describe('Autocomplete Audit: Check Attribute Validity', () => {
     const expectedOutput = {hasValidTokens: false};
     expect(output).toMatchObject(expectedOutput);
   });
+
+  // `property` is what Chrome returns for each `attribute`.
+  for (const [attribute, property] of [
+    ['username webauthn', 'username webauthn'],
+    ['email  ', 'email'],
+    [' email', 'email'],
+    ['Email', 'email'],
+    ['SECTION-a email', 'section-a email'],
+    ['shipping  tel', 'shipping tel'],
+    ['shipping\n\ttel', 'shipping tel'],
+  ]) {
+    it(`returns true for ${JSON.stringify(attribute)}`, () => {
+      const output = Autocomplete.checkAttributeValidity({autocomplete: {attribute, property}});
+      expect(output).toEqual({hasValidTokens: true, isValidOrder: true});
+    });
+  }
+
+  it('returns false for isValidOrder when webauthn is not the last token', () => {
+    const output = Autocomplete.checkAttributeValidity(
+      {autocomplete: {attribute: 'webauthn username', property: ''}});
+    expect(output).toEqual({hasValidTokens: true, isValidOrder: false});
+  });
+
+  for (const attribute of [' ', ' \n\t', 'usernam webauthn', 'Emaill', 'email\u00a0']) {
+    it(`returns false for ${JSON.stringify(attribute)}`, () => {
+      const output = Autocomplete.checkAttributeValidity({autocomplete: {attribute, property: ''}});
+      expect(output).toEqual({hasValidTokens: false});
+    });
+  }
 });
