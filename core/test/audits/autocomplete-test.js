@@ -176,6 +176,40 @@ describe('Best Practices: autocomplete audit', () => {
     expect(score).toBe(1);
   });
 
+  const validAttributes = [
+    ['a webauthn token', 'username webauthn', 'username webauthn'],
+    ['uppercase letters', 'Section-Red CC-Number', 'section-red cc-number'],
+    ['repeated spaces', 'billing  cc-number', 'billing cc-number'],
+    ['surrounding whitespace', '\n  cc-number\t', 'cc-number'],
+  ];
+  for (const [name, attribute, property] of validAttributes) {
+    it(`passes when a valid autocomplete attribute has ${name}`, () => {
+      const artifacts = {
+        Inputs: {
+          inputs: [
+            {
+              id: '',
+              name: 'field',
+              placeholder: '',
+              autocomplete: {
+                property,
+                attribute,
+                prediction: 'CREDIT_CARD_NUMBER',
+              },
+              node: {
+                nodeLabel: 'input',
+                snippet: `<input name="field" autocomplete="${attribute}">`},
+            },
+          ],
+          labels: [],
+        },
+      };
+      const {score, warnings} = Autocomplete.audit(artifacts);
+      expect(score).toBe(1);
+      expect(warnings).toEqual([]);
+    });
+  }
+
   it('not applicable when an there is no autofill prediction and no attribute set', () => {
     const artifacts = {
       Inputs: {
