@@ -16,6 +16,7 @@
  */
 
 import {Audit} from '../audit.js';
+import {Fetcher} from '../../gather/fetcher.js';
 import * as i18n from '../../lib/i18n/i18n.js';
 import {ConformanceTester} from '../../../third-party/ard/ard.js';
 
@@ -122,8 +123,16 @@ class ArdSchema extends Audit {
     ];
 
     if (!ard.status || ard.status >= HTTP_CLIENT_ERROR_CODE_LOW || !ard.content) {
-      const failedItems = ard.failedSources.map(source =>
-        ArdSchema.makeFailedSourceItem(source, itemSeverityError));
+      const failedItems = ard.failedSources
+        .filter(source => !Fetcher.isCspViolationError(source.errorMessage))
+        .map(source => ArdSchema.makeFailedSourceItem(source, itemSeverityError));
+      if (!failedItems.length && Fetcher.isCspViolationError(ard.errorMessage)) {
+        return {
+          score: 1,
+          notApplicable: true,
+          explanation: str_(UIStrings.explanation),
+        };
+      }
       return {
         score: 0,
         explanation: str_(UIStrings.explanation),
@@ -154,6 +163,7 @@ class ArdSchema extends Audit {
     }
 
     for (const failedSource of ard.failedSources) {
+      if (Fetcher.isCspViolationError(failedSource.errorMessage)) continue;
       issues.push(ArdSchema.makeFailedSourceItem(failedSource, itemSeverityLow));
     }
 

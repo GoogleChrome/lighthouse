@@ -17,6 +17,27 @@ beforeEach(() => {
   fetcher = new Fetcher(mockSession.asSession());
 });
 
+describe('.isCspViolationError', () => {
+  it('returns true for CSP violation protocol errors', () => {
+    expect(Fetcher.isCspViolationError(
+      'Protocol error (Network.loadNetworkResource): CSP violation'
+    )).toBe(true);
+    expect(Fetcher.isCspViolationError(
+      'Protocol error (Network.loadNetworkResource): ' +
+      'Protocol error (Network.loadNetworkResource): CSP violation'
+    )).toBe(true);
+  });
+
+  it('returns false for non-CSP or empty errors', () => {
+    expect(Fetcher.isCspViolationError(undefined)).toBe(false);
+    expect(Fetcher.isCspViolationError('')).toBe(false);
+    expect(Fetcher.isCspViolationError('Timed out fetching resource')).toBe(false);
+    expect(Fetcher.isCspViolationError(
+      'Protocol error (Network.loadNetworkResource): Target closed'
+    )).toBe(false);
+  });
+});
+
 describe('._readIOStream', () => {
   it('reads contents of stream', async () => {
     mockSession.sendCommand

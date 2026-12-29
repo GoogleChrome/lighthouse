@@ -14,6 +14,7 @@ import LinkHeader from 'http-link-header';
 
 import log from '../../../lib/lighthouse-logger.js';
 import BaseGatherer from '../../base-gatherer.js';
+import {Fetcher} from '../../fetcher.js';
 import RobotsTxt from '../seo/robots-txt.js';
 import * as Lantern from '../../../lib/lantern/lantern.js';
 
@@ -294,7 +295,11 @@ class AgentResourceDiscovery extends BaseGatherer {
     const loaded = probes.filter(probe => isLoaded(probe.fetchResult));
     const manifests = loaded.filter(probe => isJson(probe.fetchResult.content || ''));
     const resolved = manifests[0] || failedAdvertised[0] || loaded[0] ||
-      probes.find(probe => !isClientError(probe.fetchResult.status)) || probes[0];
+      probes.find(probe =>
+        !isClientError(probe.fetchResult.status) &&
+        !Fetcher.isCspViolationError(probe.fetchResult.errorMessage)) ||
+      probes.find(probe => !isClientError(probe.fetchResult.status)) ||
+      probes[0];
     if (!resolved) throw new Error('ARD discovery attempted no candidates');
 
     const conflicting = manifests.find(probe =>
