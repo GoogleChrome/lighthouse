@@ -11,6 +11,13 @@ import HreflangAudit from '../../../audits/seo/hreflang.js';
 const node = {};
 
 describe('SEO: Document has valid hreflang code', () => {
+  it('checks alternate links with whitespace around the rel token', () => {
+    const {score} = HreflangAudit.audit({
+      LinkElements: [{rel: ' alternate ', hreflang: 'fr', hrefRaw: '/fr', source: 'head'}],
+    });
+    assert.equal(score, 0);
+  });
+
   it('fails when the language code provided in hreflang via link element is invalid', () => {
     const artifacts = {
       LinkElements: [

@@ -5,6 +5,7 @@
  */
 
 import {Audit} from '../audit.js';
+import {getRelTokens} from '../../lib/link-rel.js';
 import UrlUtils from '../../lib/url-utils.js';
 import * as i18n from '../../lib/i18n/i18n.js';
 
@@ -187,7 +188,7 @@ class LinkText extends Audit {
   static audit(artifacts) {
     const failingLinks = artifacts.AnchorElements
       .filter(link => {
-        if (!link.href || link.rel.includes('nofollow')) return false;
+        if (!link.href || getRelTokens(link.rel).includes('nofollow')) return false;
 
         const href = link.href.toLowerCase();
         if (
