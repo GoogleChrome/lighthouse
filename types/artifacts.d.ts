@@ -990,7 +990,7 @@ export interface TraceEvent {
   /** Timestamp of the event in microseconds. */
   ts: number;
   dur: number;
-  ph: 'B' | 'b' | 'D' | 'E' | 'e' | 'F' | 'I' | 'M' | 'N' | 'n' | 'O' | 'R' | 'S' | 'T' | 'X';
+  ph: 'B' | 'b' | 'c' | 'D' | 'E' | 'e' | 'F' | 'I' | 'M' | 'N' | 'n' | 'O' | 'R' | 'S' | 'T' | 'X';
   s?: 't';
   id?: string;
   id2?: {

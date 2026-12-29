@@ -8,6 +8,7 @@ import {makeComputedArtifact} from '../computed-artifact.js';
 import {ProcessedTrace} from '../processed-trace.js';
 import * as RectHelpers from '../../lib/rect-helpers.js';
 import * as TraceEngine from '../../lib/trace-engine.js';
+import {TraceProcessor} from '../../lib/tracehouse/trace-processor.js';
 import {Sentry} from '../../lib/sentry.js';
 
 /** @typedef {{ts: number, isMainFrame: boolean, weightedScore: number, impactedNodes?: LH.Artifacts.TraceImpactedNode[], event: LH.TraceEvent}} LayoutShiftEvent */
@@ -15,6 +16,15 @@ import {Sentry} from '../../lib/sentry.js';
 const RECENT_INPUT_WINDOW = 500;
 
 class CumulativeLayoutShift {
+  /**
+   * @param {LH.Artifacts.ProcessedTrace} processedTrace
+   * @return {boolean}
+   */
+  static isTimespanTrace(processedTrace) {
+    return processedTrace.timeOriginEvt.name === 'clock_sync' &&
+      processedTrace.timeOriginEvt.args.sync_id === TraceProcessor.TIMESPAN_MARKER_ID;
+  }
+
   /**
    * Returns all LayoutShift events that had no recent input.
    * Only a `weightedScore` per event is returned. For non-main-frame events, this is
@@ -26,28 +36,35 @@ class CumulativeLayoutShift {
   static getLayoutShiftEvents(processedTrace) {
     const layoutShiftEvents = [];
 
+    const isTimespan = CumulativeLayoutShift.isTimespanTrace(processedTrace);
+
     // Chromium will set `had_recent_input` if there was recent user input, which
-    // skips shift events from contributing to CLS. This flag is also set when
-    // Lighthouse changes the emulation size. This results in the first few shift
-    // events having `had_recent_input` set, so ignore it for those events.
+    // skips shift events from contributing to CLS. In navigation mode, this flag
+    // is also set when Lighthouse changes the emulation size, so ignore it for
+    // early shift events. In timespan mode, always respect `had_recent_input` so
+    // user input and window resizes are not counted as CLS.
     // See https://bugs.chromium.org/p/chromium/issues/detail?id=1094974.
-    let mustRespectHadRecentInput = false;
+    let mustRespectHadRecentInput = isTimespan;
 
     // Even if emulation was applied before navigating, Chrome will issue a viewport
     // change event after a navigation starts which is treated as an interaction when
     // deciding the `had_recent_input` flag. Anything within 500ms of this event should
     // always be counted for CLS regardless of the `had_recent_input` flag.
     // See https://bugs.chromium.org/p/chromium/issues/detail?id=1302667
-    let viewportChangeTs = processedTrace.timestamps.timeOrigin;
-    const firstViewportEvent = processedTrace.frameEvents.find(event => event.name === 'viewport');
-    if (firstViewportEvent) {
-      viewportChangeTs = firstViewportEvent.ts;
-    }
+    const firstViewportEvent = isTimespan ?
+      undefined :
+      processedTrace.frameEvents.find(event => event.name === 'viewport');
+    const viewportChangeTs = firstViewportEvent?.ts ?? processedTrace.timestamps.timeOrigin;
 
     for (const event of processedTrace.frameTreeEvents) {
       if (event.name !== 'LayoutShift' ||
           !event.args.data ||
           event.args.data.is_main_frame === undefined) {
+        continue;
+      }
+
+      // In timespan mode, ignore any buffered LayoutShift events from before the timespan started.
+      if (isTimespan && event.ts < processedTrace.timestamps.timeOrigin) {
         continue;
       }
 
@@ -58,8 +75,9 @@ class CumulativeLayoutShift {
       }
 
       if (event.args.data.had_recent_input) {
+        if (mustRespectHadRecentInput) continue;
         const timing = (event.ts - viewportChangeTs) / 1000;
-        if (timing > RECENT_INPUT_WINDOW || mustRespectHadRecentInput) continue;
+        if (timing > RECENT_INPUT_WINDOW) continue;
       } else {
         mustRespectHadRecentInput = true;
       }
