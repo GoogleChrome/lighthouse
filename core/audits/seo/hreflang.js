@@ -93,7 +93,8 @@ class Hreflang extends Audit {
         reasons.push(str_(UIStrings.unexpectedLanguage));
       }
 
-      if (!isFullyQualified(link.hrefRaw.toLowerCase())) {
+      // The URL parser drops leading and trailing spaces, so `href=" https://..."` is absolute.
+      if (!isFullyQualified(link.hrefRaw.trim().toLowerCase())) {
         reasons.push(str_(UIStrings.notFullyQualified));
       }
 
