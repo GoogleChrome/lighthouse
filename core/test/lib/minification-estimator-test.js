@@ -57,6 +57,23 @@ describe('minification estimator', () => {
       }
     });
 
+    it('should handle escaped quotes outside of strings', () => {
+      // Tailwind generates this for the class `before:content-['']`.
+      const full = String.raw`
+        .before\:content-\[\'\'\]::before {
+          content: '';
+        }
+
+        .my-class {
+          width: 100px;
+        }
+      `;
+
+      const minified = String.raw`.before\:content-\[\'\'\]::before{content:'';}` +
+        '.my-class{width:100px;}';
+      assert.equal(computeCSSTokenLength(full), minified.length);
+    });
+
     it('should handle comment edge cases', () => {
       const full = `
         /* here is a cool "string I found" */
