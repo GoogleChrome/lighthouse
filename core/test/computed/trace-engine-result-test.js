@@ -7,7 +7,9 @@
 import assert from 'assert/strict';
 
 import {TraceEngineResult} from '../../computed/trace-engine-result.js';
+import {TraceProcessor} from '../../lib/tracehouse/trace-processor.js';
 import {defaultSettings} from '../../config/constants.js';
+import {createTestTrace} from '../create-test-trace.js';
 import {readJson} from '../test-utils.js';
 
 const bigTrace = readJson('../fixtures/artifacts/cnn/trace.json.gz', import.meta);
@@ -233,6 +235,94 @@ describe('TraceEngineResult', () => {
           }
           assert.equal(datum.length > 10, true);
         }
+      });
+    });
+
+    describe('timespan layout shifts', () => {
+      /**
+       * @param {Array<{score: number, ts: number, had_recent_input?: boolean}>} shiftEventsData
+       */
+      function makeTimespanTrace(shiftEventsData) {
+        const trace = createTestTrace({traceEnd: 30_000});
+        const navStart = trace.traceEvents.find(e => e.name === 'navigationStart');
+        assert.ok(navStart);
+        const mainFrameId = navStart.args.frame;
+        trace.traceEvents = trace.traceEvents.filter(e => e.name !== 'navigationStart');
+        trace.traceEvents.push({
+          name: 'clock_sync',
+          cat: '__metadata',
+          ph: 'c',
+          pid: 13725,
+          tid: 222,
+          ts: 1_000_000,
+          dur: 0,
+          args: {
+            sync_id: TraceProcessor.TIMESPAN_MARKER_ID,
+          },
+        });
+
+        for (const {score, ts, had_recent_input = false} of shiftEventsData) { // eslint-disable-line camelcase
+          trace.traceEvents.push({
+            name: 'LayoutShift',
+            cat: 'loading',
+            ph: 'I',
+            pid: 1111,
+            tid: 222,
+            ts,
+            dur: 0,
+            args: {
+              frame: mainFrameId,
+              data: {
+                is_main_frame: true,
+                had_recent_input, // eslint-disable-line camelcase
+                score,
+                cumulative_score: score,
+                weighted_score_delta: score,
+              },
+            },
+          });
+        }
+        return trace;
+      }
+
+      it('preserves had_recent_input after a viewport resize in timespan mode', async () => {
+        const trace = makeTimespanTrace([
+          {score: 0.5, ts: 10_050_000, had_recent_input: true},
+        ]);
+        trace.traceEvents.push({
+          name: 'viewport',
+          ph: 'I',
+          pid: 1111,
+          tid: 222,
+          ts: 10_000_000,
+          dur: 0,
+          cat: 'loading',
+          args: {data: {frameID: 'ROOT_FRAME'}},
+        });
+
+        const result = await TraceEngineResult.request(
+          {trace, SourceMaps: [], HostDPR: 1, settings},
+          context
+        );
+        assert.equal(result.data.LayoutShifts.clusters.length, 0);
+        assert.equal(result.data.LayoutShifts.sessionMaxScore, 0);
+      });
+
+      it('excludes pre-timespan buffered LayoutShift events from TraceEngine', async () => {
+        const trace = makeTimespanTrace([
+          {score: 0.9, ts: 900_000, had_recent_input: false},
+          {score: 0.25, ts: 1_200_000, had_recent_input: false},
+        ]);
+
+        const result = await TraceEngineResult.request(
+          {trace, SourceMaps: [], HostDPR: 1, settings},
+          context
+        );
+        assert.equal(result.data.LayoutShifts.clusters.length, 1);
+        assert.equal(result.data.LayoutShifts.sessionMaxScore, 0.25);
+        // Original trace should remain unmodified.
+        const origShifts = trace.traceEvents.filter(e => e.name === 'LayoutShift');
+        assert.equal(origShifts.length, 2);
       });
     });
   });

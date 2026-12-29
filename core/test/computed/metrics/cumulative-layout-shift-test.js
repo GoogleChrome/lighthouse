@@ -7,6 +7,7 @@
 import assert from 'assert/strict';
 
 import {CumulativeLayoutShift} from '../../../computed/metrics/cumulative-layout-shift.js';
+import {TraceProcessor} from '../../../lib/tracehouse/trace-processor.js';
 import {createTestTrace} from '../../create-test-trace.js';
 import {readJson} from '../../test-utils.js';
 
@@ -495,6 +496,100 @@ describe('Metrics: CLS', () => {
           cumulativeLayoutShift: 2,
           cumulativeLayoutShiftMainFrame: 1,
           impactByNodeId: new Map(),
+        });
+      });
+    });
+
+    describe('timespan traces', () => {
+      /**
+       * @param {Array<{score: number, ts: number, had_recent_input?: boolean, is_main_frame?: boolean, weighted_score_delta?: number}>} shiftEventsData
+       * @param {{markerTs?: number}} [options]
+       */
+      function makeTimespanTrace(shiftEventsData, options = {}) {
+        const {markerTs = 1_000_000} = options;
+        const trace = makeTrace(shiftEventsData);
+        trace.traceEvents = trace.traceEvents.filter(e => e.name !== 'navigationStart');
+        trace.traceEvents.push({
+          name: 'clock_sync',
+          cat: '__metadata',
+          ph: 'c',
+          pid: 13725,
+          tid: 222,
+          ts: markerTs,
+          dur: 0,
+          args: {
+            sync_id: TraceProcessor.TIMESPAN_MARKER_ID,
+          },
+        });
+        return trace;
+      }
+
+      it('ignores shifts with recent input after a window resize during timespan', async () => {
+        const shiftEvents = [
+          {score: 1, ts: 10_050_000, had_recent_input: true},
+          {score: 1, ts: 10_200_000, had_recent_input: true},
+        ];
+        const trace = makeTimespanTrace(shiftEvents, {markerTs: 1_000_000});
+        // User resizes the window 9s into the timespan.
+        trace.traceEvents.push({
+          name: 'viewport',
+          ph: 'I',
+          pid: 1111,
+          tid: 222,
+          ts: 10_000_000,
+          dur: 0,
+          cat: 'loading',
+          args: {
+            data: {
+              frameID: 'ROOT_FRAME',
+            },
+          },
+        });
+
+        const result = await CumulativeLayoutShift.request(trace, context);
+        expect(result).toEqual({
+          cumulativeLayoutShift: 0,
+          cumulativeLayoutShiftMainFrame: 0,
+          impactByNodeId: new Map(),
+          newEngineResult: {cumulativeLayoutShift: 0, cumulativeLayoutShiftMainFrame: 0},
+          newEngineResultDiffered: false,
+        });
+      });
+
+      it('ignores shifts with recent input within the first 500ms of a timespan', async () => {
+        const shiftEvents = [
+          {score: 1, ts: 1_100_000, had_recent_input: true},
+          {score: 1, ts: 1_400_000, had_recent_input: true},
+          {score: 0.5, ts: 1_600_000, had_recent_input: false},
+        ];
+        const trace = makeTimespanTrace(shiftEvents, {markerTs: 1_000_000});
+
+        const result = await CumulativeLayoutShift.request(trace, context);
+        expect(result).toEqual({
+          cumulativeLayoutShift: 0.5,
+          cumulativeLayoutShiftMainFrame: 0.5,
+          impactByNodeId: new Map(),
+          newEngineResult: {cumulativeLayoutShift: 0.5, cumulativeLayoutShiftMainFrame: 0.5},
+          newEngineResultDiffered: false,
+        });
+      });
+
+      it('ignores buffered layout shifts from before the timespan marker', async () => {
+        const shiftEvents = [
+          {score: 1, ts: 900_000, had_recent_input: true},
+          {score: 1, ts: 950_000, had_recent_input: false},
+          {score: 0.25, ts: 1_000_000, had_recent_input: false},
+          {score: 0.25, ts: 1_200_000, had_recent_input: false, is_main_frame: false},
+        ];
+        const trace = makeTimespanTrace(shiftEvents, {markerTs: 1_000_000});
+
+        const result = await CumulativeLayoutShift.request(trace, context);
+        expect(result).toEqual({
+          cumulativeLayoutShift: 0.5,
+          cumulativeLayoutShiftMainFrame: 0.25,
+          impactByNodeId: new Map(),
+          newEngineResult: {cumulativeLayoutShift: 0.5, cumulativeLayoutShiftMainFrame: 0.25},
+          newEngineResultDiffered: false,
         });
       });
     });

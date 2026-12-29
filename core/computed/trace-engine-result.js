@@ -327,19 +327,27 @@ class TraceEngineResult {
     // In CumulativeLayoutShift.getLayoutShiftEvents we handle a bug in Chrome layout shift
     // trace events re: changing the viewport emulation resulting in incorrectly set `had_recent_input`.
     // Below, the same logic is applied to set those problem events' `had_recent_input` to false, so that
-    // the trace engine will count them.
+    // the trace engine will count them. In timespan mode, buffered LayoutShift events from before the
+    // timespan marker are also excluded so the trace engine matches CumulativeLayoutShift.
     // The trace events are copied-on-write, so the original trace remains unmodified.
     const processedTrace = await ProcessedTrace.request(data.trace, context);
+    const isTimespan = CumulativeLayoutShift.isTimespanTrace(processedTrace);
     const layoutShiftEvents = new Set(
       CumulativeLayoutShift.getLayoutShiftEvents(processedTrace).map(e => e.event));
 
-    // Avoid modifying the input array, copying only if an event is modified.
+    // Avoid modifying the input array, copying only if an event is modified or excluded.
     let traceEvents = data.trace.traceEvents;
     let copied = false;
+    let hasExcludedEvents = false;
     for (let i = 0; i < traceEvents.length; i++) {
       let event = traceEvents[i];
       if (event.name !== 'LayoutShift') continue;
       if (!event.args.data) continue;
+
+      if (isTimespan && event.ts < processedTrace.timestamps.timeOrigin) {
+        hasExcludedEvents = true;
+        continue;
+      }
 
       const isConsidered = layoutShiftEvents.has(event);
       if (event.args.data.had_recent_input && isConsidered) {
@@ -352,6 +360,10 @@ class TraceEngineResult {
         event.args.data.had_recent_input = false;
         traceEvents[i] = event;
       }
+    }
+    if (hasExcludedEvents) {
+      traceEvents = traceEvents.filter(event =>
+        event.name !== 'LayoutShift' || event.ts >= processedTrace.timestamps.timeOrigin);
     }
 
     const result =
