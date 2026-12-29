@@ -154,7 +154,7 @@ function getResult(image, DPR) {
   const [expectedWidth, expectedHeight] =
       expectedImageSize(image.displayedWidth, image.displayedHeight, DPR);
   return {
-    url: UrlUtils.elideDataURI(image.src),
+    url: image.src,
     node: Audit.makeNodeItem(image.node),
     displayedSize: `${image.displayedWidth} x ${image.displayedHeight}`,
     actualSize: `${image.naturalDimensions.width} x ${image.naturalDimensions.height}`,
@@ -298,6 +298,10 @@ class ImageSizeResponsive extends Audit {
     ];
 
     const finalResults = sortResultsBySizeDelta(deduplicateResultsByUrl(results));
+    // Distinct data URLs can share the same prefix. Shorten them only for display.
+    for (const result of finalResults) {
+      result.url = UrlUtils.elideDataURI(result.url);
+    }
 
     return {
       score: Number(results.length === 0),
