@@ -7,8 +7,9 @@
 import * as jestMock from 'jest-mock';
 
 import ImageElements from '../../../gather/gatherers/image-elements.js';
-import {createMockContext, createMockDriver, createMockSession} from
-  '../mock-driver.js';
+import log from '../../../lib/lighthouse-logger.js';
+import {LighthouseError} from '../../../lib/lh-error.js';
+import {createMockContext, createMockDriver} from '../mock-driver.js';
 import {fnAny, readJson, timers} from '../../test-utils.js';
 
 const devtoolsLog = readJson('../../fixtures/artifacts/paul/devtoolslog.json', import.meta);
@@ -33,7 +34,7 @@ function mockElement(partial = {}) {
     attributeHeight: '',
     naturalDimensions: undefined,
     cssEffectiveRules: undefined,
-    computedStyles: {position: 'absolute', objectFit: '', imageRendering: ''},
+    computedStyles: {position: 'static', objectFit: '', imageRendering: ''},
     isCss: false,
     isPicture: false,
     isInShadowDOM: false,
@@ -59,301 +60,312 @@ function mockElement(partial = {}) {
 function makeImageElements() {
   const gatherer = new ImageElements();
   jestMock.spyOn(gatherer, 'collectExtraDetails');
-  jestMock.spyOn(gatherer, 'fetchSourceRules');
-  jestMock.spyOn(gatherer, 'fetchElementWithSizeInformation');
+  jestMock.spyOn(gatherer, 'fetchElementsWithSizeInformation');
   return gatherer;
 }
 
 describe('ImageElements', () => {
-  describe('.fetchElementsWithSizingInformation', () => {
+  describe('.fetchElementsWithSizeInformation', () => {
     before(() => timers.useFakeTimers());
     after(() => timers.dispose());
 
+    const originalImage = globalThis.Image;
     let gatherer = makeImageElements();
     let driver = createMockDriver();
     beforeEach(() => {
       gatherer = makeImageElements();
       driver = createMockDriver();
     });
-
-    it('uses natural dimensions from cache if possible', async () => {
-      const element = mockElement();
-      gatherer._naturalSizeCache.set(element.src, {
-        naturalWidth: 200,
-        naturalHeight: 200,
-      });
-
-      await gatherer.fetchElementWithSizeInformation(driver.asDriver(), element);
-
-      expect(driver._executionContext.evaluate).not.toHaveBeenCalled();
-      expect(element).toEqual(mockElement({
-        naturalDimensions: {
-          width: 200,
-          height: 200,
-        },
-      }));
+    afterEach(() => {
+      if (originalImage === undefined) {
+        // @ts-expect-error - restoring undefined browser Image global in Node
+        delete globalThis.Image;
+      } else {
+        globalThis.Image = originalImage;
+      }
     });
 
-    it('evaluates natural dimensions if not in cache', async () => {
-      const element = mockElement();
-      driver._executionContext.evaluate.mockReturnValue({
-        naturalWidth: 200,
-        naturalHeight: 200,
-      });
+    it('deduplicates URLs, skips empty src, and handles partial failures in one batch',
+      async () => {
+        const elA1 = mockElement({src: 'https://example.com/a.png'});
+        const elA2 = mockElement({src: 'https://example.com/a.png'});
+        const elB = mockElement({src: 'https://example.com/broken.png'});
+        const elEmpty = mockElement({src: ''});
 
-      await gatherer.fetchElementWithSizeInformation(driver.asDriver(), element);
+        driver._executionContext.evaluate.mockResolvedValue([
+          {naturalWidth: 400, naturalHeight: 300},
+          null,
+        ]);
 
-      expect(gatherer._naturalSizeCache.get(element.src)).toEqual({
-        naturalWidth: 200,
-        naturalHeight: 200,
-      });
-      expect(element).toEqual(mockElement({
-        naturalDimensions: {
-          width: 200,
-          height: 200,
-        },
-      }));
-    });
+        const skipped = await gatherer.fetchElementsWithSizeInformation(
+          driver.asDriver(),
+          [elA1, elA2, elB, elEmpty]
+        );
 
-    it('handles error when calculating natural dimensions', async () => {
-      const element = mockElement();
-      driver._executionContext.evaluate.mockRejectedValue(new Error());
+        expect(skipped).toEqual([]);
+        expect(driver.defaultSession.setNextProtocolTimeout).toHaveBeenCalledWith(2500);
+        expect(driver._executionContext.evaluate).toHaveBeenCalledTimes(1);
+        expect(driver._executionContext.evaluate.mock.calls[0][1]).toEqual({
+          args: [['https://example.com/a.png', 'https://example.com/broken.png'], 250],
+          useIsolation: true,
+        });
+        expect(elA1.naturalDimensions).toEqual({width: 400, height: 300});
+        expect(elA2.naturalDimensions).toEqual({width: 400, height: 300});
+        expect(elB.naturalDimensions).toBeUndefined();
+        expect(elEmpty.naturalDimensions).toBeUndefined();
+      }
+    );
 
-      const returnPromise = gatherer.fetchElementWithSizeInformation(driver.asDriver(), element);
+    it('clamps protocol timeout with headroom and skips batches when <250ms remain', async () => {
+      driver._executionContext.evaluate.mockResolvedValue([{naturalWidth: 10, naturalHeight: 10}]);
 
-      await expect(returnPromise).resolves.not.toThrow();
-      expect(element).toEqual(mockElement()); // Element unchanged
-    });
-  });
-
-  describe('.fetchSourceRules', () => {
-    before(() => timers.useFakeTimers());
-    after(() => timers.dispose());
-
-    let gatherer = makeImageElements();
-    let session = createMockSession();
-
-    beforeEach(() => {
-      gatherer = makeImageElements();
-      session = createMockSession();
-    });
-
-    it('handles no node found error', async () => {
-      session.sendCommand.mockImplementationOnce(() => {
-        throw Error('No node found');
-      });
-
-      const returnPromise = gatherer.fetchSourceRules(
-        session.asSession(),
-        '1,HTML,1,BODY,1,IMG',
-        mockElement()
+      const skipped1 = await gatherer.fetchElementsWithSizeInformation(
+        driver.asDriver(),
+        [mockElement({src: 'https://example.com/a.png'})],
+        {deadline: Date.now() + 1800}
       );
-      await expect(returnPromise).resolves.not.toThrow();
+      expect(skipped1).toEqual([]);
+      expect(driver.defaultSession.setNextProtocolTimeout).toHaveBeenLastCalledWith(1800);
+
+      const skipped2 = await gatherer.fetchElementsWithSizeInformation(
+        driver.asDriver(),
+        [mockElement({src: 'https://example.com/b.png'})],
+        {deadline: Date.now() + 900}
+      );
+      expect(skipped2).toEqual([]);
+      expect(driver.defaultSession.setNextProtocolTimeout).toHaveBeenLastCalledWith(1250);
+
+      const skippedEl = mockElement({src: 'https://example.com/c.png'});
+      const skipped3 = await gatherer.fetchElementsWithSizeInformation(
+        driver.asDriver(),
+        [skippedEl],
+        {deadline: Date.now() + 100}
+      );
+      expect(skipped3).toEqual([skippedEl]);
+      expect(skippedEl.naturalDimensions).toBeUndefined();
+      expect(driver._executionContext.evaluate).toHaveBeenCalledTimes(2);
+      expect(driver.defaultSession.setNextProtocolTimeout).toHaveBeenCalledTimes(2);
     });
 
-    it('gets sizes from inline style', async () => {
-      session.sendCommand
-        .mockResponse('DOM.pushNodeByPathToFrontend', {nodeId: 1})
-        .mockResponse('CSS.getMatchedStylesForNode', {inlineStyle: {cssProperties: [
-          {name: 'width', value: '200px'},
-          {name: 'height', value: '200px'},
-          {name: 'aspect-ratio', value: '1 / 1'},
-        ]}});
+    it('handles non-fatal evaluation errors cleanly', async () => {
+      const element = mockElement({src: 'https://example.com/err.png'});
+      driver._executionContext.evaluate.mockRejectedValue(new Error('protocol error'));
 
-      const element = mockElement();
-      await gatherer.fetchSourceRules(session.asSession(), element.node.devtoolsNodePath, element);
+      const returnPromise = gatherer.fetchElementsWithSizeInformation(
+        driver.asDriver(),
+        [element]
+      );
 
-      expect(element).toEqual(mockElement({
-        cssEffectiveRules: {
-          width: '200px',
-          height: '200px',
-          aspectRatio: '1 / 1',
-        },
-      }));
+      await expect(returnPromise).resolves.toEqual([]);
+      expect(element.naturalDimensions).toBeUndefined();
     });
 
-    it('gets sizes from attributes', async () => {
-      session.sendCommand
-        .mockResponse('DOM.pushNodeByPathToFrontend', {nodeId: 1})
-        .mockResponse('CSS.getMatchedStylesForNode', {attributesStyle: {cssProperties: [
-          {name: 'width', value: '200px'},
-          {name: 'height', value: '200px'},
-        ]}});
+    it('rethrows TARGET_CRASHED errors without issuing further batches', async () => {
+      const elements = Array.from({length: 20}, (_, i) =>
+        mockElement({src: `https://example.com/crash-${i}.png`})
+      );
+      const crashErr = new LighthouseError(LighthouseError.errors.TARGET_CRASHED);
+      driver._executionContext.evaluate.mockRejectedValue(crashErr);
 
-      const element = mockElement();
-      await gatherer.fetchSourceRules(session.asSession(), element.node.devtoolsNodePath, element);
-
-      expect(element).toEqual(mockElement({
-        cssEffectiveRules: {
-          width: '200px',
-          height: '200px',
-          aspectRatio: null,
-        },
-      }));
+      await expect(
+        gatherer.fetchElementsWithSizeInformation(driver.asDriver(), elements)
+      ).rejects.toThrow(crashErr);
+      expect(driver._executionContext.evaluate).toHaveBeenCalledTimes(1);
     });
 
-    it('gets sizes from matching CSS rules', async () => {
-      session.sendCommand
-        .mockResponse('DOM.pushNodeByPathToFrontend', {nodeId: 1})
-        .mockResponse('CSS.getMatchedStylesForNode', {matchedCSSRules: [
-          {
-            rule: {
-              selectorList: {selectors: [{text: 'img'}]},
-              style: {cssProperties: [
-                {name: 'width', value: '200px'},
-                {name: 'height', value: '200px'},
-              ]},
-            },
-            matchingSelectors: [0],
-          },
-          {
-            rule: {
-              selectorList: {selectors: [{text: '.classy'}]},
-              style: {cssProperties: [
-                {name: 'aspect-ratio', value: '1 / 1'},
-              ]},
-            },
-            matchingSelectors: [0],
-          },
-        ]});
+    it('batches >16 unique URLs and stops when deadline is exceeded', async () => {
+      const elements = Array.from({length: 20}, (_, i) =>
+        mockElement({src: `https://example.com/img-${i}.png`})
+      );
+      const deadline = Date.now() + 5000;
+      driver._executionContext.evaluate.mockImplementation(async (_fn, {args: [urls]}) => {
+        timers.advanceTimersByTime(5000);
+        return urls.map(() => ({naturalWidth: 100, naturalHeight: 50}));
+      });
 
-      const element = mockElement();
-      await gatherer.fetchSourceRules(session.asSession(), element.node.devtoolsNodePath, element);
+      const skipped = await gatherer.fetchElementsWithSizeInformation(
+        driver.asDriver(),
+        elements,
+        {deadline}
+      );
 
-      expect(element).toEqual(mockElement({
-        cssEffectiveRules: {
-          width: '200px',
-          height: '200px',
-          aspectRatio: '1 / 1',
-        },
-      }));
+      expect(driver._executionContext.evaluate).toHaveBeenCalledTimes(1);
+      expect(driver._executionContext.evaluate.mock.calls[0][1].args[0]).toHaveLength(16);
+      expect(elements[0].naturalDimensions).toEqual({width: 100, height: 50});
+      expect(elements[15].naturalDimensions).toEqual({width: 100, height: 50});
+      expect(elements[16].naturalDimensions).toBeUndefined();
+      expect(skipped).toEqual(elements.slice(16));
     });
+
+    it('resolves load, error, and per-image timeout independently in determineNaturalSizes',
+      async () => {
+        driver._executionContext.evaluate.mockResolvedValue([]);
+        await gatherer.fetchElementsWithSizeInformation(driver.asDriver(), [
+          mockElement({src: 'https://example.com/ok.png'}),
+        ]);
+        const determineNaturalSizes = driver._executionContext.evaluate.mock.calls[0][0];
+
+        /** @type {Array<{listeners: Map<string, Set<Function>>, removedSrc: boolean, src: string, naturalWidth: number, naturalHeight: number}>} */
+        const createdImages = [];
+        class FakeImage {
+          constructor() {
+            this.listeners = new Map([['load', new Set()], ['error', new Set()]]);
+            this.removedSrc = false;
+            this.naturalWidth = 0;
+            this.naturalHeight = 0;
+            this._src = '';
+            createdImages.push(this);
+          }
+          /** @param {string} type @param {Function} fn */
+          addEventListener(type, fn) {
+            this.listeners.get(type)?.add(fn);
+          }
+          /** @param {string} type @param {Function} fn */
+          removeEventListener(type, fn) {
+            this.listeners.get(type)?.delete(fn);
+          }
+          /** @param {string} attr */
+          removeAttribute(attr) {
+            if (attr === 'src') this.removedSrc = true;
+          }
+          /** @param {string} value */
+          set src(value) {
+            this._src = value;
+            if (value.endsWith('ok.png')) {
+              this.naturalWidth = 640;
+              this.naturalHeight = 480;
+              queueMicrotask(() => {
+                for (const fn of this.listeners.get('load') || []) fn();
+              });
+            } else if (value.endsWith('bad.png')) {
+              queueMicrotask(() => {
+                for (const fn of this.listeners.get('error') || []) fn();
+              });
+            }
+          }
+          get src() {
+            return this._src;
+          }
+        }
+
+        // @ts-expect-error - stubbing browser Image global for unit test
+        globalThis.Image = FakeImage;
+        const resultPromise = determineNaturalSizes([
+          'https://example.com/ok.png',
+          'https://example.com/bad.png',
+          'https://example.com/slow.png',
+        ], 250);
+
+        await Promise.resolve();
+        timers.advanceTimersByTime(250);
+        const results = await resultPromise;
+
+        expect(results).toEqual([
+          {naturalWidth: 640, naturalHeight: 480},
+          null,
+          null,
+        ]);
+        // Only timed-out image clears src attribute to abort fetch; load/error do not.
+        expect(createdImages[0].removedSrc).toBe(false);
+        expect(createdImages[1].removedSrc).toBe(false);
+        expect(createdImages[2].removedSrc).toBe(true);
+        expect(createdImages[2].listeners.get('load')?.size).toBe(0);
+        expect(createdImages[2].listeners.get('error')?.size).toBe(0);
+      }
+    );
   });
 
   describe('.collectExtraDetails', () => {
-    before(() => timers.useFakeTimers());
-    after(() => timers.dispose());
-
     let gatherer = makeImageElements();
     let driver = createMockDriver().asDriver();
 
     beforeEach(() => {
       driver = createMockDriver().asDriver();
       gatherer = makeImageElements();
-      gatherer.fetchSourceRules = fnAny();
-      gatherer.fetchElementWithSizeInformation = fnAny();
+      gatherer.fetchElementsWithSizeInformation = fnAny().mockResolvedValue([]);
     });
 
-    it('respects the overall time budget for source rules', async () => {
-      const elements = [
-        mockElement({isInShadowDOM: false, isCss: false}),
-        mockElement({isInShadowDOM: false, isCss: false}),
-        mockElement({isInShadowDOM: false, isCss: false}),
-      ];
-      gatherer.fetchSourceRules = fnAny().mockImplementation(async () => {
-        timers.advanceTimersByTime(6000);
-      });
+    it('logs a warning when elements are skipped due to the time budget', async () => {
+      const elements = Array.from({length: 40}, (_, i) =>
+        mockElement({src: `https://example.com/${i}.png`, isCss: true})
+      );
+      gatherer.fetchElementsWithSizeInformation = fnAny().mockResolvedValue(elements.slice(32));
 
-      await gatherer.collectExtraDetails(driver, elements);
+      /** @type {Array<unknown>} */
+      const warnings = [];
+      /** @param {unknown} evt */
+      const saveWarning = evt => warnings.push(evt);
+      log.events.on('warning', saveWarning);
+      try {
+        await gatherer.collectExtraDetails(driver, elements);
+      } finally {
+        log.events.off('warning', saveWarning);
+      }
 
-      expect(gatherer.fetchSourceRules).toHaveBeenCalledTimes(1);
+      expect(gatherer.fetchElementsWithSizeInformation).toHaveBeenCalledTimes(1);
+      expect(gatherer.fetchElementsWithSizeInformation).toHaveBeenCalledWith(
+        driver, elements, {deadline: expect.any(Number)}
+      );
+      expect(warnings).toEqual([
+        ['ImageElements', 'Reached gathering budget of 5s. Skipped extra details for 8/40'],
+      ]);
     });
 
-    it('fetch source rules to determine sizing for non-shadow DOM/non-CSS images', async () => {
-      const elements = [
-        mockElement({isInShadowDOM: false, isCss: false}),
-        mockElement({isInShadowDOM: true, isCss: false}),
-        mockElement({isInShadowDOM: false, isCss: true}),
-      ];
+    it('deduplicates URLs across all elements before batching', async () => {
+      const mockDriver = createMockDriver();
+      const realGatherer = makeImageElements();
+      mockDriver._executionContext.evaluate.mockResolvedValue([
+        {naturalWidth: 320, naturalHeight: 240},
+        null,
+      ]);
 
-      await gatherer.collectExtraDetails(driver, elements);
+      const el1 = mockElement({src: 'https://example.com/ok.png', isCss: true});
+      const el2 = mockElement({src: 'https://example.com/broken.png', isCss: true});
+      const el3 = mockElement({src: 'https://example.com/ok.png', isCss: true});
+      const el4 = mockElement({src: 'https://example.com/broken.png', isCss: true});
 
-      expect(gatherer.fetchSourceRules).toHaveBeenCalledTimes(1);
+      await realGatherer.collectExtraDetails(mockDriver.asDriver(), [el1, el2, el3, el4]);
+
+      expect(mockDriver._executionContext.evaluate).toHaveBeenCalledTimes(1);
+      expect(mockDriver._executionContext.evaluate.mock.calls[0][1].args[0])
+        .toEqual(['https://example.com/ok.png', 'https://example.com/broken.png']);
+      expect(el1.naturalDimensions).toEqual({width: 320, height: 240});
+      expect(el2.naturalDimensions).toBeUndefined();
+      expect(el3.naturalDimensions).toEqual({width: 320, height: 240});
+      expect(el4.naturalDimensions).toBeUndefined();
     });
 
-    it('fetch multiple source rules for non-shadow DOM/non-CSS images', async () => {
-      const elements = [
-        mockElement({isInShadowDOM: false, isCss: false}),
-        mockElement({isInShadowDOM: false, isCss: false}),
-      ];
+    it('fetch size information for image with picture, css, or srcset with non-empty src',
+      async () => {
+        const elements = [
+          mockElement({src: 'https://example.com/a.png', isPicture: false, isCss: false, srcset: 'src'}),
+          mockElement({src: 'https://example.com/b.png', isPicture: true, isCss: false, srcset: ''}),
+          mockElement({src: 'https://example.com/c.png', isPicture: false, isCss: true, srcset: ''}),
+          mockElement({src: 'https://example.com/d.png', isPicture: false, isCss: false, srcset: ''}),
+          mockElement({src: '', isPicture: false, isCss: false, srcset: 'lazy.png 2x'}),
+        ];
 
-      await gatherer.collectExtraDetails(driver, elements);
+        await gatherer.collectExtraDetails(driver, elements);
 
-      expect(gatherer.fetchSourceRules).toHaveBeenCalledTimes(2);
-    });
-
-    it('skips source rules when width and height attributes are explicitly set', async () => {
-      const elements = [
-        mockElement({
-          isInShadowDOM: false,
-          isCss: false,
-          attributeWidth: '200',
-          attributeHeight: '100',
-        }),
-        mockElement({
-          isInShadowDOM: false,
-          isCss: false,
-          attributeWidth: '200',
-          attributeHeight: '',
-        }),
-      ];
-
-      await gatherer.collectExtraDetails(driver, elements);
-
-      expect(gatherer.fetchSourceRules).toHaveBeenCalledTimes(1);
-    });
-
-    it('fetch size information for image with picture', async () => {
-      const elements = [
-        mockElement({src: 'https://example.com/a.png', isPicture: false, isCss: true, srcset: 'src'}),
-        mockElement({src: 'https://example.com/b.png', isPicture: true, isCss: false, srcset: 'src'}),
-        mockElement({src: 'https://example.com/c.png', isPicture: false, isCss: true}),
-        mockElement({src: 'https://example.com/d.png', isPicture: false, isCss: false}),
-      ];
-
-      await gatherer.collectExtraDetails(driver, elements);
-
-      expect(gatherer.fetchElementWithSizeInformation).toHaveBeenCalledTimes(3);
-    });
+        expect(gatherer.fetchElementsWithSizeInformation).toHaveBeenCalledTimes(1);
+        expect(gatherer.fetchElementsWithSizeInformation).toHaveBeenCalledWith(
+          driver,
+          [elements[0], elements[1], elements[2]],
+          {deadline: expect.any(Number)}
+        );
+      }
+    );
   });
 
   it('works on real artifacts', async () => {
     const gatherer = new ImageElements();
     const mockContext = createMockContext();
-    mockContext.driver.defaultSession.sendCommand
-      .mockResponse('DOM.enable')
-      .mockResponse('CSS.enable')
-      .mockResponse('DOM.getDocument')
-      .mockResponse('DOM.pushNodeByPathToFrontend', {nodeId: 1})
-      .mockResponse('CSS.getMatchedStylesForNode', {attributesStyle: {cssProperties: [
-        {name: 'width', value: '200px'},
-        {name: 'height', value: '200px'},
-      ]}})
-      .mockResponse('CSS.disable')
-      .mockResponse('DOM.disable');
-    mockContext.driver._executionContext.evaluate.mockReturnValue([mockElement()]);
-
-    const artifact = await gatherer.getArtifact({
-      ...mockContext.asContext(),
-      dependencies: {DevtoolsLog: devtoolsLog},
-    });
-
-    expect(artifact).toEqual([
-      mockElement({
-        cssEffectiveRules: {
-          width: '200px',
-          height: '200px',
-          aspectRatio: null,
-        },
-      }),
-    ]);
-  });
-
-  it('skips DOM and CSS domain enable when no images need source rules', async () => {
-    const gatherer = new ImageElements();
-    const mockContext = createMockContext();
-    const sizedElement = mockElement({attributeWidth: '200', attributeHeight: '200'});
-    mockContext.driver._executionContext.evaluate.mockReturnValue([sizedElement]);
+    const elements = [
+      mockElement({cssEffectiveRules: {width: '200px', height: '200px', aspectRatio: null}}),
+      mockElement({isCss: true, src: ''}),
+      mockElement({isInShadowDOM: true}),
+    ];
+    mockContext.driver._executionContext.evaluate.mockReturnValue(elements);
 
     const artifact = await gatherer.getArtifact({
       ...mockContext.asContext(),
@@ -361,33 +373,6 @@ describe('ImageElements', () => {
     });
 
     expect(mockContext.driver.defaultSession.sendCommand).not.toHaveBeenCalled();
-    expect(artifact).toEqual([sizedElement]);
-  });
-
-  describe('html attribute sized check', () => {
-    it('fails if it is empty', () => {
-      expect(ImageElements.doesHtmlAttrProvideExplicitSize('')).toEqual(false);
-    });
-
-    it('handles non-numeric edgecases', () => {
-      expect(ImageElements.doesHtmlAttrProvideExplicitSize('zero')).toEqual(false);
-      expect(ImageElements.doesHtmlAttrProvideExplicitSize('1002$')).toEqual(true); // interpretted as 1002
-      expect(ImageElements.doesHtmlAttrProvideExplicitSize('s-5')).toEqual(false);
-      expect(ImageElements.doesHtmlAttrProvideExplicitSize('3,000')).toEqual(true); // interpretted as 3
-      expect(ImageElements.doesHtmlAttrProvideExplicitSize('100.0')).toEqual(true); // interpretted as 100
-      expect(ImageElements.doesHtmlAttrProvideExplicitSize('2/3')).toEqual(true); // interpretted as 2
-      expect(ImageElements.doesHtmlAttrProvideExplicitSize('-2020')).toEqual(false);
-      expect(ImageElements.doesHtmlAttrProvideExplicitSize('+2020')).toEqual(false); // see doesHtmlAttrProvideExplicitSize comments about positive-sign
-    });
-
-    it('passes on zero input', () => {
-      expect(ImageElements.doesHtmlAttrProvideExplicitSize('0')).toEqual(true);
-    });
-
-    it('passes on non-zero non-negative integer input', () => {
-      expect(ImageElements.doesHtmlAttrProvideExplicitSize('1')).toEqual(true);
-      expect(ImageElements.doesHtmlAttrProvideExplicitSize('250')).toEqual(true);
-      expect(ImageElements.doesHtmlAttrProvideExplicitSize('4000000')).toEqual(true);
-    });
+    expect(artifact).toEqual(elements);
   });
 });

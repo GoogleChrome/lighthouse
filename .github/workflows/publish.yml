@@ -22,7 +22,7 @@ jobs:
     outputs:
       should_run: ${{ steps.should_run.outputs.should_run }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: print latest_commit
@@ -54,13 +54,12 @@ jobs:
       id-token: write
       contents: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: # zizmor: ignore[cache-poisoning] setup-node does not configure a cache; builds from clean node_modules
           node-version: '26'
-          registry-url: 'https://registry.npmjs.org'
       - name: Update npm for Trusted Publishing
         run: npm install -g npm@latest
       - run: yarn --frozen-lockfile
@@ -78,13 +77,12 @@ jobs:
       id-token: write
       contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: # zizmor: ignore[cache-poisoning] setup-node does not configure a cache; builds from clean node_modules
           node-version: '26'
-          registry-url: 'https://registry.npmjs.org'
       - name: Update npm for Trusted Publishing
         run: npm install -g npm@latest
       - run: yarn --frozen-lockfile
@@ -92,6 +90,12 @@ jobs:
       - name: Publish to npm
         run: |
           npm publish --provenance --access public --registry https://registry.npmjs.org/
+      - name: Deploy viewer and treemap
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          yarn deploy-viewer
+          yarn deploy-treemap
       - name: Create GitHub Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

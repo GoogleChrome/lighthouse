@@ -66,6 +66,27 @@ describe('ExecutionContext', () => {
     expect(executionContext.getContextId()).toEqual(undefined);
   });
 
+  it('should detach protocol listeners and clear context on dispose', async () => {
+    const executionContext = new ExecutionContext(sessionMock);
+
+    const frameListener = sessionMock.on.mock.calls
+      .find(call => call[0] === 'Page.frameNavigated')?.[1];
+    const destroyedListener = sessionMock.on.mock.calls
+      .find(call => call[0] === 'Runtime.executionContextDestroyed')?.[1];
+
+    await forceNewContextId(executionContext, 42);
+    expect(executionContext.getContextId()).toEqual(42);
+
+    executionContext.dispose();
+
+    expect(executionContext.getContextId()).toEqual(undefined);
+    expect(sessionMock.off).toHaveBeenCalledWith('Page.frameNavigated', frameListener);
+    expect(sessionMock.off).toHaveBeenCalledWith(
+      'Runtime.executionContextDestroyed',
+      destroyedListener
+    );
+  });
+
   // it('TODO: should cache native objects in page');
 });
 
@@ -250,6 +271,7 @@ describe('.evaluate', () => {
 const URL = globalThis.__nativeURL || globalThis.URL;
 const performance = globalThis.__nativePerformance || globalThis.performance;
 const fetch = globalThis.__nativeFetch || globalThis.fetch;
+const Map = globalThis.__nativeMap || globalThis.Map;
         globalThis.__lighthouseExecutionContextUniqueIdentifier =
           undefined;
 

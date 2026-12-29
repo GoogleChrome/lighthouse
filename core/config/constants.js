@@ -63,6 +63,7 @@ const defaultSettings = {
   throttlingMethod: 'simulate',
   screenEmulation: screenEmulationMetrics.mobile,
   emulatedUserAgent: userAgents.mobile,
+  emulatedUserAgentMetadata: null, // The form factor determines the default, see lib/emulation.js
 
   auditMode: false,
   gatherMode: false,

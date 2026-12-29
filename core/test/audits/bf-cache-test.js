@@ -136,4 +136,77 @@ describe('BFCache audit', () => {
     if (result.details?.type !== 'table') throw new Error('details were not a table');
     expect(result.details.items).toHaveLength(0);
   });
+
+  it('combines and deduplicates multiple bfcache failures', async () => {
+    /** @type {any} */
+    const artifacts = {
+      HostProduct: 'Chrome/109.0.5000.0',
+      BFCacheFailures: [
+        {
+          notRestoredReasonsTree: {
+            PageSupportNeeded: {},
+            Circumstantial: {},
+            SupportPending: {},
+          },
+        },
+        {
+          notRestoredReasonsTree: {
+            PageSupportNeeded: {
+              AppBanner: ['https://example.com', 'https://frame.com'],
+            },
+            Circumstantial: {
+              BackForwardCacheDisabled: ['https://example.com'],
+            },
+            SupportPending: {},
+          },
+        },
+        {
+          notRestoredReasonsTree: {
+            PageSupportNeeded: {
+              AppBanner: ['https://example.com', 'https://other.com'],
+              WebLocks: [],
+            },
+            Circumstantial: {},
+            SupportPending: {
+              CacheControlNoStore: ['https://other.com'],
+            },
+          },
+        },
+      ],
+    };
+
+    const result = await BFCache.audit(artifacts);
+
+    expect(result.displayValue).toBeDisplayString('5 failure reasons');
+    expect(result.score).toEqual(0);
+
+    if (result.details?.type !== 'table') throw new Error('details were not a table');
+
+    const {items} = result.details;
+    expect(items).toHaveLength(4);
+
+    expect(items[0].protocolReason).toEqual('AppBanner');
+    expect(items[0].failureType).toBeDisplayString('Actionable');
+    expect(items[0].subItems?.items).toEqual([
+      {frameUrl: 'https://example.com'},
+      {frameUrl: 'https://frame.com'},
+      {frameUrl: 'https://other.com'},
+    ]);
+
+    expect(items[1].protocolReason).toEqual('WebLocks');
+    expect(items[1].failureType).toBeDisplayString('Actionable');
+    expect(items[1].subItems?.items).toEqual([]);
+
+    expect(items[2].protocolReason).toEqual('CacheControlNoStore');
+    expect(items[2].failureType).toBeDisplayString('Pending browser support');
+    expect(items[2].subItems?.items).toEqual([
+      {frameUrl: 'https://other.com'},
+    ]);
+
+    expect(items[3].protocolReason).toEqual('BackForwardCacheDisabled');
+    expect(items[3].failureType).toBeDisplayString('Not actionable');
+    expect(items[3].subItems?.items).toEqual([
+      {frameUrl: 'https://example.com'},
+    ]);
+  });
 });

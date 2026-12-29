@@ -68,6 +68,8 @@ class UserFlow {
     this._gatherStepRunnerOptions = new WeakMap();
     /** @type {AbortController} */
     this._controller = new AbortController();
+    /** @type {number|undefined} */
+    this._benchmarkIndex = undefined;
 
     page.on('close', () => {
       this.dispose();
@@ -121,6 +123,9 @@ class UserFlow {
    * @param {LH.UserFlow.StepFlags} [flags]
    */
   _addGatherStep(gatherResult, flags) {
+    if (this._benchmarkIndex === undefined && gatherResult.artifacts.BenchmarkIndex) {
+      this._benchmarkIndex = gatherResult.artifacts.BenchmarkIndex;
+    }
     const gatherStep = {
       artifacts: gatherResult.artifacts,
       flags,
@@ -142,6 +147,7 @@ class UserFlow {
       config: this._options?.config,
       flags: nextFlags,
       signal: this._controller.signal,
+      benchmarkIndex: this._benchmarkIndex,
     });
 
     this._addGatherStep(gatherResult, nextFlags);
@@ -196,8 +202,11 @@ class UserFlow {
   async endNavigation() {
     if (this.currentTimespan) throw new Error('Timespan already in progress');
     if (!this.currentNavigation) throw new Error('No navigation in progress');
-    await this.currentNavigation.continueAndAwaitResult();
-    this.currentNavigation = undefined;
+    try {
+      await this.currentNavigation.continueAndAwaitResult();
+    } finally {
+      this.currentNavigation = undefined;
+    }
   }
 
   /**
@@ -212,6 +221,7 @@ class UserFlow {
     const timespan = await startTimespanGather(this._page, {
       config: this._options?.config,
       flags: nextFlags,
+      benchmarkIndex: this._benchmarkIndex,
     });
     this.currentTimespan = {timespan, flags: nextFlags};
   }
@@ -221,10 +231,12 @@ class UserFlow {
     if (this.currentNavigation) throw new Error('Navigation already in progress');
 
     const {timespan, flags} = this.currentTimespan;
-    const gatherResult = await timespan.endTimespanGather();
-    this.currentTimespan = undefined;
-
-    this._addGatherStep(gatherResult, flags);
+    try {
+      const gatherResult = await timespan.endTimespanGather();
+      this._addGatherStep(gatherResult, flags);
+    } finally {
+      this.currentTimespan = undefined;
+    }
   }
 
   /**
@@ -239,6 +251,7 @@ class UserFlow {
     const gatherResult = await snapshotGather(this._page, {
       config: this._options?.config,
       flags: nextFlags,
+      benchmarkIndex: this._benchmarkIndex,
     });
 
     this._addGatherStep(gatherResult, nextFlags);

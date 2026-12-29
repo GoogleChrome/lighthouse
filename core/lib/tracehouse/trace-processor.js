@@ -18,10 +18,11 @@
 /** @typedef {Omit<LH.Artifacts.NavigationTraceTimes, 'firstContentfulPaintAllFrames'|'traceEnd'>} TraceNavigationTimesForFrame */
 /** @typedef {'lastNavigationStart'|'firstResourceSendRequest'|'lighthouseMarker'|'auto'} TimeOriginDeterminationMethod */
 /** @typedef {Omit<LH.TraceEvent, 'name'|'args'> & {name: 'FrameCommittedInBrowser', args: {data: {frame: string, url: string, parent?: string}}}} FrameCommittedEvent */
-/** @typedef {Omit<LH.TraceEvent, 'name'|'args'> & {name: 'largestContentfulPaint::Invalidate'|'largestContentfulPaint::Candidate', args: {data?: {size?: number}, frame: string}}} LCPEvent */
-/** @typedef {Omit<LH.TraceEvent, 'name'|'args'> & {name: 'largestContentfulPaint::Candidate', args: {data: {size: number}, frame: string}}} LCPCandidateEvent */
+/** @typedef {{pid: number, startTs: number, endTs: number}} MainFrameProcess The main frame was in this process from `startTs` until `endTs`. */
+/** @typedef {Omit<LH.TraceEvent, 'name'|'args'> & {name: 'largestContentfulPaint::Invalidate'|'largestContentfulPaint::Candidate', args: {data?: {size?: number, nodeId?: number, type?: string}, frame: string}}} LCPEvent */
+/** @typedef {Omit<LH.TraceEvent, 'name'|'args'> & {name: 'largestContentfulPaint::Candidate', args: {data: {size: number, nodeId?: number, type?: string}, frame: string}}} LCPCandidateEvent */
 
-import log from 'lighthouse-logger';
+import log from '../lighthouse-logger.js';
 
 const ACCEPTABLE_NAVIGATION_URL_REGEX = /^(chrome|https?):/;
 
@@ -495,30 +496,59 @@ class TraceProcessor {
   }
 
   /**
-   * If there were any cross-origin navigations, there'll be more than one pid returned
+   * Finds which process the main frame was in, and when. There'll be more than one if a navigation
+   * moved the main frame to another process, e.g. a client-side redirect to another site.
    * @param {{startingPid: number, frameId: string}} mainFrameInfo
+   * @param {LH.TraceEvent[]} keyEvents
+   * @return {MainFrameProcess[]} Sorted by time, without gaps or overlap
+   */
+  static findMainFrameProcesses(mainFrameInfo, keyEvents) {
+    /** @type {MainFrameProcess[]} */
+    const mainFrameProcesses = [];
+
+    for (const {name, args, ts} of keyEvents) {
+      if (name !== 'FrameCommittedInBrowser') continue;
+      if (args.data?.frame !== mainFrameInfo.frameId) continue;
+
+      // ProcessReadyInBrowser is used when a processID isn't available when the FrameCommittedInBrowser trace event is emitted.
+      // In that case. FrameCommittedInBrowser has no processId, but a processPseudoId. and the ProcessReadyInBrowser event declares the proper processId.
+      const pid = args.data.processId ?? keyEvents.find(evt =>
+        evt.name === 'ProcessReadyInBrowser' &&
+        evt.args.data?.frame === mainFrameInfo.frameId &&
+        evt.args.data?.processId &&
+        (!args.data?.processPseudoId ||
+          evt.args.data.processPseudoId === args.data.processPseudoId) &&
+        evt.ts >= ts
+      )?.args.data?.processId;
+
+      const lastProcess = mainFrameProcesses[mainFrameProcesses.length - 1];
+      if (!pid || pid === lastProcess?.pid) continue;
+
+      if (lastProcess) lastProcess.endTs = ts;
+      mainFrameProcesses.push({pid, startTs: lastProcess ? ts : -Infinity, endTs: Infinity});
+    }
+
+    // "Modern" traces with a navigation have a FrameCommittedInBrowser event
+    // …But old traces and some timespan traces may not. In these situations, we'll assume the
+    // primary process ID remains constant (as there were no navigations).
+    if (!mainFrameProcesses.length) {
+      mainFrameProcesses.push(
+        {pid: mainFrameInfo.startingPid, startTs: -Infinity, endTs: Infinity});
+    }
+
+    return mainFrameProcesses;
+  }
+
+  /**
+   * If there were any cross-origin navigations, there'll be more than one pid returned
+   * @param {MainFrameProcess[]} mainFrameProcesses
    * @param {LH.TraceEvent[]} keyEvents
    * @return {Map<number, number>} Map where keys are process IDs and their values are thread IDs
    */
-  static findMainFramePidTids(mainFrameInfo, keyEvents) {
-    const frameProcessEvts = keyEvents.filter(evt =>
-      // ProcessReadyInBrowser is used when a processID isn't available when the FrameCommittedInBrowser trace event is emitted.
-      // In that case. FrameCommittedInBrowser has no processId, but a processPseudoId. and the ProcessReadyInBrowser event declares the proper processId.
-      (evt.name === 'FrameCommittedInBrowser' || evt.name === 'ProcessReadyInBrowser') &&
-      evt.args?.data?.frame === mainFrameInfo.frameId &&
-      evt?.args?.data?.processId
-    );
-
-    // "Modern" traces with a navigation have a FrameCommittedInBrowser event
-    const mainFramePids = frameProcessEvts.length
-      ? frameProcessEvts.map(e => e?.args?.data?.processId)
-      // …But old traces and some timespan traces may not. In these situations, we'll assume the
-      // primary process ID remains constant (as there were no navigations).
-      : [mainFrameInfo.startingPid];
-
+  static findMainFramePidTids(mainFrameProcesses, keyEvents) {
     const pidToTid = new Map();
 
-    for (const pid of new Set(mainFramePids)) {
+    for (const pid of new Set(mainFrameProcesses.map(({pid}) => pid))) {
       const threadEvents = keyEvents.filter(e =>
         e.cat === '__metadata' &&
         e.pid === pid &&
@@ -544,6 +574,54 @@ class TraceProcessor {
       pidToTid.set(pid, tid);
     }
     return pidToTid;
+  }
+
+  /**
+   * Finds the events on the main thread of the page, which is the main thread of the process that
+   * the main frame was in at the time. A process that the main frame has left can keep running, e.g.
+   * to host an iframe, but that doesn't block the page.
+   * @param {LH.TraceEvent[]} processEvents
+   * @param {MainFrameProcess[]} mainFrameProcesses
+   * @param {Map<number, number>} rendererPidToTid
+   * @return {LH.TraceEvent[]}
+   */
+  static findMainThreadEvents(processEvents, mainFrameProcesses, rendererPidToTid) {
+    /** @type {LH.TraceEvent[]} */
+    const mainThreadEvents = [];
+
+    for (const {pid, startTs, endTs} of mainFrameProcesses) {
+      const tid = rendererPidToTid.get(pid);
+      /** @type {LH.TraceEvent[]} */
+      const unfinishedEvents = [];
+
+      for (const event of processEvents) {
+        if (event.ts >= endTs) break;
+        if (event.pid !== pid || event.tid !== tid) continue;
+
+        const eventEndTs = event.ts + (event.dur || 0);
+        if (event.ts < startTs && eventEndTs <= startTs) continue;
+
+        // `B` and `E` events come in pairs. Skip an `E` event if its `B` event was skipped.
+        if (event.ph === 'B') unfinishedEvents.push(event);
+        if (event.ph === 'E' && !unfinishedEvents.pop() && startTs !== -Infinity) continue;
+
+        // A task can be running when the main frame moves to or from this process. Only use the part
+        // that ran while the main frame was here, so that it doesn't overlap with the other process.
+        const ts = Math.max(event.ts, startTs);
+        const isPartial = ts > event.ts || eventEndTs > endTs;
+        mainThreadEvents.push(
+          isPartial ? {...event, ts, dur: Math.min(eventEndTs, endTs) - ts} : event);
+      }
+
+      // Same for `B` events without an `E` event, e.g. because the process was killed.
+      if (endTs !== Infinity) {
+        for (const event of unfinishedEvents.reverse()) {
+          mainThreadEvents.push({...event, ph: 'E', ts: endTs});
+        }
+      }
+    }
+
+    return mainThreadEvents;
   }
 
   /**
@@ -732,7 +810,8 @@ class TraceProcessor {
 
     // Find the inspected frame
     const mainFrameInfo = this.findMainFrameIds(keyEvents);
-    const rendererPidToTid = this.findMainFramePidTids(mainFrameInfo, keyEvents);
+    const mainFrameProcesses = this.findMainFrameProcesses(mainFrameInfo, keyEvents);
+    const rendererPidToTid = this.findMainFramePidTids(mainFrameProcesses, keyEvents);
 
     // Subset all trace events to just our tab's process (incl threads other than main)
     // stable-sort events to keep them correctly nested.
@@ -826,7 +905,8 @@ class TraceProcessor {
       timeOriginDeterminationMethod
     );
 
-    const mainThreadEvents = processEvents.filter(e => e.tid === rendererPidToTid.get(e.pid));
+    const mainThreadEvents =
+      this.findMainThreadEvents(processEvents, mainFrameProcesses, rendererPidToTid);
 
     // Ensure our traceEnd reflects all page activity.
     const traceEnd = this.computeTraceEnd(trace.traceEvents, timeOriginEvt);
@@ -925,6 +1005,7 @@ class TraceProcessor {
       loadEvt: frameTimings.loadEvt,
       domContentLoadedEvt: frameTimings.domContentLoadedEvt,
       lcpInvalidated: frameTimings.lcpInvalidated,
+      lcpImageUrl: frameTimings.lcpImageUrl,
     };
   }
 
@@ -1034,6 +1115,17 @@ class TraceProcessor {
     // This function accepts events spanning multiple frames, but this usage will only provide events from the main frame.
     const frameId = frameEvents.map(e => TraceProcessor.getFrameId(e)).find(Boolean);
     const lcpResult = this.computeValidLCPAllFrames(frameEvents, timeOriginEvt, frameId);
+    const lcpEvent = lcpResult.lcp;
+    const lcpImagePaintEvt = lcpEvent && lcpEvent.args.data?.nodeId !== undefined ?
+      frameEvents.filter(e => {
+        return e.name === 'LargestImagePaint::Candidate' &&
+            e.args.frame === lcpEvent.args.frame &&
+            e.args.data?.DOMNodeId === lcpEvent.args.data?.nodeId &&
+            (lcpEvent.args.data?.size === undefined ||
+              e.args.data?.size === lcpEvent.args.data?.size);
+      }).sort((a, b) => b.ts - a.ts)[0] :
+      undefined;
+    const lcpImageUrl = lcpImagePaintEvt?.args.data?.imageUrl;
 
     const load = frameEvents.find(e => e.name === 'loadEventEnd' && e.ts > timeOriginEvt.ts);
     const domContentLoaded = frameEvents.find(
@@ -1076,6 +1168,7 @@ class TraceProcessor {
       loadEvt: load,
       domContentLoadedEvt: domContentLoaded,
       lcpInvalidated: lcpResult.invalidated,
+      lcpImageUrl,
     };
   }
 }

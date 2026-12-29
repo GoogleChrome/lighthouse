@@ -266,6 +266,11 @@ function getPolyfillPatterns() {
         return /** @type {string} */ (coreJsModuleToName.get(mod));
       },
     },
+    {
+      // whatwg-fetch (also used by isomorphic-fetch, cross-fetch polyfill, and polyfill-library).
+      name: 'fetch',
+      expression: 'Body not allowed for GET or HEAD requests',
+    },
   ];
 }
 

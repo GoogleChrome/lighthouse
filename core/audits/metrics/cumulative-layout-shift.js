@@ -8,6 +8,8 @@ import {Audit} from '../audit.js';
 import {CumulativeLayoutShift as ComputedCLS} from '../../computed/metrics/cumulative-layout-shift.js';
 import * as i18n from '../../lib/i18n/i18n.js';
 
+const CLS_GRANULARITY = 0.001;
+
 const UIStrings = {
   /** Description of the Cumulative Layout Shift metric that indicates how much the page changes its layout while it loads. If big segments of the page shift their location during load, the Cumulative Layout Shift will be higher. This description is displayed within a tooltip when the user hovers on the metric name to see more. No character length limits. The last sentence starting with 'Learn' becomes link text to additional documentation. */
   description: 'Cumulative Layout Shift measures the movement of visible ' +
@@ -68,6 +70,12 @@ class CumulativeLayoutShift extends Audit {
 
     const scoringOptions = {p10: context.options.p10, median: context.options.median};
 
+    // Match the precision of the layout shift tables without displaying a small shift as zero.
+    const formatter = new Intl.NumberFormat(context.settings.locale);
+    const roundsToZero = Math.round(cumulativeLayoutShift / CLS_GRANULARITY) === 0;
+    const displayValue = cumulativeLayoutShift > 0 && roundsToZero ?
+      `<${formatter.format(CLS_GRANULARITY)}` : formatter.format(cumulativeLayoutShift);
+
     return {
       score: Audit.computeLogNormalScore(
         scoringOptions,
@@ -76,11 +84,11 @@ class CumulativeLayoutShift extends Audit {
       scoringOptions,
       numericValue: cumulativeLayoutShift,
       numericUnit: 'unitless',
-      displayValue: cumulativeLayoutShift.toLocaleString(context.settings.locale),
+      displayValue,
       details,
     };
   }
 }
 
 export default CumulativeLayoutShift;
-export {UIStrings};
+export {UIStrings, CLS_GRANULARITY};

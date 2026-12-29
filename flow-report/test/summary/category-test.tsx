@@ -184,6 +184,36 @@ describe('SummaryTooltip', () => {
     ]);
   });
 
+  it('renders highest impact insight audits in performance', async () => {
+    const category: any = {
+      id: 'performance',
+      score: 0.75,
+      auditRefs: [
+        /* eslint-disable max-len */
+        {result: {score: 0.75, scoreDisplayMode: 'numeric', title: 'Metric 1'}, weight: 1, group: 'metrics'},
+        {result: {score: 0, scoreDisplayMode: 'metricSavings', title: 'Audit 1', metricSavings: {LCP: 500}}, weight: 0, group: 'insights'},
+        {result: {score: 0, scoreDisplayMode: 'metricSavings', title: 'Audit 2', metricSavings: {LCP: 1000}}, weight: 0, group: 'insights'},
+        {result: {score: 0, scoreDisplayMode: 'metricSavings', title: 'Audit 3', metricSavings: {LCP: 100}}, weight: 0, group: 'diagnostics'},
+        {result: {score: 1, scoreDisplayMode: 'metricSavings', title: 'Audit 4', metricSavings: {LCP: 0}}, weight: 0, group: 'insights'},
+        {result: {score: 0, scoreDisplayMode: 'metricSavings', title: 'Audit 5', metricSavings: {LCP: 10_000}}, weight: 0, group: 'hidden'},
+        /* eslint-enable max-len */
+      ],
+    };
+
+    const root = render(
+      <SummaryTooltip category={category} gatherMode="navigation" url="https://example.com"/>,
+      {wrapper}
+    );
+
+    const audits = root.getAllByText(/^(Audit|Metric) [0-9]$/);
+
+    expect(root.getByText('Highest impact')).toBeTruthy();
+    expect(audits.map(a => a.textContent)).toEqual([
+      'Audit 2',
+      'Audit 1',
+    ]);
+  });
+
   it('hides highest impact if nothing to show', async () => {
     const category: any = {
       id: 'performance',

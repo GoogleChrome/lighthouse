@@ -49,6 +49,7 @@ Array [
   "throttlingMethod",
   "screenEmulation",
   "emulatedUserAgent",
+  "emulatedUserAgentMetadata",
   "clearStorageTypes",
   "disableStorageReset",
   "debugNavigation",

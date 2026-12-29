@@ -90,6 +90,44 @@ describe('WebMCPRegisteredTools Audit', () => {
     });
   });
 
+  it('shows the output schema column only when a tool has one', async () => {
+    const withOutput = await WebMCPRegisteredTools.audit({
+      WebMCP: {
+        isSupported: true,
+        tools: [
+          {
+            name: 'get_weather',
+            description: 'Get current weather.',
+            inputSchema: {type: 'object'},
+            outputSchema: {type: 'object', properties: {tempC: {type: 'number'}}},
+            frameId: 'F1',
+          },
+          {
+            name: 'get_time',
+            description: 'Get current time.',
+            inputSchema: {type: 'object'},
+            frameId: 'F1',
+          },
+        ],
+      },
+    });
+    const table = withOutput.details.items[0].value;
+    expect(table.headings.map(h => h.key)).toContain('outputSchema');
+    expect(JSON.parse(table.items[0].outputSchema)).toEqual(
+      {type: 'object', properties: {tempC: {type: 'number'}}});
+    expect(table.items[1].outputSchema).toBeUndefined();
+
+    const withoutOutput = await WebMCPRegisteredTools.audit({
+      WebMCP: {
+        isSupported: true,
+        tools: [{name: 'get_time', description: 'Get current time.',
+          inputSchema: {type: 'object'}, frameId: 'F1'}],
+      },
+    });
+    expect(withoutOutput.details.items[0].value.headings.map(h => h.key))
+      .not.toContain('outputSchema');
+  });
+
   it('handles empty tools list', async () => {
     const artifacts = {
       WebMCP: {isSupported: true, tools: []},

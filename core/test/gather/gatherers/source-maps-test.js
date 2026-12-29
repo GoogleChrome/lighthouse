@@ -5,7 +5,7 @@
  */
 
 import SourceMaps from '../../../gather/gatherers/source-maps.js';
-import {createMockDriver} from '../mock-driver.js';
+import {createMockContext} from '../mock-driver.js';
 
 const mapJson = JSON.stringify({
   version: 3,
@@ -23,7 +23,7 @@ describe('SourceMaps gatherer', () => {
    * `resolvedSourceMapUrl` is used to assert that the SourceMaps gatherer is using the expected
    *                        url to fetch the source map.
    * `fetchError` mocks an error that happens in the page. Only fetch error message make sense.
-   * @param {Array<{script: LH.Artifacts.Script, map: string, status?: number, resolvedSourceMapUrl?: string, fetchError: string}>} mapsAndScripts
+   * @param {Array<{script: Partial<LH.Artifacts.Script> & {name: string, sourceMapURL: string}, map?: string|null, status?: number, resolvedSourceMapUrl?: string, fetchError?: string}>} mapsAndScripts
    * @return {Promise<LH.Artifacts['SourceMaps']>}
    */
   async function runSourceMaps(mapsAndScripts) {
@@ -34,8 +34,10 @@ describe('SourceMaps gatherer', () => {
       }
     }
 
-    const driver = createMockDriver();
+    const mockContext = createMockContext();
+    const driver = mockContext.driver;
 
+    /** @type {LH.Artifacts.Script[]} */
     const Scripts = [];
 
     for (const mapAndScript of mapsAndScripts) {
@@ -47,7 +49,7 @@ describe('SourceMaps gatherer', () => {
         fetchError,
       } = mapAndScript;
 
-      Scripts.push(script);
+      Scripts.push(/** @type {LH.Artifacts.Script} */ (script));
 
       if (script.sourceMapURL.startsWith('data:')) {
         // Only the source maps that need to be fetched use the `fetchMock` code path.
@@ -64,14 +66,18 @@ describe('SourceMaps gatherer', () => {
           throw new Error(fetchError);
         }
 
-        return {content: map, status};
+        return {content: map ?? null, status};
       });
     }
 
     const sourceMaps = new SourceMaps();
-    return sourceMaps.getArtifact({driver, dependencies: {Scripts}});
+    return sourceMaps.getArtifact({
+      ...mockContext.asContext(),
+      dependencies: {Scripts},
+    });
   }
 
+  /** @param {string} data */
   function makeJsonDataUrl(data) {
     return 'data:application/json;charset=utf-8;base64,' + Buffer.from(data).toString('base64');
   }
@@ -215,6 +221,291 @@ describe('SourceMaps gatherer', () => {
         scriptUrl: mapsAndEvents[0].script.name,
         sourceMapUrl: undefined,
         errorMessage: 'Could not resolve map url: http://',
+        map: undefined,
+      },
+    ]);
+  });
+
+  it('deduplicates fetches for scripts sharing the same resolved source map url', async () => {
+    const mockContext = createMockContext();
+    const driver = mockContext.driver;
+
+    driver.fetcher.fetchResource.mockImplementation(async (sourceMapUrl) => {
+      expect(sourceMapUrl).toBe('http://www.example.com/bundle.js.map');
+      return {content: mapJson, status: 200};
+    });
+
+    const Scripts = /** @type {LH.Artifacts.Script[]} */ ([
+      {
+        scriptId: '1',
+        name: 'http://www.example.com/bundle.js',
+        sourceMapURL: 'bundle.js.map',
+      },
+      {
+        scriptId: '2',
+        name: 'http://www.example.com/bundle.js',
+        sourceMapURL: 'http://www.example.com/bundle.js.map',
+      },
+    ]);
+
+    const sourceMaps = new SourceMaps();
+    const artifact = await sourceMaps.getArtifact({
+      ...mockContext.asContext(),
+      dependencies: {Scripts},
+    });
+
+    expect(driver.fetcher.fetchResource).toHaveBeenCalledTimes(1);
+    expect(artifact).toEqual([
+      {
+        scriptId: '1',
+        scriptUrl: 'http://www.example.com/bundle.js',
+        sourceMapUrl: 'http://www.example.com/bundle.js.map',
+        map: JSON.parse(mapJson),
+      },
+      {
+        scriptId: '2',
+        scriptUrl: 'http://www.example.com/bundle.js',
+        sourceMapUrl: 'http://www.example.com/bundle.js.map',
+        map: JSON.parse(mapJson),
+      },
+    ]);
+  });
+
+  it('parses map from a base64 data url', async () => {
+    const mapsAndEvents = [
+      {
+        script: {
+          name: 'http://www.example.com/bundle.js',
+          sourceMapURL: makeJsonDataUrl(mapJson),
+        },
+      },
+    ];
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual([
+      {
+        scriptUrl: mapsAndEvents[0].script.name,
+        sourceMapUrl: undefined,
+        map: JSON.parse(mapJson),
+      },
+    ]);
+  });
+
+  it('parses map from a data url that is not base64 encoded', async () => {
+    const mapsAndEvents = [
+      {
+        script: {
+          name: 'http://www.example.com/bundle-1.js',
+          sourceMapURL: 'data:application/json;charset=utf-8,' + encodeURIComponent(mapJson),
+        },
+      },
+      {
+        // Not percent-encoded at all, and the JSON itself contains commas.
+        script: {
+          name: 'http://www.example.com/bundle-2.js',
+          sourceMapURL: 'data:application/json,' + mapJson,
+        },
+      },
+    ];
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual([
+      {
+        scriptUrl: mapsAndEvents[0].script.name,
+        sourceMapUrl: undefined,
+        map: JSON.parse(mapJson),
+      },
+      {
+        scriptUrl: mapsAndEvents[1].script.name,
+        sourceMapUrl: undefined,
+        map: JSON.parse(mapJson),
+      },
+    ]);
+  });
+
+  it('generates an error message when a data url has no data', async () => {
+    const mapsAndEvents = [
+      {
+        script: {
+          name: 'http://www.example.com/bundle.js',
+          sourceMapURL: 'data:application/json;base64',
+        },
+      },
+    ];
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual([
+      {
+        scriptUrl: mapsAndEvents[0].script.name,
+        sourceMapUrl: undefined,
+        errorMessage: 'Error: Map data URL has no data',
+      },
+    ]);
+  });
+
+  it('accepts index maps', async () => {
+    const sectionMap = JSON.parse(mapJson);
+    const indexMapJson = JSON.stringify({
+      version: 3,
+      sources: [],
+      sections: [
+        {offset: {line: 0, column: 0}, map: sectionMap},
+        {offset: {line: 1, column: 0}, url: 'http://www.example.com/other.js.map'},
+        {offset: {line: 2, column: 0}, map: sectionMap},
+      ],
+    });
+    const mapsAndEvents = [
+      {
+        script: {
+          name: 'http://www.example.com/bundle.js',
+          sourceMapURL: 'http://www.example.com/bundle.js.map',
+        },
+        map: indexMapJson,
+      },
+      {
+        script: {
+          name: 'http://www.example.com/bundle-2.js',
+          sourceMapURL: makeJsonDataUrl(indexMapJson),
+        },
+      },
+    ];
+    const expectedMap = {
+      version: 3,
+      sources: [],
+      sections: [
+        {offset: {line: 0, column: 0}, map: sectionMap},
+        {offset: {line: 2, column: 0}, map: sectionMap},
+      ],
+    };
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual([
+      {
+        scriptUrl: mapsAndEvents[0].script.name,
+        sourceMapUrl: mapsAndEvents[0].script.sourceMapURL,
+        map: expectedMap,
+      },
+      {
+        scriptUrl: mapsAndEvents[1].script.name,
+        sourceMapUrl: undefined,
+        map: expectedMap,
+      },
+    ]);
+  });
+
+  it('accepts index maps without a top-level `sources`', async () => {
+    const sectionMap = JSON.parse(mapJson);
+    const mapsAndEvents = [
+      {
+        script: {
+          name: 'http://www.example.com/bundle.js',
+          sourceMapURL: 'http://www.example.com/bundle.js.map',
+        },
+        map: JSON.stringify({
+          version: 3,
+          file: 'bundle.js',
+          sections: [
+            null,
+            {offset: {line: 0, column: 0}, map: sectionMap},
+            {offset: {line: 3, column: 20}, map: sectionMap},
+          ],
+        }),
+      },
+    ];
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual([
+      {
+        scriptUrl: mapsAndEvents[0].script.name,
+        sourceMapUrl: mapsAndEvents[0].script.sourceMapURL,
+        map: {
+          version: 3,
+          file: 'bundle.js',
+          sections: [
+            {offset: {line: 0, column: 0}, map: sectionMap},
+            {offset: {line: 3, column: 20}, map: sectionMap},
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('generates an error message when an index map section is invalid', async () => {
+    const sectionMap = JSON.parse(mapJson);
+    const invalidSections = [
+      {offset: {line: 0, column: 0}, map: {version: 3}},
+      {offset: {line: 0, column: 0}, map: {version: 3, sources: [], mappings: null}},
+      {map: sectionMap},
+      {offset: null, map: sectionMap},
+      {offset: {line: 0}, map: sectionMap},
+      {offset: {line: '0', column: 0}, map: sectionMap},
+    ];
+    const mapsAndEvents = invalidSections.map((section, i) => ({
+      script: {
+        name: `http://www.example.com/bundle-${i}.js`,
+        sourceMapURL: `http://www.example.com/bundle-${i}.js.map`,
+      },
+      map: JSON.stringify({version: 3, sections: [section]}),
+    }));
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual(mapsAndEvents.map(({script}) => ({
+      scriptUrl: script.name,
+      sourceMapUrl: script.sourceMapURL,
+      errorMessage: 'Error: Map has an invalid section',
+      map: undefined,
+    })));
+  });
+
+  it('generates an error message when `sections` is not a list', async () => {
+    const mapsAndEvents = [null, {}, 'sections'].map((sections, i) => ({
+      script: {
+        name: `http://www.example.com/bundle-${i}.js`,
+        sourceMapURL: `http://www.example.com/bundle-${i}.js.map`,
+      },
+      // A regular map otherwise, so only `sections` can make it invalid.
+      map: JSON.stringify({...JSON.parse(mapJson), sections}),
+    }));
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual(mapsAndEvents.map(({script}) => ({
+      scriptUrl: script.name,
+      sourceMapUrl: script.sourceMapURL,
+      errorMessage: 'Error: Map has no `sections` list',
+      map: undefined,
+    })));
+  });
+
+  it('generates an error message when map has no sources', async () => {
+    const mapsAndEvents = [
+      {
+        script: {
+          name: 'http://www.example.com/bundle.js',
+          sourceMapURL: 'http://www.example.com/bundle.js.map',
+        },
+        map: JSON.stringify({version: 3, mappings: 'AAAA'}),
+      },
+    ];
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual([
+      {
+        scriptUrl: mapsAndEvents[0].script.name,
+        sourceMapUrl: mapsAndEvents[0].script.sourceMapURL,
+        errorMessage: 'Error: Map has no `sources` list',
+        map: undefined,
+      },
+    ]);
+  });
+
+  it('generates an error message when map has no mappings or sections', async () => {
+    const mapsAndEvents = [
+      {
+        script: {
+          name: 'http://www.example.com/bundle.js',
+          sourceMapURL: 'http://www.example.com/bundle.js.map',
+        },
+        map: JSON.stringify({version: 3, sources: []}),
+      },
+    ];
+    const artifact = await runSourceMaps(mapsAndEvents);
+    expect(artifact).toEqual([
+      {
+        scriptUrl: mapsAndEvents[0].script.name,
+        sourceMapUrl: mapsAndEvents[0].script.sourceMapURL,
+        errorMessage: 'Error: Map has no `mappings` field',
         map: undefined,
       },
     ]);

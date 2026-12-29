@@ -64,7 +64,7 @@ class ConsoleMessages extends BaseGatherer {
       return;
     }
 
-    const {url, lineNumber, columnNumber} =
+    const {url, scriptId, lineNumber, columnNumber} =
       event.stackTrace?.callFrames[0] || {};
     /** @type {LH.Artifacts.ConsoleMessage} */
     const consoleMessage = {
@@ -75,6 +75,7 @@ class ConsoleMessages extends BaseGatherer {
       stackTrace: event.stackTrace,
       timestamp: event.timestamp,
       url,
+      scriptId,
       lineNumber,
       columnNumber,
     };
@@ -86,8 +87,13 @@ class ConsoleMessages extends BaseGatherer {
    * @param {LH.Crdp.Runtime.ExceptionThrownEvent} event
    */
   onExceptionThrown(event) {
-    const text = event.exceptionDetails.exception ?
-          event.exceptionDetails.exception.description : event.exceptionDetails.text;
+    const {exception, text: summary} = event.exceptionDetails;
+    let text = exception?.description;
+    if (!text) {
+      // Not every thrown value has a description, e.g. `throw 'message'` or `Promise.reject()`.
+      // `summary` is just "Uncaught" or "Uncaught (in promise)", so add the value like DevTools does.
+      text = exception ? `${summary} ${remoteObjectToString(exception)}`.trim() : summary;
+    }
     if (!text) {
       return;
     }
@@ -142,7 +148,11 @@ class ConsoleMessages extends BaseGatherer {
     session.on('Log.entryAdded', this._onLogEntryAdded);
     await session.sendCommand('Log.enable');
     await session.sendCommand('Log.startViolationsReport', {
-      config: [{name: 'discouragedAPIUse', threshold: -1}],
+      // Threshold must be < 0 so 0ms violations (`discouragedAPIUse`) pass `threshold < time`,
+      // and must not be `-1` because Blink's `InspectorLogAgent` uses `-1.0` as the default
+      // sentinel for `violation_thresholds_`, which prevents `-1` from being persisted across
+      // RenderDocument frame swaps in `InspectorLogAgent::Restore()`.
+      config: [{name: 'discouragedAPIUse', threshold: -2}],
     });
 
     session.on('Runtime.consoleAPICalled', this._onConsoleAPICalled);

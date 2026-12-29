@@ -49,6 +49,14 @@ describe('Charset defined audit', () => {
     assert.equal(auditResult.score, 1);
   });
 
+  it('succeeds when the charset meta tag value has surrounding whitespace', async () => {
+    const htmlContent = HTML_PRE + '<meta charset=" utf-8 " >' + HTML_POST;
+    const [artifacts, context] = generateArtifacts(htmlContent);
+    artifacts.MetaElements = [{name: '', content: '', charset: ' utf-8 '}];
+    const auditResult = await CharsetDefinedAudit.audit(artifacts, context);
+    assert.equal(auditResult.score, 1);
+  });
+
   it('succeeds when the page has the charset defined in the content-type meta tag', async () => {
     const htmlContent = HTML_PRE +
       '<meta http-equiv="Content-type" content="text/html; charset=utf-8" />' + HTML_POST;
@@ -65,6 +73,25 @@ describe('Charset defined audit', () => {
       '<meta http-equiv="Content-type" content="text/html" />' + HTML_POST;
     const contentTypeVal = 'text/html; charset=UTF-8';
     const [artifacts, context] = generateArtifacts(htmlContent, contentTypeVal);
+    const auditResult = await CharsetDefinedAudit.audit(artifacts, context);
+    assert.equal(auditResult.score, 1);
+  });
+
+  it('succeeds when the content-type http header has a quoted charset', async () => {
+    const htmlContent = HTML_PRE + HTML_POST;
+    const contentTypeVal = 'text/html; charset="utf-8"';
+    const [artifacts, context] = generateArtifacts(htmlContent, contentTypeVal);
+    const auditResult = await CharsetDefinedAudit.audit(artifacts, context);
+    assert.equal(auditResult.score, 1);
+  });
+
+  it('succeeds when the content-type meta tag has a quoted charset', async () => {
+    const htmlContent = HTML_PRE +
+      `<meta http-equiv="Content-type" content='text/html; charset="utf-8"' />` + HTML_POST;
+    const [artifacts, context] = generateArtifacts(htmlContent);
+    artifacts.MetaElements = [
+      {name: '', content: 'text/html; charset="utf-8"', httpEquiv: 'content-type'},
+    ];
     const auditResult = await CharsetDefinedAudit.audit(artifacts, context);
     assert.equal(auditResult.score, 1);
   });
@@ -147,11 +174,15 @@ describe('Charset regex check', () => {
     // Positive cases
     assert.equal(HTTP_REGEX.test('text/html; charset=UTF-8'), true);
     assert.equal(HTTP_REGEX.test('text/html; charset = UTF-8'), true);
+    assert.equal(HTTP_REGEX.test('text/html; charset="UTF-8"'), true);
+    assert.equal(HTTP_REGEX.test(`text/html; charset='UTF-8'`), true);
 
     // Negative cases
     assert.equal(HTTP_REGEX.test('text/html; charset='), false);
     assert.equal(HTTP_REGEX.test('text/html; charset=x'), false);
     assert.equal(HTTP_REGEX.test('text/html; charset=  '), false);
+    assert.equal(HTTP_REGEX.test('text/html; charset=""'), false);
+    assert.equal(HTTP_REGEX.test('text/html; charset="x"'), false);
   });
 
   it('handles charset name validation correctly', () => {

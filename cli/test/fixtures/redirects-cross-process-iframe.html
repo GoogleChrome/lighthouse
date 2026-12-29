@@ -1,0 +1,11 @@
+<!doctype html>
+<title>Iframe in original process</title>
+<p>0</p>
+<script>
+  let n = 0;
+  const p = document.querySelector('p');
+  const id = setInterval(() => {
+    p.textContent = String(++n);
+    if (n >= 200) clearInterval(id);
+  }, 10);
+</script>

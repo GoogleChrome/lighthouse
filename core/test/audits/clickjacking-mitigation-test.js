@@ -300,6 +300,23 @@ describe('constructResults', () => {
             'No frame control policy found');
   });
 
+  it('passes when the frame-ancestors directive name is not lowercase', () => {
+    const {score, results} = ClickjackingMitigation.constructResults(
+        [`default-src 'self'; Frame-Ancestors 'none'`], []);
+    expect(score).toEqual(1);
+    expect(results).toEqual([]);
+  });
+
+  it('fails when frame-ancestors only appears inside another directive', () => {
+    const {score, results} = ClickjackingMitigation.constructResults([
+      `script-src https://cdn.example.com/frame-ancestors.js`,
+      `default-src 'self'; report-uri https://example.com/csp?frame-ancestors`,
+    ], []);
+    expect(score).toEqual(0);
+    expect(results[0].description)
+        .toBeDisplayString('No frame control policy found');
+  });
+
   it('returns single item for no XFO and no CSP', () => {
     const {score, results} = ClickjackingMitigation.constructResults(``, []);
     expect(score).toEqual(0);

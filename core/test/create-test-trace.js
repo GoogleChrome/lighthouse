@@ -17,7 +17,7 @@ const lcpImageUrl = 'http://www.example.com/image.png';
 
 /** @typedef {import('../lib/network-request.js').NetworkRequest} NetworkRequest */
 /** @typedef {{ts: number, duration: number, children?: Array<ChildTaskDef>}} TopLevelTaskDef */
-/** @typedef {{ts: number, duration: number, url: string | undefined, eventName?: string}} ChildTaskDef */
+/** @typedef {{ts: number, duration: number, url: string | undefined, eventName?: string, data?: Record<string, unknown>}} ChildTaskDef */
 /** @typedef {{frame: string}} ChildFrame */
 /**
  * @typedef TraceOptions
@@ -28,7 +28,7 @@ const lcpImageUrl = 'http://www.example.com/image.png';
  * @property {number} [traceEnd]
  * @property {Array<TopLevelTaskDef>} [topLevelTasks]
  * @property {Array<ChildFrame>} [childFrames] Add a child frame with a known `frame` id for easy insertion of child frame events.
- * @property {Array<NetworkRequest>=} networkRecords
+ * @property {Array<import('./network-records-to-devtools-log.js').NetworkRequestInput>=} networkRecords
  */
 
 /**
@@ -52,7 +52,7 @@ function getTopLevelTask({ts, duration}) {
  * @param {ChildTaskDef} options
  * @return {LH.TraceEvent}
  */
-function getChildTask({ts, duration, url, eventName}) {
+function getChildTask({ts, duration, url, eventName, data}) {
   return {
     name: eventName ?? 'FunctionCall',
     ts: ts * 1000,
@@ -65,6 +65,7 @@ function getChildTask({ts, duration, url, eventName}) {
       data: {
         url,
         functionName: 'fakeFunction',
+        ...data,
       },
     },
   };

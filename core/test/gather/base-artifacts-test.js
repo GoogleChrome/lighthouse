@@ -25,35 +25,73 @@ function getMockDriverForArtifacts() {
 /** @type {LH.Gatherer.GatherMode} */
 const gatherMode = 'navigation';
 
+/** @type {LH.Config.ResolvedConfig} */
+let resolvedConfig;
+
 describe('getBaseArtifacts', () => {
   let driverMock = getMockDriverForArtifacts();
+
+  before(async () => {
+    ({resolvedConfig} = await initializeConfig(gatherMode));
+  });
 
   beforeEach(() => {
     driverMock = getMockDriverForArtifacts();
   });
 
   it('should fetch benchmark index', async () => {
-    const {resolvedConfig} = await initializeConfig('navigation');
     const artifacts = await getBaseArtifacts(resolvedConfig, driverMock.asDriver(), {gatherMode});
     expect(artifacts.BenchmarkIndex).toEqual(500);
+    expect(driverMock._executionContext.evaluate).toHaveBeenCalledTimes(2);
+  });
+
+  it('should reuse cached benchmark index when provided', async () => {
+    const artifacts = await getBaseArtifacts(
+      resolvedConfig,
+      driverMock.asDriver(),
+      {gatherMode},
+      {benchmarkIndex: 1234}
+    );
+    expect(artifacts.BenchmarkIndex).toEqual(1234);
+    // Only getDevicePixelRatio should be evaluated, not computeBenchmarkIndex.
+    expect(driverMock._executionContext.evaluate).toHaveBeenCalledTimes(1);
+  });
+
+  it('should skip benchmark index in snapshot mode', async () => {
+    const artifacts = await getBaseArtifacts(
+      resolvedConfig,
+      driverMock.asDriver(),
+      {gatherMode: 'snapshot'}
+    );
+    expect(artifacts.BenchmarkIndex).toEqual(0);
+    // Only getDevicePixelRatio should be evaluated, not computeBenchmarkIndex.
+    expect(driverMock._executionContext.evaluate).toHaveBeenCalledTimes(1);
+  });
+
+  it('should still use cached benchmark index in snapshot mode when provided', async () => {
+    const artifacts = await getBaseArtifacts(
+      resolvedConfig,
+      driverMock.asDriver(),
+      {gatherMode: 'snapshot'},
+      {benchmarkIndex: 1234}
+    );
+    expect(artifacts.BenchmarkIndex).toEqual(1234);
+    expect(driverMock._executionContext.evaluate).toHaveBeenCalledTimes(1);
   });
 
   it('should fetch host user agent', async () => {
-    const {resolvedConfig} = await initializeConfig('navigation');
     const artifacts = await getBaseArtifacts(resolvedConfig, driverMock.asDriver(), {gatherMode});
     expect(artifacts.HostUserAgent).toContain('Macintosh');
     expect(artifacts.HostFormFactor).toEqual('desktop');
   });
 
   it('should return settings', async () => {
-    const {resolvedConfig} = await initializeConfig('navigation');
     const artifacts = await getBaseArtifacts(resolvedConfig, driverMock.asDriver(), {gatherMode});
     expect(artifacts.settings).toEqual(resolvedConfig.settings);
   });
 
   it('should set browser context on Sentry', async () => {
     const spy = jestMock.spyOn(Sentry, 'setContext');
-    const {resolvedConfig} = await initializeConfig('navigation');
     await getBaseArtifacts(resolvedConfig, driverMock.asDriver(), {gatherMode});
     expect(spy).toHaveBeenCalledWith('browser', {name: 'Chrome', version: '92.0.4515.159'});
     spy.mockRestore();
@@ -66,10 +104,17 @@ describe('finalizeArtifacts', () => {
   /** @type {Partial<LH.Artifacts>} */
   let gathererArtifacts = {};
 
+  before(async () => {
+    if (!resolvedConfig) ({resolvedConfig} = await initializeConfig(gatherMode));
+  });
+
   beforeEach(async () => {
-    const {resolvedConfig} = await initializeConfig(gatherMode);
     const driver = getMockDriverForArtifacts().asDriver();
-    baseArtifacts = await getBaseArtifacts(resolvedConfig, driver, {gatherMode});
+    const config = {
+      ...resolvedConfig,
+      settings: structuredClone(resolvedConfig.settings),
+    };
+    baseArtifacts = await getBaseArtifacts(config, driver, {gatherMode});
     baseArtifacts.URL = {finalDisplayedUrl: 'https://example.com'};
     gathererArtifacts = {};
   });

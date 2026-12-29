@@ -53,7 +53,7 @@ declare namespace Treemap {
     encodedBytes?: number;
     /** Unused bytes, in terms of resource size. */
     unusedBytes?: number;
-    /** If present, this module is a duplicate. String is normalized source path. See ModuleDuplication.normalizeSource */
+    /** If present, this module is a duplicate. String is normalized source path. See TraceEngine.Extras.ScriptDuplication.normalizeSource */
     duplicatedNormalizedModuleName?: string;
     children?: Node[];
   }

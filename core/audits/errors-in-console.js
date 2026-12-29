@@ -9,8 +9,7 @@
  * This is done by collecting Chrome console log messages and filtering out the non-error ones.
  */
 
-import log from 'lighthouse-logger';
-
+import log from '../lib/lighthouse-logger.js';
 import {Audit} from './audit.js';
 import {JSBundles} from '../computed/js-bundles.js';
 import * as i18n from '../lib/i18n/i18n.js';
@@ -97,9 +96,10 @@ class ErrorLogs extends Audit {
           description: item.text ? Util.truncate(item.text, 10 * KB) : undefined,
           sourceLocation: Audit.makeSourceLocationFromConsoleMessage(item, bundle),
         };
-      }).slice(0, MAX_CONSOLE_ERRORS);
+      });
 
     const tableRows = ErrorLogs.filterAccordingToOptions(consoleRows, auditOptions)
+      .slice(0, MAX_CONSOLE_ERRORS)
       .sort((a, b) => (a.description || '').localeCompare(b.description || ''));
 
     /** @type {LH.Audit.Details.Table['headings']} */

@@ -16,7 +16,7 @@ import {makeComputedArtifact} from './computed-artifact.js';
  * @typedef ComputeInput
  * @property {string} scriptId
  * @property {Omit<LH.Crdp.Profiler.ScriptCoverage, 'url'>} scriptCoverage
- * @property {LH.Artifacts.Bundle|null} bundle
+ * @property {{script: {content?: string|null}, map: LH.Artifacts.Bundle['map']}|null} bundle
  */
 
 /**
@@ -83,7 +83,7 @@ class UnusedJavascriptSummary {
 
   /**
    * @param {WasteData} wasteData
-   * @param {LH.Artifacts.Bundle} bundle
+   * @param {{script: {content?: string|null}, map: LH.Artifacts.Bundle['map']}} bundle
    */
   static createSourceWastedBytes(wasteData, bundle) {
     if (!bundle.script.content) return;

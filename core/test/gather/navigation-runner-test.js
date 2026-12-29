@@ -12,7 +12,7 @@ import {
   mockDriverSubmodules,
   mockRunnerModule,
 } from './mock-driver.js';
-import {fnAny} from '../test-utils.js';
+import {createDecomposedPromise, fnAny} from '../test-utils.js';
 import {networkRecordsToDevtoolsLog} from '../network-records-to-devtools-log.js';
 import {Runner as runnerActual} from '../../runner.js';
 import {defaultSettings} from '../../config/constants.js';
@@ -37,6 +37,9 @@ const puppeteerMock = {connect: fnAny()};
 /** @typedef {{meta: LH.Gatherer.GathererMeta<'Accessibility'>, getArtifact: Mock<any>, startInstrumentation: Mock<any>, stopInstrumentation: Mock<any>, startSensitiveInstrumentation: Mock<any>, stopSensitiveInstrumentation:  Mock<any>}} MockGatherer */
 
 describe('NavigationRunner', () => {
+  /** @type {LH.Config.ResolvedConfig} */
+  let baseResolvedConfig;
+
   before(async () => {
     mocks = await mockDriverSubmodules();
     mockRunner = await mockRunnerModule();
@@ -49,6 +52,9 @@ describe('NavigationRunner', () => {
     DevtoolsLogGatherer = (await import('../../gather/gatherers/devtools-log.js')).default;
     TraceGatherer = (await import('../../gather/gatherers/trace.js')).default;
     ({initializeConfig} = await import('../../config/config.js'));
+    mockRunner.getGathererList.mockImplementation(runnerActual.getGathererList);
+    mockRunner.getAuditList.mockImplementation(runnerActual.getAuditList);
+    baseResolvedConfig = (await initializeConfig('navigation')).resolvedConfig;
   });
 
   after(() => {
@@ -127,7 +133,10 @@ describe('NavigationRunner', () => {
   beforeEach(async () => {
     requestedUrl = 'http://example.com';
     requestor = requestedUrl;
-    resolvedConfig = (await initializeConfig('navigation')).resolvedConfig;
+    resolvedConfig = {
+      ...baseResolvedConfig,
+      settings: structuredClone(baseResolvedConfig.settings),
+    };
     computedCache = new Map();
     baseArtifacts = createMockBaseArtifacts();
     baseArtifacts.URL = {finalDisplayedUrl: ''};
@@ -407,13 +416,35 @@ describe('NavigationRunner', () => {
       });
     });
 
-    it('cleans up throttling before getArtifact', async () => {
+    it('cleans up throttling after stopSensitiveInstrumentation', async () => {
       const {resolvedConfig, gatherers} = createMockConfig();
-      gatherers.navigation.getArtifact = fnAny().mockImplementation(() => {
-        expect(mocks.emulationMock.clearThrottling).toHaveBeenCalled();
+      const clearThrottlingStarted = createDecomposedPromise();
+      const clearThrottlingDeferred = createDecomposedPromise();
+      /** @type {Array<string>} */
+      const callOrder = [];
+
+      mocks.prepareMock.enableAsyncStacks.mockImplementationOnce(() => {
+        return () => callOrder.push('disableAsyncStacks');
+      });
+      gatherers.navigation.stopSensitiveInstrumentation.mockImplementation(async () => {
+        await Promise.resolve();
+        callOrder.push('stopSensitiveInstrumentation');
+      });
+      mocks.emulationMock.clearThrottling.mockImplementation(async () => {
+        callOrder.push('clearThrottling:start');
+        clearThrottlingStarted.resolve();
+        await clearThrottlingDeferred.promise;
+        callOrder.push('clearThrottling:end');
+      });
+      gatherers.timespan.stopInstrumentation.mockImplementation(async () => {
+        callOrder.push('stopInstrumentation');
+      });
+      gatherers.timespan.getArtifact.mockImplementation(async () => {
+        callOrder.push('getArtifact');
+        return {type: 'timespan'};
       });
 
-      await runner._navigation({
+      const artifactsPromise = runner._navigation({
         driver,
         page,
         resolvedConfig,
@@ -422,7 +453,29 @@ describe('NavigationRunner', () => {
         baseArtifacts,
       });
 
+      await clearThrottlingStarted.promise;
+      await new Promise(resolve => setImmediate(resolve));
       expect(mocks.emulationMock.clearThrottling).toHaveBeenCalledTimes(1);
+      expect(gatherers.timespan.stopInstrumentation).not.toHaveBeenCalled();
+
+      clearThrottlingDeferred.resolve();
+      const artifacts = await artifactsPromise;
+
+      expect(artifacts).toEqual({
+        Navigation: {type: 'navigation'},
+        Timespan: {type: 'timespan'},
+        Snapshot: {type: 'snapshot'},
+      });
+      expect(callOrder).toEqual([
+        'stopSensitiveInstrumentation',
+        'clearThrottling:start',
+        'clearThrottling:end',
+        'stopInstrumentation',
+        'disableAsyncStacks',
+        'getArtifact',
+      ]);
+      expect(mocks.emulationMock.clearThrottling).toHaveBeenCalledTimes(1);
+      expect(mocks.emulationMock.clearThrottling).toHaveBeenCalledWith(driver.defaultSession);
     });
 
     it('throws if artifacts are missing', async () => {

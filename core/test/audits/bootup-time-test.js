@@ -9,6 +9,8 @@ import assert from 'assert/strict';
 import BootupTime from '../../audits/bootup-time.js';
 import {getURLArtifactFromDevtoolsLog, readJson} from '../test-utils.js';
 import {defaultSettings} from '../../config/constants.js';
+import {createTestTrace} from '../create-test-trace.js';
+import {networkRecordsToDevtoolsLog} from '../network-records-to-devtools-log.js';
 
 const acceptableTrace = readJson('../fixtures/traces/progressive-app-m60.json', import.meta);
 const acceptableDevtoolsLogs = readJson('../fixtures/traces/progressive-app-m60.devtools.log.json', import.meta);
@@ -183,5 +185,75 @@ Array [
       assert.equal(Math.round(output.numericValue), 0);
       assert.deepStrictEqual(output.metricSavings, {TBT: 0});
     });
+  });
+
+  it('should exclude URLs with 0 JS execution time', async () => {
+    const trace = createTestTrace({
+      frameUrl: 'https://example.com/',
+      traceEnd: 2000,
+      topLevelTasks: [
+        {
+          ts: 100,
+          duration: 100,
+          children: [
+            {ts: 110, duration: 80, url: 'https://example.com/', eventName: 'ParseHTML'},
+          ],
+        },
+        {
+          ts: 300,
+          duration: 100,
+          children: [
+            {ts: 310, duration: 80, url: 'https://example.com/app.js', eventName: 'EvaluateScript'},
+          ],
+        },
+        // The sibling EventDispatch has no URL of its own, so its scripting time is attributed
+        // to site.css. The stylesheet should still be excluded despite having >0ms of JS time.
+        {
+          ts: 500,
+          duration: 100,
+          children: [
+            {
+              ts: 510,
+              duration: 70,
+              url: undefined,
+              eventName: 'ParseAuthorStyleSheet',
+              data: {styleSheetUrl: 'https://example.com/site.css'},
+            },
+            {ts: 585, duration: 5, url: undefined, eventName: 'EventDispatch'},
+          ],
+        },
+      ],
+    });
+
+    const devtoolsLog = networkRecordsToDevtoolsLog([
+      {url: 'https://example.com/', resourceType: 'Document'},
+      {url: 'https://example.com/site.css', resourceType: 'Stylesheet'},
+      {url: 'https://example.com/app.js', resourceType: 'Script'},
+    ]);
+
+    const artifacts = {
+      Trace: trace,
+      DevtoolsLog: devtoolsLog,
+      URL: {
+        requestedUrl: 'https://example.com/',
+        mainDocumentUrl: 'https://example.com/',
+        finalDisplayedUrl: 'https://example.com/',
+      },
+      GatherContext: {gatherMode: 'navigation'},
+      SourceMaps: [],
+      HostDPR: 1,
+    };
+    const settings = {...defaultSettings, throttlingMethod: 'devtools'};
+    const context = {options: auditOptions, settings, computedCache: new Map()};
+
+    const output = await BootupTime.audit(artifacts, context);
+    expect(output.details.items).toEqual([
+      {
+        url: 'https://example.com/app.js',
+        total: 100,
+        scripting: 80,
+        scriptParseCompile: 0,
+      },
+    ]);
   });
 });

@@ -9,6 +9,7 @@
 /** @typedef {{reason: LH.IcuMessage}} SubItem */
 
 import {Audit} from '../audit.js';
+import {getRelTokens} from '../../lib/link-rel.js';
 import * as i18n from '../../lib/i18n/i18n.js';
 import {isValidLang} from '../../../third-party/axe/valid-langs.js';
 
@@ -26,7 +27,7 @@ const UIStrings = {
   /** A failure reason for a Lighthouse audit that flags incorrect use of the `hreflang` attribute on `link` elements. This failure reason is shown when the hreflang language code is unexpected. */
   unexpectedLanguage: 'Unexpected language code',
   /** A failure reason for a Lighthouse audit that flags incorrect use of the `hreflang` attribute on `link` elements. This failure reason is shown when the `href` attribute value is not fully-qualified. */
-  notFullyQualified: 'Relative href value',
+  notFullyQualified: 'href should not be a relative URL',
 };
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
@@ -77,7 +78,7 @@ class Hreflang extends Audit {
     const invalidHreflangs = [];
 
     const auditableLinkElements = LinkElements.filter(linkElement => {
-      const isAlternate = linkElement.rel === 'alternate';
+      const isAlternate = getRelTokens(linkElement.rel).includes('alternate');
       const hasHreflang = linkElement.hreflang;
       const isInBody = linkElement.source === 'body';
 
@@ -93,7 +94,8 @@ class Hreflang extends Audit {
         reasons.push(str_(UIStrings.unexpectedLanguage));
       }
 
-      if (!isFullyQualified(link.hrefRaw.toLowerCase())) {
+      // The URL parser drops leading and trailing spaces, so `href=" https://..."` is absolute.
+      if (!isFullyQualified(link.hrefRaw.trim().toLowerCase())) {
         reasons.push(str_(UIStrings.notFullyQualified));
       }
 

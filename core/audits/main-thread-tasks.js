@@ -43,7 +43,7 @@ class MainThreadTasks extends Audit {
     /** @type {LH.Audit.Details.Table['headings']} */
     const headings = [
       {key: 'startTime', valueType: 'ms', granularity: 1, label: 'Start Time'},
-      {key: 'duration', valueType: 'ms', granularity: 1, label: 'End Time'},
+      {key: 'duration', valueType: 'ms', granularity: 1, label: 'Duration'},
     ];
 
     const tableDetails = Audit.makeTableDetails(headings, results);

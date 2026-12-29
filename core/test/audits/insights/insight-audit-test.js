@@ -247,6 +247,33 @@ describe('adaptInsightToAuditProduct', () => {
     expect(domSize.numericUnit).toBe('element');
   });
 
+  it('keeps the insight warnings when there are no details', async () => {
+    const lcpBreakdown = await runAdaptInsight(
+      'LCPBreakdown',
+      {
+        insightKey: 'LCPBreakdown',
+        state: 'pass',
+        category: 'LCP',
+        warnings: ['NO_LCP'],
+      },
+      () => undefined
+    );
+    expect(lcpBreakdown.scoreDisplayMode).toBe('notApplicable');
+    expect(lcpBreakdown.warnings).toEqual(['NO_LCP']);
+
+    const withoutWarnings = await runAdaptInsight(
+      'LCPBreakdown',
+      {
+        insightKey: 'LCPBreakdown',
+        state: 'pass',
+        category: 'LCP',
+      },
+      () => undefined
+    );
+    expect(withoutWarnings.scoreDisplayMode).toBe('notApplicable');
+    expect(withoutWarnings.warnings).toBeUndefined();
+  });
+
   it('leaves numericValue and numericUnit undefined for insights without savings', async () => {
     const thirdParties = await runAdaptInsight('ThirdParties', {
       insightKey: 'ThirdParties',

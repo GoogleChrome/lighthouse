@@ -76,7 +76,7 @@ declare namespace Result {
     hostUserAgent: string;
     /** The user agent string that was sent over the network. */
     networkUserAgent: string;
-    /** The benchmark index number that indicates rough device class. */
+    /** The benchmark index number that indicates rough device class, or 0 if not computed (e.g. in snapshot mode). */
     benchmarkIndex: number;
     /** The version of libraries with which these results were generated. Ex: axe-core. */
     credits?: Record<string, string|undefined>,
@@ -134,6 +134,8 @@ declare namespace Result {
     group?: string;
     /** The conventional acronym for the audit/metric. */
     acronym?: string;
+    /** Optional secondary groupings (e.g. subject matter), each shown as a pill and used for filtering in standard categories (not performance). Each matches a key of `categoryGroups`. */
+    tags?: string[];
   }
 
   interface ReportGroup {

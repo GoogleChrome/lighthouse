@@ -29,11 +29,10 @@ describe('swap-locale', () => {
     expect(lhrDe.audits['accesskeys'].title).toEqual('`[accesskey]`-Werte sind eindeutig');
 
     // With ICU string argument values
-    expect(lhrEn.audits['is-on-https'].displayValue).toMatchInlineSnapshot(
-      `"1 insecure request found"`);
+    expect(lhrEn.audits['long-tasks'].displayValue).toMatchInlineSnapshot(`"2 long tasks found"`);
     /* eslint-disable no-irregular-whitespace */
-    expect(lhrDe.audits['is-on-https'].displayValue).toMatchInlineSnapshot(
-      `"1 unsichere Anfrage gefunden"`);
+    expect(lhrDe.audits['long-tasks'].displayValue).toMatchInlineSnapshot(
+      `"2 lange Aufgaben gefunden"`);
 
     // Renderer formatted strings
     expect(lhrEn.i18n.rendererFormattedStrings.labDataTitle).toEqual('Lab Data');

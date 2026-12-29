@@ -28,6 +28,9 @@ class Trace extends BaseGatherer {
       // Used for Cumulative Layout Shift metric
       'loading',
 
+      // Used for injected iframe CLS root cause (RenderFrameImpl::createChildFrame)
+      'navigation',
+
       // All compile/execute events are captured by parent events in devtools.timeline..
       // But the v8 category provides some nice context for only <0.5% of the trace size
       'v8',

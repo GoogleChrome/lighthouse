@@ -5,14 +5,28 @@
  */
 
 /**
+ * @param {[string, string][]} headers
+ * @return {string}
+ */
+function headersParam(headers) {
+  const headerString = new URLSearchParams(headers).toString();
+  return new URLSearchParams([['extra_header', headerString]]).toString();
+}
+
+const trustedTypesCsp = headersParam([[
+  'Content-Security-Policy',
+  'require-trusted-types-for \'script\'',
+]]);
+
+/**
  * @type {Smokehouse.ExpectedRunnerResult}
  * Expected Lighthouse results for a site with present DOM-XSS mitigations
- * (through a Trusted-Types direcive in the Content-Security-Policy header).
+ * (through a Trusted-Types directive in the Content-Security-Policy header).
  */
 const expectations = {
   lhr: {
-    requestedUrl: 'https://m.youtube.com/',
-    finalDisplayedUrl: 'https://m.youtube.com/',
+    requestedUrl: 'http://localhost:10200/simple-page.html?' + trustedTypesCsp,
+    finalDisplayedUrl: 'http://localhost:10200/simple-page.html?' + trustedTypesCsp,
     audits: {
       'trusted-types-xss': {
         score: null,

@@ -17,7 +17,7 @@ const exclusions = {
     'errors-expired-ssl', 'errors-infinite-loop',
     // Disabled because Chrome will follow the redirect first, and Lighthouse will
     // only ever see/run the final URL.
-    'redirects-client-paint-server', 'redirects-multiple-server',
+    'redirects-client-paint-server', 'redirects-cross-process', 'redirects-multiple-server',
     'redirects-single-server', 'redirects-single-client',
     'redirects-history-push-state', 'redirects-scripts',
     'redirects-http',
@@ -65,6 +65,7 @@ const exclusions = {
     'perf-preload',
     'perf-trace-elements',
     'redirects-client-paint-server',
+    'redirects-cross-process',
     'redirects-history-push-state',
     'redirects-multiple-server',
     'redirects-scripts',
@@ -76,18 +77,5 @@ const exclusions = {
     'timing',
   ],
 };
-
-for (const array of Object.values(exclusions)) {
-  // https://github.com/GoogleChrome/lighthouse/issues/17277
-  array.push('webmcp');
-  // https://github.com/GoogleChrome/lighthouse/issues/14271
-  array.push('lantern-idle-callback-short');
-  // glitch is gone.
-  array.push('issues-mixed-content');
-  // works most of the time, but since it uses a live site it can be flaky
-  array.push('trusted-types-directive-present');
-  // https://csp.withgoogle.com/docs/index.html is down
-  array.push('origin-isolation-coop-present');
-}
 
 export default exclusions;

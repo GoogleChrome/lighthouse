@@ -12,28 +12,33 @@ import {NetworkRecords} from './network-records.js';
 import {TraceEngineResult} from './trace-engine-result.js';
 
 /**
- * ResourceSendRequest URLs in the trace retain #hash fragments, whereas CDP
- * Network.requestWillBeSent, Page.frameNavigated, initiator.url, documentURL,
- * and V8 script events strip #hash fragments, and Lantern's NetworkAnalyzer
- * requires request.url not to have a fragment.
- * TODO: Remove once @paulirish/trace_engine includes the fix in LanternComputationData.
- * @param {string} urlStr
- * @return {string}
+ * A preloaded request is not render-blocking when it is sent, but that changes if something that
+ * blocks rendering (e.g. a stylesheet link) uses the preload afterwards. The protocol only
+ * reports the status from when the request was sent, while the trace also has these changes.
+ * @param {LH.Trace} trace
+ * @return {Map<string, LH.TraceEvent>} The last status change of each request, by request id.
  */
-function stripUrlHash(urlStr) {
-  if (!urlStr.includes('#')) return urlStr;
-  try {
-    const url = new URL(urlStr);
-    url.hash = '';
-    return url.href;
-  } catch {
-    return urlStr;
+function getPreloadRenderBlockingStatusChanges(trace) {
+  /** @type {Map<string, LH.TraceEvent>} */
+  const statusChanges = new Map();
+  for (const event of trace.traceEvents) {
+    if (event.name !== 'PreloadRenderBlockingStatusChange') continue;
+
+    const requestId = event.args.data?.requestId;
+    if (!requestId) continue;
+
+    // Trace events are not necessarily sorted.
+    const lastStatusChange = statusChanges.get(requestId);
+    if (!lastStatusChange || event.ts >= lastStatusChange.ts) {
+      statusChanges.set(requestId, event);
+    }
   }
+  return statusChanges;
 }
 
 class PageDependencyGraph {
   /**
-   * @param {{trace: LH.Trace, devtoolsLog: LH.DevtoolsLog, settings: LH.Audit.Context['settings'], URL: LH.Artifacts['URL'], SourceMaps: LH.Artifacts['SourceMaps'], HostDPR: LH.Artifacts['HostDPR'], fromTrace: boolean}} data
+   * @param {{trace: LH.Trace, devtoolsLog: LH.DevtoolsLog, settings: Partial<LH.Artifacts.ComputedSettings>, URL: LH.Artifacts['URL'], SourceMaps: LH.Artifacts['SourceMaps'], HostDPR: LH.Artifacts['HostDPR'], fromTrace: boolean}} data
    * @param {LH.Artifacts.ComputedContext} context
    * @return {Promise<LH.Gatherer.Simulation.GraphNode>}
    */
@@ -47,41 +52,7 @@ class PageDependencyGraph {
     if (data.fromTrace) {
       const traceEngineResult =
         await TraceEngineResult.request({trace, settings, SourceMaps, HostDPR}, context);
-      let parsedTrace = traceEngineResult.data;
-      if (parsedTrace.NetworkRequests.byTime.some(
-        r => r.args.data.url.includes('#') ||
-          r.args.data.redirects.some(red => red.url.includes('#'))
-      )) {
-        const byTime = parsedTrace.NetworkRequests.byTime.map(request => {
-          const url = stripUrlHash(request.args.data.url);
-          const redirects = request.args.data.redirects.map(redirect => ({
-            ...redirect,
-            url: stripUrlHash(redirect.url),
-          }));
-          if (url === request.args.data.url &&
-              redirects.every((red, i) => red.url === request.args.data.redirects[i].url)) {
-            return request;
-          }
-          return {
-            ...request,
-            args: {
-              ...request.args,
-              data: {
-                ...request.args.data,
-                url,
-                redirects,
-              },
-            },
-          };
-        });
-        parsedTrace = {
-          ...parsedTrace,
-          NetworkRequests: {
-            ...parsedTrace.NetworkRequests,
-            byTime,
-          },
-        };
-      }
+      const parsedTrace = traceEngineResult.data;
       const requests =
         Lantern.TraceEngineComputationData.createNetworkRequests(trace, parsedTrace);
       const graph =
@@ -90,7 +61,25 @@ class PageDependencyGraph {
       return graph;
     }
 
-    const lanternRequests = networkRecords.map(NetworkRequest.asLanternNetworkRequest);
+    // Exclude data: URIs to match TraceEngine's NetworkRequestsHandler.
+    const lanternRequests = networkRecords
+      .filter(record => !record.url.startsWith('data:'))
+      .map(NetworkRequest.asLanternNetworkRequest);
+
+    // Use the last render-blocking status of preloaded requests to match TraceEngine's
+    // NetworkRequestsHandler.
+    const statusChanges = getPreloadRenderBlockingStatusChanges(trace);
+    if (statusChanges.size) {
+      for (const request of lanternRequests) {
+        // Without a status from the protocol (before M145), Lantern uses the priority instead.
+        if (!request.renderBlocking) continue;
+
+        const requestId = NetworkRequest.getRequestIdForBackend(request.requestId);
+        const renderBlocking = statusChanges.get(requestId)?.args.data?.renderBlocking;
+        if (renderBlocking) request.renderBlocking = renderBlocking;
+      }
+    }
+
     return Lantern.Graph.PageDependencyGraph.createGraph(mainThreadEvents, lanternRequests, URL);
   }
 }

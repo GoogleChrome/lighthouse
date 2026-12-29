@@ -6,10 +6,9 @@
 
 import assert from 'assert/strict';
 
-import jsdom from 'jsdom';
 import * as jestMock from 'jest-mock';
 
-import {createQuietConsole} from './jsdom-setup.js';
+import {createJsdom} from '../../../core/test/test-env/jsdom-setup.js';
 import {ReportUtils} from '../../renderer/report-utils.js';
 import {DOM} from '../../renderer/dom.js';
 import {DetailsRenderer} from '../../renderer/details-renderer.js';
@@ -35,7 +34,7 @@ describe('ReportRenderer', () => {
       };
     };
 
-    const {window} = new jsdom.JSDOM(undefined, {virtualConsole: createQuietConsole()});
+    const {window} = createJsdom();
     global.self = window;
     global.HTMLElement = window.HTMLElement;
     global.CustomEvent = window.CustomEvent;
@@ -237,6 +236,8 @@ describe('ReportRenderer', () => {
       expect(itemsTxt).toContain(sampleResults.environment.networkUserAgent);
       expect(itemsTxt).toMatch('412x823, DPR 1.75');
       expect(itemsTxt).toContain('Initial page load');
+      expect(itemsTxt).toContain('Axe version: 4.11.2');
+      expect(itemsTxt).toContain('ARD version: 0.91 (ed38eb8)');
     });
 
     it('renders a timespan footer', () => {
@@ -277,6 +278,15 @@ describe('ReportRenderer', () => {
       expect(itemsTxt).toContain(sampleResults.environment.networkUserAgent);
       expect(itemsTxt).toMatch('412x823, DPR 1.75');
       expect(itemsTxt).toContain('Point-in-time snapshot');
+    });
+
+    it('omits benchmarkIndex from footer tooltip when 0', () => {
+      sampleResults.environment.benchmarkIndex = 0;
+      const footer = renderer._renderReportFooter(sampleResults);
+      const items = Array.from(footer.querySelectorAll('.lh-meta__item'));
+      const itemsTxt = items.map(el => `${el.textContent} ${el.title}`).join('\n');
+      expect(itemsTxt).not.toContain('CPU/Memory Power');
+      expect(itemsTxt).toContain('CPU throttling');
     });
 
     it('renders one footer row per plugin, linking each to npm', () => {

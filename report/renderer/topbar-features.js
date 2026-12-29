@@ -13,7 +13,16 @@ import {DropDownMenu} from './drop-down-menu.js';
 import {toggleDarkTheme} from './features-util.js';
 import {openViewer, openViewerAndSendData} from './open-tab.js';
 
-export class TopbarFeatures {
+/**
+ * Returns true if the given date falls within Dec 18-28 (inclusive).
+ * @param {Date} [date]
+ * @return {boolean}
+ */
+function isFrozenLogoDate(date = new Date()) {
+  return date.getMonth() === 11 && date.getDate() >= 18 && date.getDate() <= 28;
+}
+
+class TopbarFeatures {
   /**
    * @param {ReportUIFeatures} reportUIFeatures
    * @param {DOM} dom
@@ -51,6 +60,7 @@ export class TopbarFeatures {
 
     const topbarLogo = this._dom.find('.lh-topbar__logo', this._dom.rootEl);
     topbarLogo.addEventListener('click', () => toggleDarkTheme(this._dom));
+    topbarLogo.classList.toggle('lh-topbar__logo--frozen', isFrozenLogoDate());
 
     this._setupStickyHeader();
   }
@@ -319,3 +329,8 @@ export class TopbarFeatures {
     this.stickyHeaderEl.classList.toggle('lh-sticky-header--visible', showStickyHeader);
   }
 }
+
+export {
+  isFrozenLogoDate,
+  TopbarFeatures,
+};

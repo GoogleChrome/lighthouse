@@ -204,7 +204,14 @@ describe('.mergePlugins', () => {
         'lighthouse-plugin-simple': {title: 'Simple'},
       },
       groups: {
-        'lighthouse-plugin-simple-new-group': {title: 'New Group'},
+        'lighthouse-plugin-simple-new-group': {title: expect.toBeDisplayString('New Group')},
+      },
+      locales: {
+        es: {
+          'lighthouse-plugin-simple/plugin-simple.js | groupTitle': {
+            message: 'Nuevo grupo',
+          },
+        },
       },
     });
   });
@@ -238,6 +245,32 @@ describe('.mergePlugins', () => {
     const config = {audits: ['installable-manifest', 'metrics']};
     const flags = {plugins: ['lighthouse-plugin-no-category']};
     await expect(mergePlugins(config, configDir, flags)).rejects.toThrow(/no valid category/);
+  });
+
+  it('merge locales from plugins with config locales taking precedence', async () => {
+    /** @type {LH.Config} */
+    const config = {
+      audits: ['installable-manifest'],
+      plugins: ['lighthouse-plugin-simple'],
+      locales: {
+        es: {
+          'config.js | title': {message: 'Config traducida'},
+          'lighthouse-plugin-simple/plugin-simple.js | groupTitle': {
+            message: 'Grupo desde la config',
+          },
+        },
+      },
+    };
+
+    const mergedConfig = await mergePlugins(config, configDir, {});
+    expect(mergedConfig.locales).toEqual({
+      es: {
+        'config.js | title': {message: 'Config traducida'},
+        'lighthouse-plugin-simple/plugin-simple.js | groupTitle': {
+          message: 'Grupo desde la config',
+        },
+      },
+    });
   });
 });
 
@@ -282,6 +315,34 @@ describe('.resolveSettings', () => {
     it('to the provided string value if present', () => {
       const settings = resolveSettings({}, {emulatedUserAgent: 'Random UA'});
       expect(settings.emulatedUserAgent).toEqual('Random UA');
+    });
+  });
+
+  describe('sets UA metadata', () => {
+    it('to null by default', () => {
+      const settings = resolveSettings({});
+      expect(settings.emulatedUserAgentMetadata).toBeNull();
+    });
+
+    it('to the provided object', () => {
+      const settings = resolveSettings({}, {emulatedUserAgentMetadata: {platform: 'iOS'}});
+      expect(settings.emulatedUserAgentMetadata).toEqual({platform: 'iOS'});
+    });
+
+    it('to the provided object merged with the overrides', () => {
+      const settings = resolveSettings(
+        {emulatedUserAgentMetadata: {platform: 'Android', model: 'Pixel 7'}},
+        {emulatedUserAgentMetadata: {model: 'Pixel 8'}}
+      );
+      expect(settings.emulatedUserAgentMetadata).toEqual({platform: 'Android', model: 'Pixel 8'});
+    });
+
+    it('to false if provided value is false', () => {
+      const settings = resolveSettings(
+        {emulatedUserAgentMetadata: {platform: 'Android'}},
+        {emulatedUserAgentMetadata: false}
+      );
+      expect(settings.emulatedUserAgentMetadata).toEqual(false);
     });
   });
 
@@ -469,6 +530,13 @@ describe('.resolveAuditsToDefns', () => {
       },
     ]);
     expect(result?.[2].implementation.meta).toMatchObject({id: 'valid-audit'});
+  });
+
+  it('should find custom audits with a named export', async () => {
+    const result = await resolveAuditsToDefns([
+      '../fixtures/valid-custom-audit-named-export.js',
+    ], moduleDir);
+    expect(result?.[0].implementation.meta).toMatchObject({id: 'named-export-audit'});
   });
 
   it('should handle multiple audit definition styles', async () => {

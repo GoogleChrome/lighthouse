@@ -4,12 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import fs from 'fs';
-
 import esbuild from 'esbuild';
 
 import * as plugins from './esbuild-plugins.js';
-import {LH_ROOT} from '../shared/root.js';
 
 async function buildPackage() {
   await esbuild.build({
@@ -24,9 +21,6 @@ async function buildPackage() {
       plugins.ignoreBuiltins(),
     ],
   });
-
-  fs.copyFileSync(`${LH_ROOT}/core/lib/legacy-javascript/package.json`,
-    'dist/legacy-javascript/package.json');
 }
 
 async function main() {

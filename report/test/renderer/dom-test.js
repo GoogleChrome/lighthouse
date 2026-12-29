@@ -7,9 +7,8 @@
 import assert from 'assert/strict';
 
 import * as jestMock from 'jest-mock';
-import jsdom from 'jsdom';
 
-import {createQuietConsole} from './jsdom-setup.js';
+import {createJsdom} from '../../../core/test/test-env/jsdom-setup.js';
 import {DOM} from '../../renderer/dom.js';
 import {I18nFormatter} from '../../renderer/i18n-formatter.js';
 import {Globals} from '../../renderer/report-globals.js';
@@ -26,7 +25,7 @@ describe('DOM', () => {
       i18n: new I18nFormatter('en'),
       reportJson: null,
     });
-    window = new jsdom.JSDOM(undefined, {virtualConsole: createQuietConsole()}).window;
+    window = createJsdom().window;
 
     // The Node version of URL.createObjectURL isn't compatible with the jsdom blob type,
     // so we stub it.
@@ -223,6 +222,7 @@ describe('DOM', () => {
         'chrome://chrome-urls/',
       ].forEach(url => {
         const a = dom.createElement('a');
+        a.href = 'https://previous.com/';
         dom.safelySetHref(a, url);
 
         expect(a.href).toEqual('');
@@ -232,8 +232,10 @@ describe('DOM', () => {
 
     it('handles if url is undefined (because of proto roundtrip)', () => {
       const a = dom.createElement('a');
+      a.href = 'https://previous.com/';
       dom.safelySetHref(a, undefined);
       expect(a.href).toEqual('');
+      expect(a.getAttribute('href')).toEqual(null);
     });
   });
 
@@ -259,6 +261,37 @@ describe('DOM', () => {
         expect(() => {
           dom.safelySetBlobHref(a, blob);
         }).toThrow(/Unsupported blob/);
+      });
+    });
+  });
+
+  describe('safelySetImageSrc', () => {
+    it('sets src for safe image URLs', () => {
+      [
+        'https://safe.com/image.png',
+        'http://safe.com/image.jpg',
+        'data:image/jpeg;base64,foobar',
+        'data:image/svg+xml;utf8,<svg></svg>',
+      ].forEach(url => {
+        const img = dom.createElement('img');
+        dom.safelySetImageSrc(img, url);
+        expect(img.src).toEqual(url);
+      });
+    });
+
+    it('does not set src if destination is unsafe', () => {
+      [
+        'javascript:evil()',
+        'data:text/html;base64,abcdef',
+        'file:///etc/passwd',
+        'ftp://evil.com/img.png',
+        'chrome://favicon/',
+      ].forEach(url => {
+        const img = dom.createElement('img');
+        img.src = 'https://previous.com/img.png';
+        dom.safelySetImageSrc(img, url);
+        expect(img.src).toEqual('');
+        expect(img.getAttribute('src')).toEqual(null);
       });
     });
   });

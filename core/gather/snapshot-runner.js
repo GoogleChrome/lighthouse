@@ -4,8 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import log from 'lighthouse-logger';
-
+import log from '../lib/lighthouse-logger.js';
 import {Driver} from './driver.js';
 import {Runner} from '../runner.js';
 import {getEmptyArtifactState, collectPhaseArtifacts, awaitArtifacts} from './runner-helpers.js';
@@ -14,11 +13,11 @@ import {getBaseArtifacts, finalizeArtifacts} from './base-artifacts.js';
 
 /**
  * @param {LH.Puppeteer.Page} page
- * @param {{config?: LH.Config, flags?: LH.Flags}} [options]
+ * @param {{config?: LH.Config, flags?: LH.Flags, benchmarkIndex?: number}} [options]
  * @return {Promise<LH.Gatherer.GatherResult>}
  */
 async function snapshotGather(page, options = {}) {
-  const {flags = {}, config} = options;
+  const {flags = {}, config, benchmarkIndex} = options;
   log.setLevel(flags.logLevel || 'error');
 
   const {resolvedConfig} = await initializeConfig('snapshot', config, flags);
@@ -32,8 +31,12 @@ async function snapshotGather(page, options = {}) {
   const runnerOptions = {resolvedConfig, computedCache};
 
   const gatherFn = async () => {
-    const baseArtifacts =
-        await getBaseArtifacts(resolvedConfig, driver, {gatherMode: 'snapshot'});
+    const baseArtifacts = await getBaseArtifacts(
+      resolvedConfig,
+      driver,
+      {gatherMode: 'snapshot'},
+      {benchmarkIndex}
+    );
     baseArtifacts.URL = {
       finalDisplayedUrl: url,
     };
@@ -50,6 +53,7 @@ async function snapshotGather(page, options = {}) {
       artifactState,
       computedCache,
       settings: resolvedConfig.settings,
+      audits: resolvedConfig.audits,
     });
 
     await driver.disconnect();

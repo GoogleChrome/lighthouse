@@ -6,14 +6,13 @@
 
 import fs from 'fs';
 
-import jsdom from 'jsdom';
-
+import {createJsdom} from '../../../core/test/test-env/jsdom-setup.js';
 import {DOM} from '../../renderer/dom.js';
 import {LH_ROOT} from '../../../shared/root.js';
 import {normalizeTextNodeText} from '../../../build/build-report-components.js';
 
 const html = fs.readFileSync(LH_ROOT + '/report/assets/templates.html', 'utf-8');
-const {window} = new jsdom.JSDOM(html);
+const {window} = createJsdom(html);
 const tmplEls = window.document.querySelectorAll('template');
 
 /**

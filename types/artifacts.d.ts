@@ -137,15 +137,15 @@ export interface GathererArtifacts extends PublicGathererArtifacts {
   /** Information on fetching and the content of the /robots.txt file. */
   RobotsTxt: { status: number | null, content: string | null, errorMessage?: string };
   /** Information on fetching and the content of the /llm.txt file. */
-  LlmsTxt: { status: number | null, content: string | null, errorMessage?: string };
+  LlmsTxt: { status: number | null, content: string | null, headers?: Record<string, string> | null, errorMessage?: string };
   /** Information on discovering, fetching, and the content of the Agentic Resource Discovery (ARD) manifest. */
   AgentResourceDiscovery: {
     status: number | null;
     content: string | null;
     headers: Record<string, string> | null;
-    /** The loaded manifest URL, or if none loaded, the first failed advertised URL (or `/.well-known/ard.json`). */
+    /** The loaded manifest URL, or if none loaded, the first failed advertised URL (or a well-known path). */
     catalogUrl: string;
-    /** The discovery mechanism `catalogUrl` came from. `legacy*` sources are ARD's predecessor (`ai-catalog`) names. */
+    /** The discovery mechanism `catalogUrl` came from. */
     discoverySource: Artifacts.ArdDiscoverySource;
     discoverySignals: {
       robotsTxtAgentmap: string | null;
@@ -154,13 +154,13 @@ export interface GathererArtifacts extends PublicGathererArtifacts {
       /** `Link: <...>; rel="ard"` */
       httpHeaderLink: string | null;
       /** `<link rel="ai-catalog">` */
-      legacyHtmlLink: string | null;
+      aiCatalogHtmlLink: string | null;
       /** `Link: <...>; rel="ai-catalog"` */
-      legacyHttpHeaderLink: string | null;
+      aiCatalogHttpHeaderLink: string | null;
       /** `/.well-known/ard.json` */
       wellKnown: string;
       /** `/.well-known/ai-catalog.json` */
-      legacyWellKnown: string;
+      aiCatalogWellKnown: string;
     };
     /** Advertised locations (not the probed well-known paths) that were tried and failed to load, in discovery order. */
     failedSources: Array<{
@@ -170,6 +170,8 @@ export interface GathererArtifacts extends PublicGathererArtifacts {
       /** Set when the fetch itself failed (e.g. a timeout) rather than returning an HTTP error. */
       errorMessage?: string;
     }>;
+    /** The other well-known path, when both serve a JSON manifest and their bodies differ from each other. */
+    conflictingWellKnownUrl?: string;
     errorMessage?: string;
   };
   /** Source maps of scripts executed in the page. */
@@ -185,9 +187,9 @@ export interface GathererArtifacts extends PublicGathererArtifacts {
 }
 
 declare namespace Artifacts {
-  /** Agentic Resource Discovery (ARD) manifest locations. `legacy*` sources are ARD's predecessor (`ai-catalog`) names. */
+  /** Agentic Resource Discovery (ARD) manifest locations. ARD consumers honour the `ard` and `ai-catalog` names alike. */
   type ArdDiscoverySource = 'robotsTxtAgentmap' | 'htmlLink' | 'httpHeaderLink' | 'wellKnown' |
-    'legacyHtmlLink' | 'legacyHttpHeaderLink' | 'legacyWellKnown';
+    'aiCatalogHtmlLink' | 'aiCatalogHttpHeaderLink' | 'aiCatalogWellKnown';
 
   interface WebMcpSchemaIssue {
     errorType: string;
@@ -326,8 +328,8 @@ declare namespace Artifacts {
     content?: string;
   }
 
-  /** @see https://sourcemaps.info/spec.html#h.qz3o9nc69um5 */
-  type RawSourceMap = {
+  /** @see https://tc39.es/ecma426/ */
+  type StandardSourceMap = {
     /** File version and must be a positive integer. */
     version: number
     /** A list of original source files used by the `mappings` entry. */
@@ -342,13 +344,31 @@ declare namespace Artifacts {
     mappings: string
     /** An optional name of the generated code (the bundled code that was the result of this build process) that this source map is associated with. */
     file?: string
+    sections?: undefined
+  }
+
+  /** @see https://tc39.es/ecma426/#sec-index-source-map */
+  type IndexSourceMap = {
+    /** File version and must be a positive integer. */
+    version: number
+    /** An optional name of the generated code (the bundled code that was the result of this build process) that this source map is associated with. */
+    file?: string
     /**
-     * An optional array of maps that are associated with an offset into the generated code.
+     * An array of maps that are associated with an offset into the generated code.
      * `map` is optional because the spec defines that either `url` or `map` must be defined.
      * We explicitly only support `map` here.
-    */
-    sections?: Array<{ offset: { line: number, column: number }, map?: RawSourceMap }>
+     */
+    sections: Array<{ offset: { line: number, column: number }, map?: StandardSourceMap }>
+    /** Not part of the index map spec, though some bundlers (e.g. Turbopack) emit `sources: []`. */
+    sources?: string[]
+    names?: undefined
+    sourceRoot?: undefined
+    sourcesContent?: undefined
+    mappings?: undefined
   }
+
+  /** @see https://tc39.es/ecma426/ */
+  type RawSourceMap = StandardSourceMap | IndexSourceMap
 
   /**
    * Source map for a given script found at scriptUrl. If there is an error in fetching or
@@ -404,6 +424,12 @@ declare namespace Artifacts {
     onclick: string
     id: string
     attributeNames: Array<string>
+    /**
+     * Event listeners attached to the anchor element.
+     * Set to `undefined` if listener collection was skipped (for anchors with a `role`, `name`,
+     * `id`, `href`, or href-associated attribute, which `crawlable-anchors` evaluates without
+     * inspecting listeners).
+     */
     listeners?: Array<{
       type: Crdp.DOMDebugger.EventListener['type']
     }>
@@ -444,17 +470,17 @@ declare namespace Artifacts {
       height: number;
     };
     /**
-     * The width/height of the element as defined by matching CSS rules.
-     * These are distinct from the `computedStyles` properties in that they are the raw property value.
-     * e.g. `width` would be `"100vw"`, not the computed width in pixels.
-     * Set to `undefined` if the data was not collected.
+     * The width/height that the CSS cascade gives to the element, which includes its `width`/`height` HTML attributes.
+     * These are distinct from the pixels used in layout, which `getComputedStyle` returns: percentages are kept,
+     * e.g. `width` would be `"100%"`. Other lengths are converted to pixels, e.g. `"100vw"` to `"412px"`.
+     * Set to `undefined` if the data was not collected, which is always the case for CSS images.
      */
     cssEffectiveRules?: {
-      /** The width of the image as expressed by CSS rules. Set to `null` if there was no width set in CSS. */
+      /** The width of the image as expressed by CSS. Set to `null` if it is `auto`, which is the default. */
       width: string | null;
-      /** The height of the image as expressed by CSS rules. Set to `null` if there was no height set in CSS. */
+      /** The height of the image as expressed by CSS. Set to `null` if it is `auto`, which is the default. */
       height: string | null;
-      /** The aspect ratio of the image as expressed by CSS rules. Set to `null` if there was no aspect ratio set in CSS. */
+      /** The aspect ratio of the image as expressed by CSS. Set to `null` if it is `auto`, which is the default. */
       aspectRatio: string | null;
     };
     /** The computed styles as determined by `getComputedStyle`. */
@@ -532,10 +558,16 @@ declare namespace Artifacts {
 
   type MeasureEntry = LHResult.MeasureEntry;
 
+  type ComputedSettings = Util.ImmutableObject<
+    Pick<Config.Settings, 'throttlingMethod'> &
+    Partial<Omit<Config.Settings, 'throttling'>> &
+    {throttling?: Partial<Config.Settings['throttling']>}
+  >;
+
   interface MetricComputationDataInput {
     devtoolsLog: DevtoolsLog;
     trace: Trace;
-    settings: Audit.Context['settings'];
+    settings: ComputedSettings;
     gatherContext: Artifacts['GatherContext'];
     simulator: Gatherer.Simulation.Simulator | null;
     URL: Artifacts['URL'];
@@ -598,7 +630,7 @@ declare namespace Artifacts {
     timings: TraceTimes;
     /** The subset of trace events from the main frame's process, sorted by timestamp. Due to cross-origin navigations, the main frame may have multiple processes, so events may be from more than one process.  */
     processEvents: Array<TraceEvent>;
-    /** The subset of trace events from the page's main thread, sorted by timestamp. */
+    /** The subset of trace events from the page's main thread, sorted by timestamp. If the main frame moved to another process, these are the main thread events of the process that it was in at the time. */
     mainThreadEvents: Array<TraceEvent>;
     /** The subset of trace events from the main frame, sorted by timestamp. */
     frameEvents: Array<TraceEvent>;
@@ -637,6 +669,8 @@ declare namespace Artifacts {
     domContentLoadedEvt?: TraceEvent;
     /** Whether LCP was invalidated without a new candidate. */
     lcpInvalidated: boolean;
+    /** The URL of the main-frame LCP image from LargestImagePaint::Candidate, if LCP was an image. */
+    lcpImageUrl?: string;
   }
 
   /** Information on a tech stack (e.g. a JS library) used by the page. */
@@ -706,9 +740,12 @@ declare namespace Artifacts {
   }
 
   interface WebMCPTool {
+    /** Unique per registration. Missing before Chrome added it to CDP. */
+    toolId?: string;
     name: string;
     description: string;
     inputSchema: Record<string, any>;
+    outputSchema?: Record<string, any>;
     frameId: string;
     backendNodeId?: number;
     stackTrace?: any;
@@ -865,6 +902,7 @@ export interface TraceEvent {
       isMainFrame?: boolean;
       persistentIds?: boolean,
       processId?: number;
+      processPseudoId?: string;
       isLoadingMainFrame?: boolean;
       documentLoaderURL?: string;
       navigationId?: string;
@@ -916,6 +954,7 @@ export interface TraceEvent {
       blockingDuration?: number;
       candidateIndex?: number;
       priority?: string;
+      renderBlocking?: Lantern.Types.RenderBlocking;
       requestMethod?: string;
       resourceType?: string;
       fromCache?: boolean;

@@ -265,6 +265,20 @@ describe('UserFlow', () => {
       const teardownPromise = flow.endNavigation();
       await expect(teardownPromise).rejects.toThrow('Teardown Error');
     });
+
+    it('should allow another step after an error from the teardown phase', async () => {
+      navigationModule.navigationGather.mockImplementation(async (_, cb) => {
+        await cb();
+        throw new Error('Teardown Error');
+      });
+      const flow = new UserFlow(mockPage.asPage());
+
+      await flow.startNavigation();
+      await expect(flow.endNavigation()).rejects.toThrow('Teardown Error');
+
+      await flow.snapshot();
+      expect(flow._gatherSteps).toHaveLength(1);
+    });
   });
 
   describe('.startTimespan()', () => {
@@ -321,6 +335,19 @@ describe('UserFlow', () => {
       const flow = new UserFlow(mockPage.asPage());
       await expect(flow.endTimespan()).rejects.toBeTruthy();
     });
+
+    it('should allow another step after an error', async () => {
+      timespanModule.startTimespanGather.mockResolvedValue({
+        endTimespanGather: fnAny().mockRejectedValue(new Error('Timespan Error')),
+      });
+      const flow = new UserFlow(mockPage.asPage());
+
+      await flow.startTimespan();
+      await expect(flow.endTimespan()).rejects.toThrow('Timespan Error');
+
+      await flow.snapshot();
+      expect(flow._gatherSteps).toHaveLength(1);
+    });
   });
 
   describe('.snapshot()', () => {
@@ -364,6 +391,74 @@ describe('UserFlow', () => {
       // Check that we didn't mutate the original objects.
       expect(flowFlags).toEqual({maxWaitForLoad: 500, maxWaitForFcp: 500});
       expect(flags).toEqual({maxWaitForLoad: 1000});
+    });
+  });
+
+  describe('BenchmarkIndex caching', () => {
+    it('should cache BenchmarkIndex from the first step and reuse it in later steps', async () => {
+      navigationModule.navigationGather.mockResolvedValue({
+        artifacts: {
+          URL: {finalDisplayedUrl: 'https://www.example.com'},
+          GatherContext: {gatherMode: 'navigation'},
+          settings: {locale: 'en-US'},
+          BenchmarkIndex: 1234,
+        },
+        runnerOptions: {
+          config: {},
+          computedCache: new Map(),
+        },
+      });
+
+      const flow = new UserFlow(mockPage.asPage());
+
+      await flow.navigate('https://www.example.com/1');
+      await flow.startTimespan();
+      await flow.endTimespan();
+      await flow.snapshot();
+      await flow.navigate('https://www.example.com/2');
+
+      expect(navigationModule.navigationGather.mock.calls[0][2].benchmarkIndex).toBeUndefined();
+      expect(timespanModule.startTimespanGather.mock.calls[0][1].benchmarkIndex).toBe(1234);
+      expect(snapshotModule.snapshotGather.mock.calls[0][1].benchmarkIndex).toBe(1234);
+      expect(navigationModule.navigationGather.mock.calls[1][2].benchmarkIndex).toBe(1234);
+    });
+
+    it('should not cache a zero BenchmarkIndex', async () => {
+      snapshotModule.snapshotGather.mockResolvedValue({
+        artifacts: {
+          URL: {finalDisplayedUrl: 'https://www.example.com'},
+          GatherContext: {gatherMode: 'snapshot'},
+          settings: {locale: 'en-US'},
+          BenchmarkIndex: 0,
+        },
+        runnerOptions: {
+          config: {},
+          computedCache: new Map(),
+        },
+      });
+      navigationModule.navigationGather.mockResolvedValue({
+        artifacts: {
+          URL: {finalDisplayedUrl: 'https://www.example.com'},
+          GatherContext: {gatherMode: 'navigation'},
+          settings: {locale: 'en-US'},
+          BenchmarkIndex: 1500,
+        },
+        runnerOptions: {
+          config: {},
+          computedCache: new Map(),
+        },
+      });
+
+      const flow = new UserFlow(mockPage.asPage());
+
+      await flow.snapshot();
+      await flow.navigate('https://www.example.com/');
+      await flow.startTimespan();
+      await flow.endTimespan();
+
+      expect(snapshotModule.snapshotGather.mock.calls[0][1].benchmarkIndex).toBeUndefined();
+      expect(navigationModule.navigationGather.mock.calls[0][2].benchmarkIndex).toBeUndefined();
+      expect(timespanModule.startTimespanGather.mock.calls[0][1].benchmarkIndex).toBe(1500);
     });
   });
 

@@ -71,7 +71,7 @@ export class CategoryRenderer {
     if (audit.stackPacks) {
       audit.stackPacks.forEach(pack => {
         const packElmImg = this.dom.createElement('img', 'lh-audit__stackpack__img');
-        packElmImg.src = pack.iconDataURL;
+        this.dom.safelySetImageSrc(packElmImg, pack.iconDataURL);
         packElmImg.alt = pack.title;
 
         const snippets = this.dom.convertMarkdownLinkSnippets(pack.description, {
@@ -141,7 +141,7 @@ export class CategoryRenderer {
 
     const imgEl = this.dom.createElement('img', 'lh-final-ss-image');
     const finalScreenshotDataUri = audit.details.data;
-    imgEl.src = finalScreenshotDataUri;
+    this.dom.safelySetImageSrc(imgEl, finalScreenshotDataUri);
     imgEl.alt = audit.title;
 
     const firstCatHeaderEl = this.dom.find('.lh-category .lh-category-header', categoriesEl);
@@ -250,10 +250,16 @@ export class CategoryRenderer {
       grouped.set(groupId, groupAuditRefs);
     }
 
+    // Groups render in the order they are defined in groupDefinitions, with notAGroup first.
+    const groupDefKeys = Object.keys(groupDefinitions);
+    /** @param {string} groupId */
+    const rank = groupId => groupId === notAGroup ? -1 : groupDefKeys.indexOf(groupId);
+    const sortedGroups = [...grouped].sort(([a], [b]) => rank(a) - rank(b));
+
     /** @type {Array<Element>} */
     const auditElements = [];
 
-    for (const [groupId, groupAuditRefs] of grouped) {
+    for (const [groupId, groupAuditRefs] of sortedGroups) {
       if (groupId === notAGroup) {
         // Push not-grouped audits individually.
         for (const auditRef of groupAuditRefs) {
@@ -550,7 +556,38 @@ export class CategoryRenderer {
       });
     }
 
-    const numFailingAudits = clumps.get('failed')?.length;
+    const failedAudits = clumps.get('failed') || [];
+    const numFailingAudits = failedAudits.length;
+
+    // Audit tags reference keys of groupDefinitions, and are ordered by it. Rendered audit
+    // elements use the audit id.
+    const groupIds = Object.keys(groupDefinitions);
+    /** @type {Map<string, string[]>} */
+    const tagsByAuditId = new Map();
+    for (const auditRef of category.auditRefs) {
+      const tags = groupIds.filter(id => auditRef.tags?.includes(id));
+      if (tags.length) tagsByAuditId.set(auditRef.id, tags);
+    }
+
+    // Render a tag filter if any failing audits are tagged.
+    const failingTags =
+      new Set(failedAudits.flatMap(auditRef => tagsByAuditId.get(auditRef.id) || []));
+    const filterChoices = groupIds
+      .filter(id => failingTags.has(id))
+      .map(id => ({
+        id,
+        label: groupDefinitions[id].title,
+        title: groupDefinitions[id].description,
+      }));
+    if (filterChoices.length) {
+      this.renderAuditFilter(filterChoices, element, selectedTag => {
+        for (const auditEl of element.querySelectorAll('div.lh-audit')) {
+          const tags = tagsByAuditId.get(auditEl.id) || [];
+          auditEl.hidden = selectedTag !== 'All' && !tags.includes(selectedTag);
+        }
+      });
+    }
+
     // Render each clump.
     for (const [clumpId, auditRefs] of clumps) {
       if (auditRefs.length === 0) continue;
@@ -574,6 +611,76 @@ export class CategoryRenderer {
       element.append(clumpElem);
     }
 
+    // Add a pill for each of an audit's tags.
+    for (const auditEl of element.querySelectorAll('div.lh-audit')) {
+      const tags = tagsByAuditId.get(auditEl.id);
+      if (!tags) continue;
+      const descEl = this.dom.find('.lh-audit__description', auditEl);
+      for (const tag of tags) {
+        const adornEl = this.dom.createChildOf(descEl, 'span', 'lh-audit__adorn');
+        adornEl.title = groupDefinitions[tag].description || '';
+        adornEl.textContent = groupDefinitions[tag].title;
+      }
+    }
+
     return element;
+  }
+
+  /**
+   * Render a filter bar to filter the audits in a category. An 'All' choice is always added first.
+   * Filtering audit elements is done by `onFilterChange` (called with the selected choice id, or
+   * 'All'); afterwards, any audit groups (and clumps) whose audits are all hidden are hidden too.
+   * @param {Array<{id: string, label: string, title?: string}>} filterChoices
+   * @param {HTMLElement} categoryEl
+   * @param {(id: string) => void} onFilterChange
+   */
+  renderAuditFilter(filterChoices, categoryEl, onFilterChange) {
+    const allChoices = [{id: 'All', label: 'All'}, ...filterChoices];
+
+    const filterEl = this.dom.createElement('div', 'lh-metricfilter');
+    const textEl = this.dom.createChildOf(filterEl, 'span', 'lh-metricfilter__text');
+    textEl.textContent = Globals.strings.showRelevantAudits;
+
+    // Form labels need to reference unique IDs, but multiple reports rendered in the same DOM (eg PSI)
+    // would mean ID conflict.  To address this, we 'scope' these radio inputs with a unique suffix.
+    const uniqSuffix = Globals.getUniqueSuffix();
+    for (const choice of allChoices) {
+      const elemId = `auditfilter-${choice.id}-${uniqSuffix}`;
+      const radioEl = this.dom.createChildOf(filterEl, 'input', 'lh-metricfilter__radio');
+      radioEl.type = 'radio';
+      radioEl.name = `auditfilter-${uniqSuffix}`;
+      radioEl.id = elemId;
+
+      const labelEl = this.dom.createChildOf(filterEl, 'label', 'lh-metricfilter__label');
+      labelEl.htmlFor = elemId;
+      labelEl.title = choice.title || '';
+      labelEl.textContent = choice.label;
+
+      if (choice.id === 'All') {
+        radioEl.checked = true;
+        labelEl.classList.add('lh-metricfilter__label--active');
+      }
+
+      radioEl.addEventListener('input', _ => {
+        for (const elem of filterEl.querySelectorAll('label.lh-metricfilter__label')) {
+          elem.classList.toggle('lh-metricfilter__label--active', elem.htmlFor === elemId);
+        }
+        categoryEl.classList.toggle('lh-category--filtered', choice.id !== 'All');
+
+        onFilterChange(choice.id);
+
+        // Hide groups/clumps if all child audits are also hidden.
+        const groupEls = categoryEl.querySelectorAll('div.lh-audit-group, details.lh-audit-group');
+        for (const groupEl of groupEls) {
+          groupEl.hidden = false;
+          const childEls = Array.from(groupEl.querySelectorAll('div.lh-audit'));
+          const areAllHidden =
+            Boolean(childEls.length) && childEls.every(auditEl => auditEl.hidden);
+          groupEl.hidden = areAllHidden;
+        }
+      });
+    }
+
+    categoryEl.append(filterEl);
   }
 }

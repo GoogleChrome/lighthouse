@@ -181,8 +181,16 @@ class Util {
       return string;
     }
 
-    const segmenter = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
-    const iterator = segmenter.segment(string)[Symbol.iterator]();
+    /** @type {Iterator<Intl.SegmentData>} */
+    let iterator;
+    try {
+      const segmenter = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
+      iterator = segmenter.segment(string)[Symbol.iterator]();
+    } catch {
+      // `Intl.Segmenter` can be missing or broken (e.g. replaced by a page's polyfill when this
+      // runs in the page). Fall back to truncating by code unit.
+      return string.slice(0, Math.max(0, characterLimit - ellipseSuffix.length)) + ellipseSuffix;
+    }
 
     let lastSegmentIndex = 0;
     for (let i = 0; i <= characterLimit - ellipseSuffix.length; i++) {
@@ -265,10 +273,13 @@ class Util {
     // Elide too long names next
     if (name.length > MAX_LENGTH) {
       const dotIndex = name.lastIndexOf('.');
-      if (dotIndex >= 0) {
-        name = name.slice(0, MAX_LENGTH - 1 - (name.length - dotIndex)) +
-          // Show file extension
-          `${ELLIPSIS}${name.slice(dotIndex)}`;
+      // Keep the extension, but only when it leaves room for some of the name in front of it.
+      // A long stretch after the last dot (e.g. `/api.v2/<70 chars>`) is not really an
+      // extension - keeping it whole would make the elided name longer than the original.
+      const extension = dotIndex >= 0 ? name.slice(dotIndex) : '';
+      const prefixLength = MAX_LENGTH - 1 - extension.length;
+      if (prefixLength > 0) {
+        name = name.slice(0, prefixLength) + `${ELLIPSIS}${extension}`;
       } else {
         name = name.slice(0, MAX_LENGTH - 1) + ELLIPSIS;
       }

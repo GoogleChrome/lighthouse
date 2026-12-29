@@ -57,13 +57,29 @@ describe('SummaryFlowStep', () => {
 
     const links = root.getAllByRole('link') as HTMLAnchorElement[];
     expect(links.map(a => a.href)).toEqual([
-      'https://www.mikescerealshack.co/',
+      'https://mikescerealshack.v8r.app/',
       'file:///Users/example/report.html/#index=0',
       'file:///Users/example/report.html/#index=0&anchor=performance',
       'file:///Users/example/report.html/#index=0&anchor=accessibility',
       'file:///Users/example/report.html/#index=0&anchor=best-practices',
       'file:///Users/example/report.html/#index=0&anchor=seo',
     ]);
+  });
+
+  it('omits href in navigation header for unsafe URLs', async () => {
+    const lhr = JSON.parse(JSON.stringify(flowResult.steps[0].lhr)) as LH.Result;
+    lhr.finalDisplayedUrl = 'javascript:alert(1)';
+
+    const root = render(<SummaryFlowStep
+      lhr={lhr}
+      label="Navigation (1)"
+      hashIndex={0}
+    />, {wrapper});
+
+    const header = root.getByTestId('SummaryNavigationHeader');
+    const urlLink = header.querySelector('a')!;
+    expect(urlLink.textContent).toEqual('javascript:alert(1)');
+    expect(urlLink.getAttribute('href')).toBeNull();
   });
 
   it('renders timespan step', async () => {

@@ -5,7 +5,7 @@
  */
 
 import * as Lantern from './lantern/lantern.js';
-import {LighthouseError} from './lh-error.js';
+import {LighthouseError, UIStrings as LhErrorUIStrings} from './lh-error.js';
 import {NetworkRequest} from './network-request.js';
 import * as i18n from '../lib/i18n/i18n.js';
 
@@ -30,6 +30,50 @@ const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
 // MIME types are case-insensitive but Chrome normalizes MIME types to be lowercase.
 const HTML_MIME_TYPE = 'text/html';
 const XHTML_MIME_TYPE = 'application/xhtml+xml';
+
+/**
+ * Returns whether a 403 or 429 response shows signs of WAF / bot protection or rate limiting.
+ * @param {LH.Artifacts.NetworkRequest} mainRecord
+ * @return {boolean}
+ */
+function isBlockedByWafOrRateLimit(mainRecord) {
+  if (mainRecord.statusCode === 429) return true;
+  if (mainRecord.statusCode !== 403) return false;
+
+  const headers = mainRecord.responseHeaders;
+  if (!headers?.length) return false;
+
+  /** @param {string} name */
+  const hasHeader = name => headers.some(h => h.name.toLowerCase() === name);
+  /**
+   * @param {string} name
+   * @param {string} substring
+   */
+  const hasHeaderValue = (name, substring) => headers.some(h =>
+    h.name.toLowerCase() === name && h.value.toLowerCase().includes(substring)
+  );
+
+  return (
+    // Cloudflare
+    hasHeaderValue('cf-mitigated', 'challenge') ||
+    (hasHeaderValue('server', 'cloudflare') && hasHeader('cf-ray')) ||
+    // Akamai
+    hasHeader('akamai-grn') ||
+    hasHeaderValue('server', 'akamaighost') ||
+    // AWS WAF
+    hasHeader('x-amzn-waf-action') ||
+    hasHeader('x-amzn-errortype') ||
+    // DataDome
+    hasHeader('x-datadome') ||
+    hasHeader('x-dd-b') ||
+    // Imperva / Incapsula
+    hasHeader('x-iinfo') ||
+    hasHeaderValue('x-cdn', 'imperva') ||
+    hasHeaderValue('x-cdn', 'incapsula') ||
+    // CloudFront
+    hasHeaderValue('x-cache', 'error from cloudfront')
+  );
+}
 
 /**
  * Returns an error if the original network request failed or wasn't found.
@@ -58,7 +102,13 @@ function getNetworkError(mainRecord, context) {
     if (context.ignoreStatusCode) {
       context.warnings.push(str_(UIStrings.warningStatusCode, {errorCode: mainRecord.statusCode}));
     } else {
-      return new LighthouseError(LighthouseError.errors.ERRORED_DOCUMENT_REQUEST, {
+      const errorDefinition = isBlockedByWafOrRateLimit(mainRecord)
+        ? {
+          ...LighthouseError.errors.ERRORED_DOCUMENT_REQUEST,
+          message: LhErrorUIStrings.pageLoadFailedBotProtection,
+        }
+        : LighthouseError.errors.ERRORED_DOCUMENT_REQUEST;
+      return new LighthouseError(errorDefinition, {
         statusCode: `${mainRecord.statusCode}`,
       });
     }

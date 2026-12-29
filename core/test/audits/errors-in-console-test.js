@@ -7,6 +7,7 @@
 import assert from 'assert/strict';
 
 import ErrorLogsAudit from '../../audits/errors-in-console.js';
+import {createScript, loadSourceMapFixture} from '../test-utils.js';
 
 const KB = 1024;
 const MAX_CONSOLE_ERRORS = 1000;
@@ -91,6 +92,52 @@ describe('ConsoleMessages error logs audit', () => {
       auditResult.details.items[2].sourceLocation.url, 'http://www.example.com/wsconnect.ws');
     assert.equal(auditResult.details.items[2].description,
       'WebSocket connection failed: Unexpected response code: 500');
+  });
+
+  it('maps console.error and exception locations to the original source', async () => {
+    const bundle = loadSourceMapFixture('squoosh');
+    const scriptUrl = 'https://example.com/squoosh.js';
+    // The generated position of a `console.error(...)` call in the bundle.
+    const columnNumber = bundle.content.indexOf('console.error(');
+    const location = {scriptId: '1', url: scriptUrl, lineNumber: 0, columnNumber};
+
+    const context = {options: {}, computedCache: new Map()};
+    const auditResult = await ErrorLogsAudit.audit({
+      ConsoleMessages: [
+        {
+          eventType: 'consoleAPI',
+          source: 'console.error',
+          level: 'error',
+          text: 'a console.error message',
+          stackTrace: {callFrames: [{functionName: '', ...location}]},
+          ...location,
+        },
+        {
+          eventType: 'exception',
+          source: 'exception',
+          level: 'error',
+          text: 'an exception',
+          ...location,
+        },
+      ],
+      SourceMaps: [{scriptId: '1', scriptUrl, map: bundle.map}],
+      Scripts: [{scriptId: '1', url: scriptUrl, content: bundle.content}].map(createScript),
+    }, context);
+
+    assert.equal(auditResult.details.items.length, 2);
+    for (const item of auditResult.details.items) {
+      assert.equal(item.sourceLocation.url, scriptUrl);
+      assert.equal(item.sourceLocation.line, 0);
+      assert.equal(item.sourceLocation.column, columnNumber);
+      expect(item.sourceLocation.original).toMatchObject({
+        file: expect.stringMatching(/^webpack:\/\/\/.+/),
+        line: expect.any(Number),
+        column: expect.any(Number),
+      });
+    }
+    assert.deepEqual(
+      auditResult.details.items[0].sourceLocation.original,
+      auditResult.details.items[1].sourceLocation.original);
   });
 
   it('handle the case when some logs fields are undefined', async () => {
@@ -296,6 +343,26 @@ describe('ConsoleMessages error logs audit', () => {
       }, context);
       assert.equal(auditResult.score, 1);
       assert.equal(auditResult.details.items.length, 0);
+    });
+
+    it('does not count ignored messages toward the error limit', async () => {
+      const context = {options: ErrorLogsAudit.defaultOptions, computedCache: new Map()};
+      const blocked = Array.from({length: MAX_CONSOLE_ERRORS}, () => ({
+        source: 'network',
+        level: 'error',
+        text: 'Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector',
+      }));
+      const auditResult = await ErrorLogsAudit.audit({
+        ConsoleMessages: [
+          ...blocked,
+          {source: 'exception', level: 'error', text: 'Uncaught TypeError: x is undefined'},
+        ],
+        SourceMaps: [],
+        Scripts: [],
+      }, context);
+      assert.equal(auditResult.score, 0);
+      assert.equal(auditResult.details.items.length, 1);
+      assert.equal(auditResult.details.items[0].description, 'Uncaught TypeError: x is undefined');
     });
   });
 });

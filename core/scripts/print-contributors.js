@@ -10,6 +10,10 @@
  */
 
 import {execFileSync} from 'child_process';
+import fs from 'fs';
+import path from 'path';
+
+import {LH_ROOT} from '../../shared/root.js';
 
 const startingHash = process.argv[2];
 const endingHash = process.argv[3];
@@ -27,6 +31,14 @@ async function main() {
     return {email, name};
   });
 
+  const seenEmails = new Set(previousAuthors.map(a => a.email.toLowerCase()));
+  const seenNames = new Set(previousAuthors.map(a => a.name.toLowerCase()));
+
+  const changelogText = fs.readFileSync(path.join(LH_ROOT, 'changelog.md'), 'utf8');
+  const seenLogins = new Set(
+    Array.from(changelogText.matchAll(/^- .+ @([a-zA-Z0-9-]+)$/gm), m => m[1].toLowerCase())
+  );
+
   const commits = execFileSync('git', [
     '--no-pager',
     'log',
@@ -40,9 +52,12 @@ async function main() {
   /** @type {typeof commits} */
   const authors = [];
   for (const commit of commits) {
-    if (authors.find(a => a.email === commit.email)) continue;
-    if (previousAuthors.find(a => a.email === commit.email)) continue;
+    const email = commit.email.toLowerCase();
+    const name = commit.name.toLowerCase();
+    if (seenEmails.has(email) || seenNames.has(name)) continue;
 
+    seenEmails.add(email);
+    seenNames.add(name);
     authors.push(commit);
   }
 
@@ -50,7 +65,10 @@ async function main() {
     const response = await fetch(`https://api.github.com/repos/GoogleChrome/lighthouse/commits/${author.hash}`);
     const json = await response.json();
     try {
-      console.log(`- ${json.commit.author.name} @${json.author.login}`);
+      const login = json.author.login;
+      if (seenLogins.has(login.toLowerCase())) continue;
+      seenLogins.add(login.toLowerCase());
+      console.log(`- ${json.commit.author.name} @${login}`);
     } catch {
       console.log(`https://api.github.com/repos/GoogleChrome/lighthouse/commits/${author.hash}`, 'unexpected json', json);
     }

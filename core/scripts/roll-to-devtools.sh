@@ -36,13 +36,21 @@ fe_lh_dir="$dt_dir/front_end/third_party/lighthouse"
 mkdir -p "$fe_lh_dir"
 
 lh_bg_js="dist/devtools/lighthouse-dt-bundle.js"
+lh_mcp_js="dist/devtools-mcp/lighthouse-devtools-mcp-bundle.js"
+lh_mcp_notices="dist/devtools-mcp/LIGHTHOUSE_MCP_BUNDLE_THIRD_PARTY_NOTICES"
 
 yarn build-report
 yarn build-devtools
+yarn build-devtools-mcp
 
 # copy lighthouse-dt-bundle
 rsync -rlpvhc "$lh_bg_js" "$fe_lh_dir/lighthouse-dt-bundle.js"
 echo -e "$check lighthouse-dt-bundle copied."
+
+# copy lighthouse-devtools-mcp-bundle and its third-party notices
+rsync -rlpvhc "$lh_mcp_js" "$fe_lh_dir/lighthouse-devtools-mcp-bundle.js"
+rsync -rlpvhc "$lh_mcp_notices" "$fe_lh_dir/LIGHTHOUSE_MCP_BUNDLE_THIRD_PARTY_NOTICES"
+echo -e "$check lighthouse-devtools-mcp-bundle copied."
 
 # generate bundle.d.ts
 npx tsc --ignoreConfig --allowJs --declaration --emitDeclarationOnly dist/report/bundle.esm.js
@@ -99,8 +107,11 @@ This directory contains Chromium's version of Lighthouse. It includes:
 - report assets
 - report renderer
 - worker bundle for running Lighthouse core
+- MCP bundle and third-party notices for for_agents/
 
 Build documentation: https://github.com/GoogleChrome/lighthouse/blob/main/build/readme.md#building-for-devtools" > "$fe_lh_dir/README.chromium"
+
+bash core/scripts/roll-legacy-javascript-to-devtools.sh "$dt_dir"
 
 echo ""
 echo "Done. To run the e2e tests: "

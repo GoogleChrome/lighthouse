@@ -29,6 +29,20 @@ describe('Lightrider Bundle builds', () => {
     const content = fs.readFileSync(lrBundlePath, 'utf8');
     expect(content).toContain('Lighthouse');
 
+    // Ensure V8 keeps the script source in a 1-byte Latin-1 string (SeqOneByteString, <= 0xff)
+    // and no raw ASCII control bytes are emitted (which causes VCS tools to classify as binary).
+    let twoByteCount = 0;
+    let controlCharCount = 0;
+    for (let i = 0; i < content.length; i++) {
+      const ch = content.charCodeAt(i);
+      if (ch > 0xff) twoByteCount++;
+      if ((ch < 0x20 && ch !== 0x09 && ch !== 0x0a && ch !== 0x0d) || ch === 0x7f) {
+        controlCharCount++;
+      }
+    }
+    expect(twoByteCount).toBe(0);
+    expect(controlCharCount).toBe(0);
+
     const origProcess = globalThis.process;
     try {
       // Test CommonJS environment (Smashberry / Calypso / Node.js in Google3).
@@ -107,6 +121,12 @@ describe('Lightrider Bundle builds', () => {
     const content = fs.readFileSync(reportGenBundlePath, 'utf8');
     // UMD bundle for ReportGenerator
     expect(content).toContain('ReportGenerator');
+
+    let twoByteCount = 0;
+    for (let i = 0; i < content.length; i++) {
+      if (content.charCodeAt(i) > 0xff) twoByteCount++;
+    }
+    expect(twoByteCount).toBe(0);
   });
 
   it('builds the static server bundle', async () => {

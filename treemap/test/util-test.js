@@ -7,10 +7,9 @@
 import assert from 'assert/strict';
 import fs from 'fs';
 
-import jsdom from 'jsdom';
-
 import {TreemapUtil} from '../app/src/util.js';
 import {LH_ROOT} from '../../shared/root.js';
+import {createJsdom} from '../../core/test/test-env/jsdom-setup.js';
 
 describe('TreemapUtil', () => {
   it('pathsAreEqual works', () => {
@@ -76,11 +75,26 @@ describe('TreemapUtil', () => {
   describe('data-i18n', () => {
     it('should have only valid data-i18n values in treemap html', () => {
       const TREEMAP_INDEX = fs.readFileSync(LH_ROOT + '/treemap/app/index.html', 'utf8');
-      const dom = new jsdom.JSDOM(TREEMAP_INDEX);
+      const dom = createJsdom(TREEMAP_INDEX);
       for (const node of dom.window.document.querySelectorAll('[data-i18n]')) {
         const val = node.getAttribute('data-i18n');
         assert.ok(val in TreemapUtil.UIStrings, `Invalid data-i18n value of: "${val}" not found.`);
       }
+    });
+  });
+
+  describe('sanitizeJson', () => {
+    it('escapes closing script tags and line/paragraph separators', () => {
+      const input = {
+        html: '</script><script>alert(1)</script>',
+        separators: 'line\u2028paragraph\u2029',
+      };
+      const sanitized = TreemapUtil.sanitizeJson(input);
+      expect(sanitized).not.toContain('<');
+      expect(sanitized).toContain('\\u003c/script>');
+      expect(sanitized).toContain('\\u2028');
+      expect(sanitized).toContain('\\u2029');
+      expect(JSON.parse(sanitized)).toEqual(input);
     });
   });
 });

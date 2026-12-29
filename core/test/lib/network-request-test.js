@@ -388,6 +388,7 @@ describe('NetworkRequest', () => {
 
     it('correctly identifies secure records', () => {
       expect(isSecureRequest({parsedURL: {scheme: 'http', host: 'localhost'}})).toBe(true);
+      expect(isSecureRequest({parsedURL: {scheme: 'http', host: '[::1]'}})).toBe(true);
       expect(isSecureRequest({parsedURL: {scheme: 'https', host: 'google.com'}})).toBe(true);
       expect(isSecureRequest({parsedURL: {scheme: 'wss', host: 'my-service.com'}})).toBe(true);
       expect(isSecureRequest({parsedURL: {scheme: 'data', host: ''}})).toBe(true);
@@ -473,6 +474,27 @@ describe('NetworkRequest', () => {
       expect(isContentEncoded({
         responseHeaders: [{name: 'content-encoding', value: 'zstd'}],
       })).toBe(true);
+    });
+    it('ignores the case of the encoding', () => {
+      expect(isContentEncoded({
+        responseHeaders: [{name: 'Content-Encoding', value: 'GZIP'}],
+      })).toBe(true);
+    });
+    it('handles surrounding whitespace and multiple encodings', () => {
+      expect(isContentEncoded({
+        responseHeaders: [{name: 'content-encoding', value: ' gzip '}],
+      })).toBe(true);
+      expect(isContentEncoded({
+        responseHeaders: [{name: 'content-encoding', value: 'identity, br'}],
+      })).toBe(true);
+    });
+    it('does not identify unknown encodings as compression', () => {
+      expect(isContentEncoded({
+        responseHeaders: [{name: 'content-encoding', value: 'identity'}],
+      })).toBe(false);
+      expect(isContentEncoded({
+        responseHeaders: [{name: 'content-encoding', value: 'not-gzip'}],
+      })).toBe(false);
     });
   });
 

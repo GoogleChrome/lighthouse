@@ -6,8 +6,7 @@
 
 /* global window */
 
-import log from 'lighthouse-logger';
-
+import log from '../../lib/lighthouse-logger.js';
 import {LighthouseError} from '../../lib/lh-error.js';
 import {ExecutionContext} from './execution-context.js';
 
@@ -26,6 +25,7 @@ import {ExecutionContext} from './execution-context.js';
  * @prop {number} pauseAfterFcpMs
  * @prop {number} pauseAfterLoadMs
  * @prop {number} networkQuietThresholdMs
+ * @prop {number} [criticalNetworkQuietThresholdMs]
  * @prop {number} cpuQuietThresholdMs
  * @prop {number} maxWaitForLoadedMs
  * @prop {number|undefined} maxWaitForFcpMs
@@ -117,6 +117,31 @@ function waitForFcp(session, pauseAfterFcpMs, maxWaitForFcpMs) {
 }
 
 /**
+ * Creates a verbose logging listener for network idle debugging.
+ * @param {NetworkMonitor} networkMonitor
+ * @param {() => boolean} getHasDCLFired
+ * @return {() => void}
+ */
+function createNetworkIdleStatusLogger(networkMonitor, getHasDCLFired) {
+  return () => {
+    if (!getHasDCLFired()) {
+      log.verbose('waitFor', 'Waiting on DomContentLoaded');
+      return;
+    }
+
+    const inflightRecords = networkMonitor.getInflightRequests();
+    // If there are more than 20 inflight requests, load is still in full swing.
+    // Wait until it calms down a bit to be a little less spammy.
+    if (log.isVerbose() && inflightRecords.length < 20 && inflightRecords.length > 0) {
+      log.verbose('waitFor', `=== Waiting on ${inflightRecords.length} requests to finish`);
+      for (const record of inflightRecords) {
+        log.verbose('waitFor', `Waiting on ${record.url.slice(0, 120)} to finish`);
+      }
+    }
+  };
+}
+
+/**
  * Returns a promise that resolves when the network has been idle (after DCL) for
  * `networkQuietThresholdMs` ms and a method to cancel internal network listeners/timeout.
  * @param {LH.Gatherer.ProtocolSession} session
@@ -161,22 +186,7 @@ function waitForNetworkIdle(session, networkMonitor, networkQuietOptions) {
 
     // We frequently need to debug why LH is still waiting for the page.
     // This listener is added to all network events to verbosely log what URLs we're waiting on.
-    const logStatus = () => {
-      if (!hasDCLFired) {
-        log.verbose('waitFor', 'Waiting on DomContentLoaded');
-        return;
-      }
-
-      const inflightRecords = networkMonitor.getInflightRequests();
-      // If there are more than 20 inflight requests, load is still in full swing.
-      // Wait until it calms down a bit to be a little less spammy.
-      if (log.isVerbose() && inflightRecords.length < 20 && inflightRecords.length > 0) {
-        log.verbose('waitFor', `=== Waiting on ${inflightRecords.length} requests to finish`);
-        for (const record of inflightRecords) {
-          log.verbose('waitFor', `Waiting on ${record.url.slice(0, 120)} to finish`);
-        }
-      }
-    };
+    const logStatus = createNetworkIdleStatusLogger(networkMonitor, () => hasDCLFired);
 
     networkMonitor.on('requeststarted', logStatus);
     networkMonitor.on('requestfinished', logStatus);
@@ -211,6 +221,101 @@ function waitForNetworkIdle(session, networkMonitor, networkQuietOptions) {
 }
 
 /**
+ * Continuously tracks network idle state (unlike `waitForNetworkIdle`, which latches the first
+ * quiet window permanently). `waitForQuiet()` resolves once the network has remained continuously
+ * idle for `networkQuietThresholdMs` (immediately if already satisfied).
+ *
+ * Callers are expected to await DCL (e.g. via `resolveOnNetworkIdle` with a longer threshold)
+ * before calling `waitForQuiet()`.
+ * @param {NetworkMonitor} networkMonitor
+ * @param {{networkQuietThresholdMs: number, busyEvent: NetworkMonitorEvent, idleEvent: NetworkMonitorEvent, isIdle(recorder: NetworkMonitor): boolean}} networkQuietOptions
+ * @return {{waitForQuiet: () => Promise<void>, cancel: () => void}}
+ */
+function createContinuousNetworkIdleWaiter(networkMonitor, networkQuietOptions) {
+  const {networkQuietThresholdMs, busyEvent, idleEvent, isIdle} = networkQuietOptions;
+
+  /** @type {number|null} */
+  let idleSince = isIdle(networkMonitor) ? performance.now() : null;
+  /** @type {NodeJS.Timeout|undefined} */
+  let idleTimeout;
+  /** @type {(() => void)|null} */
+  let resolveWait = null;
+  /** @type {((err: Error) => void)|null} */
+  let rejectWait = null;
+  let canceled = false;
+
+  /** @param {number} delayMs */
+  const scheduleResolve = delayMs => {
+    clearTimeout(idleTimeout);
+    idleTimeout = setTimeout(() => {
+      const resolve = resolveWait;
+      resolveWait = null;
+      rejectWait = null;
+      cancel();
+      resolve?.();
+    }, Math.max(0, delayMs));
+  };
+
+  const onIdle = () => {
+    if (canceled || idleSince !== null) return;
+    idleSince = performance.now();
+    if (resolveWait) scheduleResolve(networkQuietThresholdMs);
+  };
+
+  const onBusy = () => {
+    if (canceled) return;
+    idleSince = null;
+    clearTimeout(idleTimeout);
+    idleTimeout = undefined;
+  };
+
+  const logStatus = createNetworkIdleStatusLogger(networkMonitor, () => true);
+
+  networkMonitor.on(idleEvent, onIdle);
+  networkMonitor.on(busyEvent, onBusy);
+
+  const cancel = () => {
+    if (canceled) return;
+    canceled = true;
+    clearTimeout(idleTimeout);
+    idleTimeout = undefined;
+    networkMonitor.removeListener(idleEvent, onIdle);
+    networkMonitor.removeListener(busyEvent, onBusy);
+    networkMonitor.removeListener('requeststarted', logStatus);
+    networkMonitor.removeListener('requestfinished', logStatus);
+    networkMonitor.removeListener(busyEvent, logStatus);
+    const reject = rejectWait;
+    resolveWait = null;
+    rejectWait = null;
+    reject?.(new Error('Wait for network idle canceled'));
+  };
+
+  const waitForQuiet = () => {
+    if (canceled) return Promise.reject(new Error('Wait for network idle canceled'));
+
+    const remainingMs = idleSince === null ?
+      networkQuietThresholdMs :
+      networkQuietThresholdMs - (performance.now() - idleSince);
+    if (idleSince !== null && remainingMs <= 0) {
+      cancel();
+      return Promise.resolve();
+    }
+
+    networkMonitor.on('requeststarted', logStatus);
+    networkMonitor.on('requestfinished', logStatus);
+    networkMonitor.on(busyEvent, logStatus);
+
+    return new Promise((resolve, reject) => {
+      resolveWait = () => resolve(undefined);
+      rejectWait = reject;
+      if (idleSince !== null) scheduleResolve(remainingMs);
+    });
+  };
+
+  return {waitForQuiet, cancel};
+}
+
+/**
  * Resolves when there have been no long tasks for at least waitForCPUQuiet ms.
  * @param {LH.Gatherer.ProtocolSession} session
  * @param {number} waitForCPUQuiet
@@ -224,51 +329,39 @@ function waitForCPUIdle(session, waitForCPUQuiet) {
     };
   }
 
+  const executionContext = new ExecutionContext(session);
   /** @type {NodeJS.Timeout|undefined} */
   let lastTimeout;
-  let canceled = false;
+  let done = false;
+  /** @type {() => void} */
+  let cancel = () => {};
 
-  /**
-   * @param {ExecutionContext} executionContext
-   * @param {() => void} resolve
-   * @return {Promise<void>}
-   */
-  async function checkForQuiet(executionContext, resolve) {
-    if (canceled) return;
-    const timeSinceLongTask =
-      await executionContext.evaluate(
-        checkTimeSinceLastLongTaskInPage, {args: [], useIsolation: true});
-    if (canceled) return;
-
-    if (typeof timeSinceLongTask === 'number') {
-      if (timeSinceLongTask >= waitForCPUQuiet) {
-        log.verbose('waitFor', `CPU has been idle for ${timeSinceLongTask} ms`);
-        resolve();
-      } else {
-        log.verbose('waitFor', `CPU has been idle for ${timeSinceLongTask} ms`);
-        const timeToWait = waitForCPUQuiet - timeSinceLongTask;
-        lastTimeout = setTimeout(() => checkForQuiet(executionContext, resolve), timeToWait);
-      }
-    }
-  }
-
-  /** @type {(() => void)} */
-  let cancel = () => {
-    throw new Error('waitForCPUIdle.cancel() called before it was defined');
-  };
-
-  const executionContext = new ExecutionContext(session);
   /** @type {Promise<void>} */
   const promise = new Promise((resolve, reject) => {
-    executionContext.evaluate(registerPerformanceObserverInPage, {args: [], useIsolation: true})
-      .then(() => checkForQuiet(executionContext, resolve))
-      .catch(reject);
-    cancel = () => {
-      if (canceled) return;
-      canceled = true;
-      if (lastTimeout) clearTimeout(lastTimeout);
-      reject(new Error('Wait for CPU idle canceled'));
+    /** @param {Error} [err] */
+    const finish = err => {
+      if (done) return;
+      done = true;
+      clearTimeout(lastTimeout);
+      executionContext.dispose();
+      if (err) reject(err);
+      else resolve();
     };
+
+    const checkForQuiet = async () => {
+      const timeSinceLongTask = await executionContext.evaluate(
+        checkTimeSinceLastLongTaskInPage, {args: [], useIsolation: true});
+      if (done || !Number.isFinite(timeSinceLongTask)) return;
+
+      log.verbose('waitFor', `CPU has been idle for ${timeSinceLongTask} ms`);
+      if (timeSinceLongTask >= waitForCPUQuiet) return finish();
+
+      const timeToWait = waitForCPUQuiet - timeSinceLongTask;
+      lastTimeout = setTimeout(() => checkForQuiet().catch(finish), timeToWait);
+    };
+
+    checkForQuiet().catch(finish);
+    cancel = () => finish(new Error('Wait for CPU idle canceled'));
   });
 
   return {
@@ -278,36 +371,43 @@ function waitForCPUIdle(session, waitForCPUQuiet) {
 }
 
 /**
- * This function is executed in the page itself when the document is first loaded.
- *
- * Used by _waitForCPUIdle and executed in the context of the page, updates the ____lastLongTask
- * property on window to the end time of the last long task.
- */
-function registerPerformanceObserverInPage() {
-  // Do not re-register if we've already run this script.
-  if (window.____lastLongTask !== undefined) return;
-
-  window.____lastLongTask = performance.now();
-  const observer = new window.PerformanceObserver(entryList => {
-    const entries = entryList.getEntries();
-    for (const entry of entries) {
-      if (entry.entryType === 'longtask') {
-        const taskEnd = entry.startTime + entry.duration;
-        window.____lastLongTask = Math.max(window.____lastLongTask || 0, taskEnd);
-      }
-    }
-  });
-
-  observer.observe({type: 'longtask', buffered: true});
-}
-
-/**
  * This function is executed in the page itself.
  *
- * Used by _waitForCPUIdle and executed in the context of the page, returns time since last long task.
+ * Used by `waitForCPUIdle` and executed in an isolated context of the page, registers a
+ * `PerformanceObserver` on first run (using Chrome's buffered `longtask` entries) and returns
+ * the time since the last long task.
  * @return {Promise<number>}
  */
 function checkTimeSinceLastLongTaskInPage() {
+  if (window.____lastLongTask === undefined) {
+    // Baseline from responseStart (rather than 0) so slow TTFB before any HTML arrives
+    // does not count toward CPU quiet time.
+    const navEntry = /** @type {PerformanceNavigationTiming|undefined} */ (
+      performance.getEntriesByType('navigation')[0]
+    );
+    // Avoid `??` / `?.` in page-evaluated functions so we don't trip document UseCounters.
+    window.____lastLongTask = (navEntry && navEntry.responseStart) || 0;
+
+    /** @param {PerformanceEntryList} entries */
+    const onEntries = entries => {
+      for (const entry of entries) {
+        window.____lastLongTask =
+          Math.max(window.____lastLongTask || 0, entry.startTime + entry.duration);
+      }
+    };
+    const observer = new window.PerformanceObserver(list => onEntries(list.getEntries()));
+    observer.observe({type: 'longtask', buffered: true});
+
+    // `observe()` synchronously copies buffered entries into the observer's buffer, so drain
+    // them now rather than waiting for the async observer callback.
+    const bufferedEntries = observer.takeRecords();
+    onEntries(bufferedEntries);
+
+    // The longtask buffer holds at most 200 entries. If it's full, later long tasks may have
+    // been dropped, so conservatively require a full quiet window from now.
+    if (bufferedEntries.length >= 200) window.____lastLongTask = performance.now();
+  }
+
   // This function attempts to return the time since the last long task occurred.
   // `PerformanceObserver`s don't always immediately fire though, so we check twice with some time in
   // between to make sure nothing has happened very recently.
@@ -402,6 +502,24 @@ async function isPageHung(session) {
   }
 }
 
+/**
+ * Checks whether the page appears to be hung; if so, disables script execution,
+ * terminates active JS execution, and throws `PAGE_HUNG`.
+ * Also rethrows `TARGET_CRASHED` if the session has crashed.
+ * @param {LH.Gatherer.ProtocolSession} session
+ * @param {unknown} [cause] The error that prompted the hang check, if any.
+ */
+async function throwIfPageHung(session, cause) {
+  if (!(await isPageHung(session))) return;
+
+  log.warn('PageHung', 'Page appears to be hung, killing JavaScript...');
+  // We don't await these, as we want to exit with PAGE_HUNG.
+  void session.sendCommandAndIgnore('Emulation.setScriptExecutionDisabled', {value: true});
+  void session.sendCommandAndIgnore('Runtime.terminateExecution');
+  const options = cause === undefined ? undefined : {cause};
+  throw new LighthouseError(LighthouseError.errors.PAGE_HUNG, undefined, options);
+}
+
 /** @type {Required<WaitOptions>['_waitForTestOverrides']} */
 const DEFAULT_WAIT_FUNCTIONS = {waitForFcp, waitForLoadEvent, waitForCPUIdle, waitForNetworkIdle};
 
@@ -422,12 +540,27 @@ const DEFAULT_WAIT_FUNCTIONS = {waitForFcp, waitForLoadEvent, waitForCPUIdle, wa
  * @return {Promise<{timedOut: boolean}>}
  */
 async function waitForFullyLoaded(session, networkMonitor, options, signal) {
-  const {pauseAfterFcpMs, pauseAfterLoadMs, networkQuietThresholdMs,
-    cpuQuietThresholdMs, maxWaitForLoadedMs, maxWaitForFcpMs} = options;
+  const {
+    pauseAfterFcpMs,
+    pauseAfterLoadMs,
+    networkQuietThresholdMs,
+    criticalNetworkQuietThresholdMs,
+    cpuQuietThresholdMs,
+    maxWaitForLoadedMs,
+    maxWaitForFcpMs,
+  } = options;
   const {waitForFcp, waitForLoadEvent, waitForNetworkIdle, waitForCPUIdle} =
     options._waitForTestOverrides || DEFAULT_WAIT_FUNCTIONS;
   /** @type {NodeJS.Timeout|undefined} */
   let maxTimeoutHandle;
+
+  const effectiveCriticalQuietThresholdMs =
+    criticalNetworkQuietThresholdMs ?? networkQuietThresholdMs;
+  // When critical network quiet is shorter than network-2 quiet (observed throttling), track it
+  // continuously instead of latching at DCL + criticalQuiet so delayed critical fetches are still
+  // observed before proceeding to waitForCPUIdle.
+  const trackCriticalContinuously =
+    effectiveCriticalQuietThresholdMs < networkQuietThresholdMs;
 
   // Listener for FCP. Resolves pauseAfterFcpMs ms after first FCP event.
   const resolveOnFcp = maxWaitForFcpMs ?
@@ -442,15 +575,27 @@ async function waitForFullyLoaded(session, networkMonitor, options, signal) {
     idleEvent: 'network-2-idle',
     isIdle: recorder => recorder.is2Idle(),
   });
-  // Critical network listener. Resolves when the network has had 0 critical requests for networkQuietThresholdMs.
-  const resolveOnCriticalNetworkIdle = waitForNetworkIdle(session, networkMonitor, {
-    networkQuietThresholdMs,
-    busyEvent: 'network-critical-busy',
-    idleEvent: 'network-critical-idle',
-    isIdle: recorder => recorder.isCriticalIdle(),
-  });
+  // Critical network listener. Resolves when 0 critical requests are in flight for the critical
+  // quiet threshold (tracked continuously when shorter than networkQuietThresholdMs).
+  const resolveOnCriticalNetworkIdle = trackCriticalContinuously ?
+    waitForNothing() :
+    waitForNetworkIdle(session, networkMonitor, {
+      networkQuietThresholdMs: effectiveCriticalQuietThresholdMs,
+      busyEvent: 'network-critical-busy',
+      idleEvent: 'network-critical-idle',
+      isIdle: recorder => recorder.isCriticalIdle(),
+    });
+  const continuousCriticalWaiter = trackCriticalContinuously ?
+    createContinuousNetworkIdleWaiter(networkMonitor, {
+      networkQuietThresholdMs: effectiveCriticalQuietThresholdMs,
+      busyEvent: 'network-critical-busy',
+      idleEvent: 'network-critical-idle',
+      isIdle: recorder => recorder.isCriticalIdle(),
+    }) :
+    null;
   // CPU listener. Resolves when the CPU has been idle for cpuQuietThresholdMs after network idle.
   let resolveOnCPUIdle = waitForNothing();
+  let done = false;
 
   if (log.isVerbose()) {
     resolveOnFcp.promise.then(() => {
@@ -462,9 +607,11 @@ async function waitForFullyLoaded(session, networkMonitor, options, signal) {
     resolveOnNetworkIdle.promise.then(() => {
       log.verbose('waitFor', 'resolveOnNetworkIdle fired');
     });
-    resolveOnCriticalNetworkIdle.promise.then(() => {
-      log.verbose('waitFor', 'resolveOnCriticalNetworkIdle fired');
-    });
+    if (!trackCriticalContinuously) {
+      resolveOnCriticalNetworkIdle.promise.then(() => {
+        log.verbose('waitFor', 'resolveOnCriticalNetworkIdle fired');
+      });
+    }
   }
 
   // Wait for all initial load promises. Resolves on cleanup function the clears load
@@ -475,7 +622,13 @@ async function waitForFullyLoaded(session, networkMonitor, options, signal) {
     resolveOnLoadEvent.promise,
     resolveOnNetworkIdle.promise,
     resolveOnCriticalNetworkIdle.promise,
-  ]).then(() => {
+  ]).then(async () => {
+    if (done) return;
+    if (continuousCriticalWaiter) {
+      await continuousCriticalWaiter.waitForQuiet();
+      log.verbose('waitFor', 'resolveOnCriticalNetworkIdle fired');
+      if (done) return;
+    }
     resolveOnCPUIdle = waitForCPUIdle(session, cpuQuietThresholdMs);
     return resolveOnCPUIdle.promise;
   }).then(() => {
@@ -501,13 +654,7 @@ async function waitForFullyLoaded(session, networkMonitor, options, signal) {
   }).then(_ => {
     return async () => {
       log.warn('waitFor', 'Timed out waiting for page load. Checking if page is hung...');
-      if (await isPageHung(session)) {
-        log.warn('waitFor', 'Page appears to be hung, killing JavaScript...');
-        // We don't await these, as we want to exit with PAGE_HUNG
-        void session.sendCommandAndIgnore('Emulation.setScriptExecutionDisabled', {value: true});
-        void session.sendCommandAndIgnore('Runtime.terminateExecution');
-        throw new LighthouseError(LighthouseError.errors.PAGE_HUNG);
-      }
+      await throwIfPageHung(session);
 
       // Log remaining inflight requests if any.
       const inflightRequestUrls = networkMonitor
@@ -540,12 +687,15 @@ async function waitForFullyLoaded(session, networkMonitor, options, signal) {
     maxTimeoutPromise,
     abortPromise,
   ]);
+  done = true;
 
   signal?.removeEventListener('abort', onAbort);
   maxTimeoutHandle && clearTimeout(maxTimeoutHandle);
   resolveOnFcp.cancel();
   resolveOnLoadEvent.cancel();
   resolveOnNetworkIdle.cancel();
+  resolveOnCriticalNetworkIdle.cancel();
+  continuousCriticalWaiter?.cancel();
   resolveOnCPUIdle.cancel();
 
   return cleanupFn();
@@ -572,10 +722,11 @@ function waitForUserToContinue(driver) {
   }
 
   driver.defaultSession.setNextProtocolTimeout(Infinity);
-  return driver.executionContext.evaluate(createInPagePromise, {args: []});
+  return driver.executionContext.evaluate(createInPagePromise, {args: [], useIsolation: false});
 }
 
 export {
+  throwIfPageHung,
   waitForNothing,
   waitForFrameNavigated,
   waitForFcp,
@@ -584,4 +735,5 @@ export {
   waitForCPUIdle,
   waitForFullyLoaded,
   waitForUserToContinue,
+  checkTimeSinceLastLongTaskInPage,
 };

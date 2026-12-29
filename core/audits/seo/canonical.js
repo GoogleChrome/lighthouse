@@ -5,6 +5,7 @@
  */
 
 import {Audit} from '../audit.js';
+import {getRelTokens} from '../../lib/link-rel.js';
 import {MainResource} from '../../computed/main-resource.js';
 import * as i18n from '../../lib/i18n/i18n.js';
 
@@ -85,7 +86,8 @@ class Canonical extends Audit {
       /** @see https://html.spec.whatwg.org/multipage/links.html#body-ok */
       if (link.source === 'body') continue;
 
-      if (link.rel === 'canonical') {
+      const relTokens = getRelTokens(link.rel);
+      if (relTokens.includes('canonical')) {
         // Links that don't have an href aren't canonical references for SEO, skip them
         if (!link.hrefRaw) continue;
 
@@ -108,7 +110,7 @@ class Canonical extends Audit {
             uniqueCanonicalURLs.add(link.href);
           }
         }
-      } else if (link.rel === 'alternate') {
+      } else if (relTokens.includes('alternate')) {
         if (link.href && link.hreflang) hreflangURLs.add(link.href);
       }
     }
@@ -176,7 +178,7 @@ class Canonical extends Audit {
     ) {
       return {
         score: 0,
-        explanation: str_(UIStrings.explanationPointsElsewhere, {url: baseURL.href}),
+        explanation: str_(UIStrings.explanationPointsElsewhere, {url: canonicalURL.href}),
       };
     }
 

@@ -110,12 +110,22 @@ class GhPagesApp {
    * @return {Promise<void>}
    */
   deploy() {
+    /** @type {ghPages.PublishOptions} */
+    const options = {
+      add: true, // keep existing files
+      dest: this.opts.name,
+      message: `Update ${this.opts.name} to lighthouse@${lighthousePackage.version}`,
+    };
+    if (process.env.GITHUB_TOKEN && process.env.GITHUB_REPOSITORY) {
+      options.repo = `https://x-access-token:${process.env.GITHUB_TOKEN}@github.com/${process.env.GITHUB_REPOSITORY}.git`;
+      options.silent = true;
+      options.user = {
+        name: 'github-actions[bot]',
+        email: '41898282+github-actions[bot]@users.noreply.github.com',
+      };
+    }
     return new Promise((resolve, reject) => {
-      ghPages.publish(this.distDir, {
-        add: true, // keep existing files
-        dest: this.opts.name,
-        message: `Update ${this.opts.name} to lighthouse@${lighthousePackage.version}`,
-      }, err => {
+      ghPages.publish(this.distDir, options, err => {
         if (err) return reject(err);
         resolve();
       });

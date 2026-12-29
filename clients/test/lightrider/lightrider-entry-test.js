@@ -74,7 +74,7 @@ describe('lightrider-entry', () => {
 
       const url = 'https://example.com';
 
-      await runLighthouseInLR(mockConnection, url, {}, {});
+      await runLighthouseInLR(mockConnection, url, {logLevel: 'silent'}, {});
       const resolvedConfig = runStub.mock.calls[0][1].resolvedConfig;
       assert.equal(resolvedConfig.settings.channel, 'lr');
 
@@ -87,7 +87,7 @@ describe('lightrider-entry', () => {
       const url = 'https://example.com';
 
       const lrDevice = 'desktop';
-      await runLighthouseInLR(mockConnection, url, {}, {lrDevice});
+      await runLighthouseInLR(mockConnection, url, {logLevel: 'silent'}, {lrDevice});
       const resolvedConfig = runStub.mock.calls[0][1].resolvedConfig;
       assert.equal(resolvedConfig.settings.formFactor, 'desktop');
       const errorsInConsoleAudit = resolvedConfig.audits.find(a => a.path === 'errors-in-console');
@@ -107,7 +107,7 @@ describe('lightrider-entry', () => {
       const url = 'https://example.com';
 
       const lrDevice = 'mobile';
-      await runLighthouseInLR(mockConnection, url, {}, {lrDevice});
+      await runLighthouseInLR(mockConnection, url, {logLevel: 'silent'}, {lrDevice});
       const resolvedConfig = runStub.mock.calls[0][1].resolvedConfig;
       assert.equal(resolvedConfig.settings.formFactor, 'mobile');
       const errorsInConsoleAudit = resolvedConfig.audits.find(a => a.path === 'errors-in-console');
@@ -127,7 +127,7 @@ describe('lightrider-entry', () => {
       const url = 'https://example.com';
 
       const ignoreStatusCode = true;
-      await runLighthouseInLR(mockConnection, url, {}, {ignoreStatusCode});
+      await runLighthouseInLR(mockConnection, url, {logLevel: 'silent'}, {ignoreStatusCode});
       const resolvedConfig = runStub.mock.calls[0][1].resolvedConfig;
       assert.equal(resolvedConfig.settings.ignoreStatusCode, true);
 
@@ -145,7 +145,7 @@ describe('lightrider-entry', () => {
           onlyAudits: ['network-requests'],
         },
       };
-      await runLighthouseInLR(mockConnection, url, {}, {configOverride});
+      await runLighthouseInLR(mockConnection, url, {logLevel: 'silent'}, {configOverride});
       const resolvedConfig = runStub.mock.calls[0][1].resolvedConfig;
       assert.equal(resolvedConfig.settings.onlyAudits.length, 1);
       assert.equal(resolvedConfig.settings.onlyAudits[0], 'network-requests');
@@ -177,7 +177,8 @@ describe('lightrider-entry', () => {
       const lrFlags = {
         logAssets: true,
       };
-      const resultJson = await runLighthouseInLR(mockConnection, url, {}, lrFlags);
+      const resultJson =
+        await runLighthouseInLR(mockConnection, url, {logLevel: 'silent'}, lrFlags);
       const result = JSON.parse(resultJson);
       expect(result.artifacts).toMatchObject({
         Artifact: {
@@ -205,7 +206,7 @@ describe('lightrider-entry', () => {
         return {lhr: {}, artifacts: {}};
       });
 
-      await runLighthouseInLR(mockConnection, 'https://example.com', {}, {});
+      await runLighthouseInLR(mockConnection, 'https://example.com', {logLevel: 'silent'}, {});
       assert.deepStrictEqual(events, [
         'Runner.gather',
         'page.close',

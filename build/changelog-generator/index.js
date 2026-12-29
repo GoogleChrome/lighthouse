@@ -96,11 +96,13 @@ const parserOpts = {
   ],
 };
 
-process.stderr.write(`
+if (process.env.NODE_ENV !== 'test') {
+  process.stderr.write(`
 > Be sure to have the latest git tags locally:
     git fetch --tags
 
 `);
+}
 
 const titlePrecedence = [
   'New Audits',

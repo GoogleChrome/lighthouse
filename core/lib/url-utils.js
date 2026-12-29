@@ -17,7 +17,8 @@ const allowedProtocols = [
 
 const SECURE_SCHEMES = ['data', 'https', 'wss', 'blob', 'chrome', 'chrome-extension', 'about',
   'filesystem'];
-const SECURE_LOCALHOST_DOMAINS = ['localhost', '127.0.0.1'];
+const SECURE_LOCALHOST_DOMAINS = ['localhost', '[::1]'];
+const IPV4_LOOPBACK_REGEX = /^127(\.\d{1,3}){3}$/;
 const NON_NETWORK_SCHEMES = [
   'blob', // @see https://developer.mozilla.org/en-US/docs/Web/API/URL/createObjectURL
   'data', // @see https://developer.mozilla.org/en-US/docs/Web/HTTP/Basics_of_HTTP/Data_URIs
@@ -140,7 +141,7 @@ class UrlUtils {
 
   /**
    * @param {string} url
-   * @param {{numPathParts: number, preserveQuery: boolean, preserveHost: boolean}=} options
+   * @param {{numPathParts?: number, preserveQuery?: boolean, preserveHost?: boolean}=} options
    * @return {string}
    */
   static getURLDisplayName(url, options) {
@@ -203,10 +204,12 @@ class UrlUtils {
    * @return {boolean}
    */
   static isLikeLocalhost(hostname) {
-    // Any hostname terminating in `.localhost` is considered to be local.
-    // https://w3c.github.io/webappsec-secure-contexts/#localhost
-    // This method doesn't consider IPs that resolve to loopback, IPv6 or other loopback edgecases
-    return SECURE_LOCALHOST_DOMAINS.includes(hostname) || hostname.endsWith('.localhost');
+    // Any hostname terminating in `.localhost` is considered to be local, and so are the
+    // loopback addresses 127.0.0.0/8 and ::1.
+    // https://w3c.github.io/webappsec-secure-contexts/#is-origin-trustworthy
+    // This method doesn't consider domains that resolve to a loopback address.
+    return SECURE_LOCALHOST_DOMAINS.includes(hostname) || hostname.endsWith('.localhost') ||
+      IPV4_LOOPBACK_REGEX.test(hostname);
   }
 
   /**

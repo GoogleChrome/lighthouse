@@ -11,6 +11,7 @@ polyfillDOMRect();
 const TraceProcessor = TraceEngine.Processor.TraceProcessor;
 const TraceHandlers = TraceEngine.Handlers.ModelHandlers;
 const Insights = TraceEngine.Insights;
+const Extras = TraceEngine.Extras;
 const Helpers = TraceEngine.Helpers;
 const Types = TraceEngine.Types;
 
@@ -18,6 +19,7 @@ export {
   TraceProcessor,
   TraceHandlers,
   Insights,
+  Extras,
   Helpers,
   Types,
 };
