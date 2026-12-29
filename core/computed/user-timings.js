@@ -40,6 +40,9 @@ class UserTimings {
           evt.args.frame === undefined;
     })
     .forEach(ut => {
+      // Overlapping measures can share a name or an id, but not both.
+      const measureKey = `${ut.id2?.local ?? ut.id}:${ut.name}`;
+
       // Mark events fall under phases R and I (or i)
       if (ut.ph === 'R' || ut.ph.toUpperCase() === 'I') {
         userTimings.push({
@@ -51,7 +54,7 @@ class UserTimings {
 
       // Beginning of measure event, keep track of this events start time
       } else if (ut.ph.toLowerCase() === 'b') {
-        measuresStartTimes[ut.name] = ut.ts;
+        measuresStartTimes[measureKey] = ut.ts;
 
       // End of measure event
       } else if (ut.ph.toLowerCase() === 'e') {
@@ -59,9 +62,9 @@ class UserTimings {
           name: ut.name,
           isMark: false,
           args: ut.args,
-          startTime: measuresStartTimes[ut.name],
+          startTime: measuresStartTimes[measureKey],
           endTime: ut.ts,
-          duration: ut.ts - measuresStartTimes[ut.name],
+          duration: ut.ts - measuresStartTimes[measureKey],
         });
       }
     });

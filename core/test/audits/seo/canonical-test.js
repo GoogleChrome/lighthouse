@@ -142,7 +142,7 @@ describe('SEO: Document has valid canonical link', () => {
     return CanonicalAudit.audit(artifacts, context).then(auditResult => {
       assert.equal(auditResult.score, 0);
       expect(auditResult.explanation)
-        .toBeDisplayString('Points to another `hreflang` location (https://example.com/)');
+        .toBeDisplayString('Points to another `hreflang` location (https://example.com/fr)');
     });
   });
 

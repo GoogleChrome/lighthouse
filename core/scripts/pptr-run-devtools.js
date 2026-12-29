@@ -91,6 +91,17 @@ async function evaluateInSession(session, fn, deps) {
 }
 
 /**
+ * @param {unknown} err
+ * @return {boolean}
+ */
+function isSessionClosedError(err) {
+  return (
+    err instanceof puppeteer.ConnectionClosedError ||
+    (err instanceof Error && err.name === 'TargetCloseError')
+  );
+}
+
+/**
  * Similar to {@link evaluateInSession}, this is a light re-implementation of Puppeteer's `page.waitForFunction`.
  *
  * @template R [unknown]
@@ -107,7 +118,7 @@ async function waitForFunction(session, fn, deps, timeoutMs = 60_000) {
     try {
       return await evaluateInSession(session, fn, deps);
     } catch (err) {
-      if (Date.now() - startTime >= timeoutMs) {
+      if (isSessionClosedError(err) || Date.now() - startTime >= timeoutMs) {
         throw err;
       }
       // Random transient errors are common when first booting up.
@@ -316,6 +327,33 @@ function dismissDialog(dialog) {
 }
 
 /**
+ * @param {puppeteer.Target} target
+ * @return {boolean}
+ */
+function isDevtoolsTarget(target) {
+  const url = target.url();
+  return (target.type() === 'page' || target.type() === 'other') &&
+    (url.startsWith('devtools://') || url.startsWith('chrome-devtools://'));
+}
+
+/**
+ * Find the non-DevTools page to navigate. With `--auto-open-devtools-for-tabs`,
+ * the DevTools window is also a `page` target and can appear before the initial tab.
+ * @param {puppeteer.Browser} browser
+ * @return {Promise<puppeteer.Page>}
+ */
+async function findInspectedPage(browser) {
+  const pageTarget = await browser.waitForTarget(
+    t => t.type() === 'page' && !t.subtype() && !isDevtoolsTarget(t)
+  );
+  const page = await pageTarget.page();
+  if (!page) {
+    throw new Error(`Could not get page for target: ${pageTarget.url()}`);
+  }
+  return page;
+}
+
+/**
  * @param {string} url
  * @param {{config?: LH.Config, chromeFlags?: string[]}} [options]
  * @return {Promise<{lhr: LH.Result, artifacts: LH.Artifacts, logs: string[]}>}
@@ -338,22 +376,34 @@ async function testUrlFromDevtools(url, options = {}) {
 
   /** @type {puppeteer.CDPSession|undefined} */
   let inspectorSession;
+  /** @type {string[]} */
+  const logs = [];
+  let closing = false;
+  /** @param {string} msg */
+  const logEvent = msg => {
+    if (!closing) logs.push(`${msg}\n`);
+  };
+
+  browser.on('disconnected', () => logEvent('BROWSER_DISCONNECTED'));
 
   try {
     if ((await browser.version()).startsWith('Headless')) {
       throw new Error('You cannot use headless');
     }
 
-    const page = (await browser.pages())[0];
-
-    const inspectorTarget = await browser.waitForTarget(
-      t => (t.type() === 'page' || t.type() === 'other') && t.url().includes('devtools')
-    );
+    const inspectorTarget = await browser.waitForTarget(isDevtoolsTarget);
+    browser.on('targetdestroyed', t => {
+      if (t === inspectorTarget) {
+        logEvent(`TARGET_DESTROYED: ${t.type()} ${t.url()}`);
+      }
+    });
     inspectorSession = await inspectorTarget.createCDPSession();
 
-    /** @type {string[]} */
-    const logs = [];
     await installConsoleListener(inspectorSession, logs);
+
+    const page = await findInspectedPage(browser);
+    page.on('crash', () => logEvent('PAGE_CRASHED'));
+    page.on('close', () => logEvent('PAGE_CLOSED'));
 
     page.on('dialog', dismissDialog);
 
@@ -371,16 +421,25 @@ async function testUrlFromDevtools(url, options = {}) {
 
     return {...result, logs};
   } catch (err) {
+    const details = [];
     if (inspectorSession) {
-      const {data} = await inspectorSession.send('Page.captureScreenshot', {format: 'webp'});
-      const image = `data:image/webp;base64,${data}`;
-      throw new Error(
-        `Lighthouse in DevTool failed. DevTools screenshot:\n${image}`,
-        {cause: err}
-      );
+      try {
+        const {data} = await inspectorSession.send('Page.captureScreenshot', {format: 'webp'});
+        details.push(`DevTools screenshot:\ndata:image/webp;base64,${data}`);
+      } catch (screenshotErr) {
+        const msg = screenshotErr instanceof Error ? screenshotErr.message : String(screenshotErr);
+        details.push(`DevTools screenshot unavailable: ${msg}`);
+      }
+    }
+    if (logs.length) {
+      details.push(`DevTools logs:\n${logs.join('').trimEnd()}`);
+    }
+    if (details.length) {
+      throw new Error(`Lighthouse in DevTools failed.\n${details.join('\n')}`, {cause: err});
     }
     throw err;
   } finally {
+    closing = true;
     await browser.close();
   }
 }
@@ -466,4 +525,4 @@ if (import.meta.main) {
   await main();
 }
 
-export {testUrlFromDevtools};
+export {findInspectedPage, isDevtoolsTarget, testUrlFromDevtools, waitForFunction};

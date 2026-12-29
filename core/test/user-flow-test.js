@@ -265,6 +265,20 @@ describe('UserFlow', () => {
       const teardownPromise = flow.endNavigation();
       await expect(teardownPromise).rejects.toThrow('Teardown Error');
     });
+
+    it('should allow another step after an error from the teardown phase', async () => {
+      navigationModule.navigationGather.mockImplementation(async (_, cb) => {
+        await cb();
+        throw new Error('Teardown Error');
+      });
+      const flow = new UserFlow(mockPage.asPage());
+
+      await flow.startNavigation();
+      await expect(flow.endNavigation()).rejects.toThrow('Teardown Error');
+
+      await flow.snapshot();
+      expect(flow._gatherSteps).toHaveLength(1);
+    });
   });
 
   describe('.startTimespan()', () => {
@@ -320,6 +334,19 @@ describe('UserFlow', () => {
     it('should throw if a timespan has not started', async () => {
       const flow = new UserFlow(mockPage.asPage());
       await expect(flow.endTimespan()).rejects.toBeTruthy();
+    });
+
+    it('should allow another step after an error', async () => {
+      timespanModule.startTimespanGather.mockResolvedValue({
+        endTimespanGather: fnAny().mockRejectedValue(new Error('Timespan Error')),
+      });
+      const flow = new UserFlow(mockPage.asPage());
+
+      await flow.startTimespan();
+      await expect(flow.endTimespan()).rejects.toThrow('Timespan Error');
+
+      await flow.snapshot();
+      expect(flow._gatherSteps).toHaveLength(1);
     });
   });
 

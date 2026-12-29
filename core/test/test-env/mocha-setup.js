@@ -76,6 +76,7 @@ global.performance = performance;
 /** @type {Map<string, InstanceType<typeof SnapshotState>>} */
 const snapshotStatesByTestFile = new Map();
 let snapshotTestFailed = false;
+let snapshotExitHintRegistered = false;
 
 /**
  * @param {string} testFile
@@ -225,8 +226,10 @@ const rootHooks = {
 
       snapshotState.save();
     }
+    snapshotStatesByTestFile.clear();
 
-    if (!process.env.SNAPSHOT_UPDATE && snapshotTestFailed) {
+    if (!process.env.SNAPSHOT_UPDATE && snapshotTestFailed && !snapshotExitHintRegistered) {
+      snapshotExitHintRegistered = true;
       process.on('exit', () => {
         console.log('To update snapshots, run again with `yarn mocha -u`');
       });
@@ -253,7 +256,7 @@ function mochaGlobalSetup() {
 
 function mochaGlobalTeardown() {
   for (const plugin of testPlugins) {
-    fs.unlinkSync(`${LH_ROOT}/node_modules/${plugin}`);
+    fs.rmSync(`${LH_ROOT}/node_modules/${plugin}`, {force: true});
   }
 }
 

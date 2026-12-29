@@ -249,6 +249,35 @@ describe('Valid source maps audit', () => {
     expect(auditResult.score).toEqual(1);
   });
 
+  it('does not count the content of an empty source file as missing', async () => {
+    const bundle = loadSourceMapFixture('squoosh');
+    bundle.map.sourcesContent[0] = '';
+    bundle.map.sourcesContent[1] = null;
+
+    const artifacts = {
+      URL: {finalDisplayedUrl: 'https://example.com'},
+      Scripts: [
+        {scriptId: '1', url: 'https://example.com/script1.min.js', content: bundle.content},
+      ].map(createScript),
+      SourceMaps: [
+        {scriptId: '1', scriptUrl: 'https://example.com/script1.min.js', map: bundle.map},
+      ],
+      DevtoolsLog: networkRecordsToDevtoolsLog([
+        {url: 'https://example.com'},
+        {url: 'https://example.com/script1.min.js'},
+      ]),
+    };
+
+    const context = {settings: {}, computedCache: new Map()};
+    const auditResult = await ValidSourceMaps.audit(artifacts, context);
+
+    // Only the null entry is missing.
+    expect(auditResult.details.items[0].subItems.items.length).toEqual(1);
+    expect(auditResult.details.items[0].subItems.items[0].error).toBeDisplayString(
+      'Warning: missing 1 item in `.sourcesContent`');
+    expect(auditResult.score).toEqual(1);
+  });
+
   it('deduplicates scripts sharing a network record', async () => {
     const artifacts = {
       URL: {finalDisplayedUrl: 'https://example.com'},

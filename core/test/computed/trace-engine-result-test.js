@@ -162,10 +162,13 @@ describe('TraceEngineResult', () => {
             id2: {local: '0x10f'}, name: 'custom-boi', ph: 'e', pid, tid, ts: ts + 1000},
         ];
 
-        bigTrace.traceEvents.push(...measureEvents);
+        const trace = {
+          ...bigTrace,
+          traceEvents: [...bigTrace.traceEvents, ...measureEvents],
+        };
 
         result =
-          await TraceEngineResult.request({trace: bigTrace, SourceMaps: [], HostDPR: 1, settings},
+          await TraceEngineResult.request({trace, SourceMaps: [], HostDPR: 1, settings},
             context
           );
       });

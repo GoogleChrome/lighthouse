@@ -388,6 +388,7 @@ describe('NetworkRequest', () => {
 
     it('correctly identifies secure records', () => {
       expect(isSecureRequest({parsedURL: {scheme: 'http', host: 'localhost'}})).toBe(true);
+      expect(isSecureRequest({parsedURL: {scheme: 'http', host: '[::1]'}})).toBe(true);
       expect(isSecureRequest({parsedURL: {scheme: 'https', host: 'google.com'}})).toBe(true);
       expect(isSecureRequest({parsedURL: {scheme: 'wss', host: 'my-service.com'}})).toBe(true);
       expect(isSecureRequest({parsedURL: {scheme: 'data', host: ''}})).toBe(true);

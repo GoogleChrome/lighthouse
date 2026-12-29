@@ -188,7 +188,12 @@ export class DetailsRenderer {
    * @return {Element}
    */
   _renderNumeric(details) {
-    const value = Globals.i18n.formatNumber(details.value, details.granularity || 0.1);
+    const granularity = details.granularity || 0.1;
+    // Small positive values (e.g. layout shifts) should be distinguishable from zero.
+    const roundsToZero = Math.round(details.value / granularity) === 0;
+    const value = granularity < 1 && details.value > 0 && roundsToZero ?
+      `<${Globals.i18n.formatNumber(granularity, granularity)}` :
+      Globals.i18n.formatNumber(details.value, granularity);
     const element = this._dom.createElement('div', 'lh-numeric');
     element.textContent = value;
     return element;

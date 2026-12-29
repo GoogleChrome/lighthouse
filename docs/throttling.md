@@ -71,7 +71,7 @@ The [`@sitespeed.io/throttle`](https://www.npmjs.com/package/@sitespeed.io/throt
 
 **Windows?** As of today, there is no single cross-platform tool for throttling. But there are two recommended **Windows 7** network shaping utilities: [WinShaper](https://calendar.perfplanet.com/2016/testing-with-realistic-networking-conditions/#introducing_winshaper) and [Clumsy](http://jagt.github.io/clumsy/).
 
-For **Windows 10** [NetLimiter](https://www.netlimiter.com/buy/nl4lite/standard-license/1/0) (Paid option) and [TMeter](http://www.tmeter.ru/en/) (Freeware Edition) are the most usable solutions.
+For **Windows 10** [NetLimiter](https://www.netlimiter.com/buy) (Paid option) and [TMeter](http://www.tmeter.ru/en/) (Freeware Edition) are the most usable solutions.
 
 ### `@sitespeed.io/throttle` set up
 

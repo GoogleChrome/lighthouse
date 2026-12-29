@@ -87,8 +87,13 @@ class ConsoleMessages extends BaseGatherer {
    * @param {LH.Crdp.Runtime.ExceptionThrownEvent} event
    */
   onExceptionThrown(event) {
-    const text = event.exceptionDetails.exception ?
-          event.exceptionDetails.exception.description : event.exceptionDetails.text;
+    const {exception, text: summary} = event.exceptionDetails;
+    let text = exception?.description;
+    if (!text) {
+      // Not every thrown value has a description, e.g. `throw 'message'` or `Promise.reject()`.
+      // `summary` is just "Uncaught" or "Uncaught (in promise)", so add the value like DevTools does.
+      text = exception ? `${summary} ${remoteObjectToString(exception)}`.trim() : summary;
+    }
     if (!text) {
       return;
     }

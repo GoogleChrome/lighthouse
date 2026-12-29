@@ -167,6 +167,17 @@ function assertValidCategories(categories, audits, groups) {
       if (auditRef.group && (!groups || !groups[auditRef.group])) {
         throw new Error(`${auditRef.id} references unknown group ${auditRef.group}`);
       }
+
+      if (auditRef.tags !== undefined) {
+        if (!Array.isArray(auditRef.tags)) {
+          throw new Error(`${auditRef.id} tags must be an array`);
+        }
+        for (const tag of auditRef.tags) {
+          if (!groups || !Object.hasOwn(groups, tag)) {
+            throw new Error(`${auditRef.id} references unknown tag ${tag}`);
+          }
+        }
+      }
     });
   });
 }

@@ -77,6 +77,44 @@ describe('ConsoleMessages', () => {
     assert.equal(artifact[0].columnNumber, 20);
   });
 
+  it('captures exceptions that are not Error objects', async () => {
+    const consoleGatherer = new ConsoleMessagesGatherer();
+    const driver = new MockDriver();
+    const options = {driver};
+    // The protocol only sets a description for some types of values.
+    const exceptions = [
+      {text: 'Uncaught', exception: {type: 'string', value: 'oops'}},
+      {text: 'Uncaught', exception: {type: 'string', value: ''}},
+      {text: 'Uncaught (in promise)', exception: {type: 'undefined'}},
+      {text: 'Uncaught', exception: {type: 'number', value: 42, description: '42'}},
+    ];
+
+    await consoleGatherer.startInstrumentation(options);
+    for (const {text, exception} of exceptions) {
+      driver.defaultSession.fireForTest('Runtime.exceptionThrown', {
+        timestamp: 1506535813608.003,
+        exceptionDetails: {
+          exceptionId: 1,
+          url: 'http://www.example.com/fancybox.js',
+          lineNumber: 28,
+          columnNumber: 20,
+          text,
+          exception,
+        },
+      });
+    }
+
+    await consoleGatherer.stopInstrumentation(options);
+    const artifact = await consoleGatherer.getArtifact(options);
+
+    assert.deepEqual(artifact.map(entry => entry.text), [
+      'Uncaught oops',
+      'Uncaught',
+      'Uncaught (in promise) undefined',
+      '42',
+    ]);
+  });
+
   it('captures console.warn calls', async () => {
     const consoleGatherer = new ConsoleMessagesGatherer();
     const consoleWarnEvent =

@@ -123,6 +123,36 @@ describe('a11y audits + aXe', () => {
     await page.close();
   });
 
+  it('does not message frames, which have no axe to answer', async () => {
+    const page = await browser.newPage();
+    await page.setContent(`<!doctype html><title>Frames</title>
+      <iframe title="Preview"></iframe>`);
+    await page.evaluate(axeSource);
+    await page.evaluate(pageFunctions.getNodeDetails.toString());
+    await page.evaluate(AccessibilityGather.pageFns.runA11yChecks.toString());
+    await page.evaluate(AccessibilityGather.pageFns.createAxeRuleResultArtifact.toString());
+
+    // axe waits 500ms for an answer from the frames it messages, so count the messages.
+    await page.evaluate(`
+      window.messagesToFrames = 0;
+      axe.frameMessenger({
+        open() {},
+        post() {
+          window.messagesToFrames++;
+          return false;
+        },
+      });
+    `);
+    const a11yArtifact = /** @type {LH.Artifacts['Accessibility']} */ (
+      await page.evaluate('runA11yChecks()')
+    );
+
+    expect(await page.evaluate('window.messagesToFrames')).toBe(0);
+    // The frame element itself is still checked.
+    expect(a11yArtifact.passes.map(result => result.id)).toContain('frame-title');
+    await page.close();
+  });
+
   /**
    * @param {string[]=} auditIds
    * @return {Promise<string[]>} the ids of the axe rules that ran

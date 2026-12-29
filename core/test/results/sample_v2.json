@@ -20,11 +20,10 @@
   "audits": {
     "is-on-https": {
       "id": "is-on-https",
-      "title": "Does not use HTTPS",
+      "title": "Uses HTTPS",
       "description": "All sites should be protected with HTTPS, even ones that don't handle sensitive data. This includes avoiding [mixed content](https://developers.google.com/web/fundamentals/security/prevent-mixed-content/what-is-mixed-content), where some resources are loaded over HTTP despite the initial request being served over HTTPS. HTTPS prevents intruders from tampering with or passively listening in on the communications between your app and your users, and is a prerequisite for HTTP/2 and many new web platform APIs. [Learn more about HTTPS](https://developer.chrome.com/docs/lighthouse/pwa/is-on-https/).",
-      "score": 0,
+      "score": 1,
       "scoreDisplayMode": "binary",
-      "displayValue": "1 insecure request found",
       "details": {
         "type": "table",
         "headings": [
@@ -39,12 +38,7 @@
             "label": "Request Resolution"
           }
         ],
-        "items": [
-          {
-            "url": "http://[::1]:10503/dobetterweb/empty_module.js?extra_header=Set-Cookie%3DFoo%253DBar%253BSameSite%253DNone%253BSecure%253B",
-            "resolution": "Allowed"
-          }
-        ]
+        "items": []
       }
     },
     "redirects-http": {
@@ -1946,7 +1940,7 @@
     "resource-summary": {
       "id": "resource-summary",
       "title": "Resources Summary",
-      "description": "Aggregates all network requests and groups them by type. The \"Third-party\" row overlaps with the others: its requests are also counted in their resource type rows and in \"Total\".",
+      "description": "Aggregates all network requests and groups them by type. Excludes non-network requests (such as `data:` and `blob:` URLs) and `/favicon.ico`. The \"Third-party\" row overlaps with the others: its requests are also counted in their resource type rows and in \"Total\".",
       "score": 1,
       "scoreDisplayMode": "informative",
       "details": {
@@ -5161,6 +5155,27 @@
       },
       "guidanceLevel": 3
     },
+    "character-set-insight": {
+      "id": "character-set-insight",
+      "title": "Declare a character encoding",
+      "description": "A character encoding declaration is required. It can be done with a meta charset tag in the first 1024 bytes of the HTML or in the Content-Type HTTP response header. [Learn more about declaring the character encoding](https://developer.chrome.com/docs/insights/charset/).",
+      "score": 1,
+      "scoreDisplayMode": "numeric",
+      "details": {
+        "type": "checklist",
+        "items": {
+          "httpCharset": {
+            "label": "Declares charset in HTTP header",
+            "value": true
+          },
+          "metaCharset": {
+            "label": "Couldn’t determine meta charset declaration from trace",
+            "value": false
+          }
+        }
+      },
+      "guidanceLevel": 3
+    },
     "cls-culprits-insight": {
       "id": "cls-culprits-insight",
       "title": "Layout shift culprits",
@@ -6212,6 +6227,7 @@
       "disabled": false
     },
     "emulatedUserAgent": "Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36",
+    "emulatedUserAgentMetadata": null,
     "auditMode": true,
     "gatherMode": false,
     "clearStorageTypes": [
@@ -6280,6 +6296,11 @@
         },
         {
           "id": "cache-insight",
+          "weight": 0,
+          "group": "insights"
+        },
+        {
+          "id": "character-set-insight",
           "weight": 0,
           "group": "insights"
         },
@@ -7006,7 +7027,7 @@
         }
       ],
       "id": "best-practices",
-      "score": 0.31
+      "score": 0.5
     },
     "seo": {
       "title": "SEO",
@@ -10063,6 +10084,12 @@
       },
       {
         "startTime": 0,
+        "name": "lh:audit:character-set-insight",
+        "duration": 100,
+        "entryType": "measure"
+      },
+      {
+        "startTime": 0,
         "name": "lh:audit:cls-culprits-insight",
         "duration": 100,
         "entryType": "measure"
@@ -10231,28 +10258,17 @@
       "warningHeader": "Warnings: "
     },
     "icuMessagePaths": {
-      "core/audits/is-on-https.js | failureTitle": [
+      "core/audits/is-on-https.js | title": [
         "audits[is-on-https].title"
       ],
       "core/audits/is-on-https.js | description": [
         "audits[is-on-https].description"
-      ],
-      "core/audits/is-on-https.js | displayValue": [
-        {
-          "values": {
-            "itemCount": 1
-          },
-          "path": "audits[is-on-https].displayValue"
-        }
       ],
       "core/audits/is-on-https.js | columnInsecureURL": [
         "audits[is-on-https].details.headings[0].label"
       ],
       "core/audits/is-on-https.js | columnResolution": [
         "audits[is-on-https].details.headings[1].label"
-      ],
-      "core/audits/is-on-https.js | allowed": [
-        "audits[is-on-https].details.items[0].resolution"
       ],
       "core/audits/redirects-http.js | title": [
         "audits[redirects-http].title"
@@ -11544,6 +11560,18 @@
       ],
       "core/lib/i18n/i18n.js | columnCacheTTL": [
         "audits[cache-insight].details.headings[1].label"
+      ],
+      "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | title": [
+        "audits[character-set-insight].title"
+      ],
+      "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | description": [
+        "audits[character-set-insight].description"
+      ],
+      "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | passingHttpHeader": [
+        "audits[character-set-insight].details.items.httpCharset.label"
+      ],
+      "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | failedMetaCharsetUnknown": [
+        "audits[character-set-insight].details.items.metaCharset.label"
       ],
       "node_modules/@paulirish/trace_engine/models/trace/insights/CLSCulprits.js | title": [
         "audits[cls-culprits-insight].title"

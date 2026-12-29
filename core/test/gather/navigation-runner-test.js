@@ -35,6 +35,9 @@ let initializeConfig;
 /** @typedef {{meta: LH.Gatherer.GathererMeta<'Accessibility'>, getArtifact: Mock<any>, startInstrumentation: Mock<any>, stopInstrumentation: Mock<any>, startSensitiveInstrumentation: Mock<any>, stopSensitiveInstrumentation:  Mock<any>}} MockGatherer */
 
 describe('NavigationRunner', () => {
+  /** @type {LH.Config.ResolvedConfig} */
+  let baseResolvedConfig;
+
   before(async () => {
     mocks = await mockDriverSubmodules();
     mockRunner = await mockRunnerModule();
@@ -46,6 +49,9 @@ describe('NavigationRunner', () => {
     DevtoolsLogGatherer = (await import('../../gather/gatherers/devtools-log.js')).default;
     TraceGatherer = (await import('../../gather/gatherers/trace.js')).default;
     ({initializeConfig} = await import('../../config/config.js'));
+    mockRunner.getGathererList.mockImplementation(runnerActual.getGathererList);
+    mockRunner.getAuditList.mockImplementation(runnerActual.getAuditList);
+    baseResolvedConfig = (await initializeConfig('navigation')).resolvedConfig;
   });
 
   after(() => {
@@ -124,7 +130,10 @@ describe('NavigationRunner', () => {
   beforeEach(async () => {
     requestedUrl = 'http://example.com';
     requestor = requestedUrl;
-    resolvedConfig = (await initializeConfig('navigation')).resolvedConfig;
+    resolvedConfig = {
+      ...baseResolvedConfig,
+      settings: structuredClone(baseResolvedConfig.settings),
+    };
     computedCache = new Map();
     baseArtifacts = createMockBaseArtifacts();
     baseArtifacts.URL = {finalDisplayedUrl: ''};

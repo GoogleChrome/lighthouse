@@ -278,22 +278,22 @@ describe('asset-saver helper', () => {
       expect(artifactsList).toHaveLength(4);
 
       expect(artifactsList[0].GatherContext.gatherMode).toEqual('navigation');
-      expect(artifactsList[0].URL.finalDisplayedUrl).toEqual('https://www.mikescerealshack.co/');
+      expect(artifactsList[0].URL.finalDisplayedUrl).toEqual('https://mikescerealshack.v8r.app/');
       expect(artifactsList[0].DevtoolsLog.length).toBeGreaterThan(10);
       expect(artifactsList[0].Trace.traceEvents.length).toBeGreaterThan(10);
 
       expect(artifactsList[1].GatherContext.gatherMode).toEqual('timespan');
-      expect(artifactsList[1].URL.finalDisplayedUrl).toEqual('https://www.mikescerealshack.co/search?q=call+of+duty');
+      expect(artifactsList[1].URL.finalDisplayedUrl).toEqual('https://mikescerealshack.v8r.app/search?q=call+of+duty');
       expect(artifactsList[1].DevtoolsLog.length).toBeGreaterThan(10);
       expect(artifactsList[1].Trace.traceEvents.length).toBeGreaterThan(10);
 
       expect(artifactsList[2].GatherContext.gatherMode).toEqual('snapshot');
-      expect(artifactsList[2].URL.finalDisplayedUrl).toEqual('https://www.mikescerealshack.co/search?q=call+of+duty');
+      expect(artifactsList[2].URL.finalDisplayedUrl).toEqual('https://mikescerealshack.v8r.app/search?q=call+of+duty');
       expect(artifactsList[2].DevtoolsLog).toBeUndefined();
       expect(artifactsList[2].Trace).toBeUndefined();
 
       expect(artifactsList[3].GatherContext.gatherMode).toEqual('navigation');
-      expect(artifactsList[3].URL.finalDisplayedUrl).toEqual('https://www.mikescerealshack.co/corrections');
+      expect(artifactsList[3].URL.finalDisplayedUrl).toEqual('https://mikescerealshack.v8r.app/corrections');
       expect(artifactsList[3].DevtoolsLog.length).toBeGreaterThan(10);
       expect(artifactsList[3].Trace.traceEvents.length).toBeGreaterThan(10);
     });

@@ -6,7 +6,7 @@
 import {Audit} from './audit.js';
 import * as i18n from '../lib/i18n/i18n.js';
 import {CumulativeLayoutShift as CumulativeLayoutShiftComputed} from '../computed/metrics/cumulative-layout-shift.js';
-import CumulativeLayoutShift from './metrics/cumulative-layout-shift.js';
+import CumulativeLayoutShift, {CLS_GRANULARITY} from './metrics/cumulative-layout-shift.js';
 import TraceElements from '../gather/gatherers/trace-elements.js';
 import {TraceEngineResult} from '../computed/trace-engine-result.js';
 
@@ -135,7 +135,7 @@ class LayoutShifts extends Audit {
     const headings = [
       /* eslint-disable max-len */
       {key: 'node', valueType: 'node', subItemsHeading: {key: 'extra'}, label: str_(i18n.UIStrings.columnElement)},
-      {key: 'score', valueType: 'numeric', subItemsHeading: {key: 'cause', valueType: 'text'}, granularity: 0.001, label: str_(UIStrings.columnScore)},
+      {key: 'score', valueType: 'numeric', subItemsHeading: {key: 'cause', valueType: 'text'}, granularity: CLS_GRANULARITY, label: str_(UIStrings.columnScore)},
       /* eslint-enable max-len */
     ];
 
