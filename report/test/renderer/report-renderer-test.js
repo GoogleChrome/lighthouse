@@ -280,6 +280,15 @@ describe('ReportRenderer', () => {
       expect(itemsTxt).toContain('Point-in-time snapshot');
     });
 
+    it('omits benchmarkIndex from footer tooltip when 0', () => {
+      sampleResults.environment.benchmarkIndex = 0;
+      const footer = renderer._renderReportFooter(sampleResults);
+      const items = Array.from(footer.querySelectorAll('.lh-meta__item'));
+      const itemsTxt = items.map(el => `${el.textContent} ${el.title}`).join('\n');
+      expect(itemsTxt).not.toContain('CPU/Memory Power');
+      expect(itemsTxt).toContain('CPU throttling');
+    });
+
     it('renders one footer row per plugin, linking each to npm', () => {
       sampleResults.categories['lighthouse-plugin-someplugin'] = {
         id: 'lighthouse-plugin-someplugin',

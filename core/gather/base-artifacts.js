@@ -20,8 +20,9 @@ import {Sentry} from '../lib/sentry.js';
  * @return {Promise<LH.BaseArtifacts>}
  */
 async function getBaseArtifacts(resolvedConfig, driver, context, options = {}) {
-  const BenchmarkIndex = options.benchmarkIndex ??
-    await getBenchmarkIndex(driver.executionContext);
+  const BenchmarkIndex = options.benchmarkIndex ?? (
+    context.gatherMode === 'snapshot' ? 0 : await getBenchmarkIndex(driver.executionContext)
+  );
   const {userAgent, product} = await getBrowserVersion(driver.defaultSession);
   const HostDPR = await getDevicePixelRatio(driver.executionContext);
 
