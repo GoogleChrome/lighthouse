@@ -84,6 +84,16 @@ const expectations = {
                 snippet: '<img src="../launcher-icon-100x100.png" style="width: 100px; height: 100px; height: auto;">',
               },
             },
+            {
+              node: {
+                snippet: '<img src="../launcher-icon-100x100.png" height="100" style="width: 100px; height: auto;">',
+              },
+            },
+            {
+              node: {
+                snippet: '<img src="../launcher-icon-100x100.png" width="100" height="100" style="width: auto; height: auto;">',
+              },
+            },
           ],
         },
       },
