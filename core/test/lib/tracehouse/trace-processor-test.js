@@ -1039,10 +1039,123 @@ Object {
       procReadyEvt.ts = fcibEvt.ts + 10;
       psuedoProcTrace.traceEvents.push(procReadyEvt);
 
+      // A process that was for another navigation can be ready first.
+      const otherProcReadyEvt = JSON.parse(JSON.stringify(procReadyEvt));
+      otherProcReadyEvt.args.data = {frame, processId: 1, processPseudoId: '0xabcabc'};
+      otherProcReadyEvt.ts = fcibEvt.ts + 5;
+      psuedoProcTrace.traceEvents.push(otherProcReadyEvt);
+
       const psuedoProcSummarized = summarizeTrace(psuedoProcTrace);
       expect(psuedoProcSummarized.mainFramePids.size).toEqual(1);
       // The primary process events should make up more than 40% of all key trace events
       expect(psuedoProcSummarized.processEventsPct).toBeGreaterThanOrEqual(0.4);
+    });
+
+    describe('when the main frame moves to another process', () => {
+      const otherPid = 2222;
+      /** @type {LH.Trace} */
+      let trace;
+      /** @type {number} */
+      let pid;
+
+      beforeEach(() => {
+        trace = createTestTrace({
+          timeOrigin: 0,
+          topLevelTasks: [
+            {ts: 20, duration: 10},
+            // Still running when the main frame leaves this process.
+            {ts: 90, duration: 40},
+            // The main frame is in the other process.
+            {ts: 160, duration: 10},
+            // The main frame is back.
+            {ts: 250, duration: 10},
+          ],
+        });
+
+        const findEvent = name => trace.traceEvents.find(e => e.name === name);
+        const threadNameEvt = findEvent('thread_name');
+        const commitEvt = findEvent('FrameCommittedInBrowser');
+        const taskEvt = findEvent('RunTask');
+        const commitTo = processId => ({data: {...commitEvt.args.data, processId}});
+
+        pid = taskEvt.pid;
+        trace.traceEvents.push(
+          {...threadNameEvt, pid: otherPid},
+          {...commitEvt, ts: 100_000, args: commitTo(otherPid)},
+          {...commitEvt, ts: 200_000, args: commitTo(pid)},
+          // The main frame isn't in this process yet.
+          {...taskEvt, pid: otherPid, ts: 25_000, dur: 10_000},
+          // Still running when the main frame moves to this process.
+          {...taskEvt, pid: otherPid, ts: 95_000, dur: 85_000},
+          // The main frame has left this process.
+          {...taskEvt, pid: otherPid, ts: 210_000, dur: 60_000}
+        );
+      });
+
+      it('only uses the main thread of the process that the main frame is in', () => {
+        const {mainThreadEvents} = TraceProcessor.processTrace(trace);
+        const tasks = mainThreadEvents.filter(e => e.name === 'RunTask');
+        expect(tasks.map(e => ({pid: e.pid, ts: e.ts, dur: e.dur}))).toEqual([
+          {pid, ts: 20_000, dur: 10_000},
+          {pid, ts: 90_000, dur: 10_000},
+          {pid: otherPid, ts: 100_000, dur: 80_000},
+          {pid, ts: 250_000, dur: 10_000},
+        ]);
+      });
+
+      it('does not cut long tasks short because of tasks in the other process', () => {
+        const processedTrace = TraceProcessor.processTrace(trace);
+        expect(TraceProcessor.getMainThreadTopLevelEvents(processedTrace)).toEqual([
+          {start: 20, end: 30, duration: 10},
+          {start: 90, end: 100, duration: 10},
+          {start: 100, end: 180, duration: 80},
+          {start: 250, end: 260, duration: 10},
+        ]);
+      });
+
+      it('uses the time of the commit if the process was not ready yet', () => {
+        const commitEvt = trace.traceEvents.find(e => e.ts === 100_000);
+        const {processId, ...data} = commitEvt.args.data;
+        commitEvt.args = {data};
+        const readyEvt = {...commitEvt, name: 'ProcessReadyInBrowser'};
+        trace.traceEvents.push(
+          // This event has no processId, so it can't be used.
+          {...readyEvt, ts: 110_000},
+          {...readyEvt, ts: 130_000, args: {data: {...data, processId}}}
+        );
+
+        const {mainThreadEvents} = TraceProcessor.processTrace(trace);
+        const tasks = mainThreadEvents.filter(e => e.name === 'RunTask');
+        expect(tasks.map(e => ({pid: e.pid, ts: e.ts, dur: e.dur}))).toEqual([
+          {pid, ts: 20_000, dur: 10_000},
+          {pid, ts: 90_000, dur: 10_000},
+          {pid: otherPid, ts: 100_000, dur: 80_000},
+          {pid, ts: 250_000, dur: 10_000},
+        ]);
+      });
+
+      it('keeps begin and end events in pairs', () => {
+        const {tid} = trace.traceEvents.find(e => e.name === 'RunTask');
+        const evt = {cat: 'devtools.timeline', pid, tid, args: {}};
+        // ParseHTML and EvaluateScript never end, e.g. because the process was killed.
+        trace.traceEvents.push(
+          {...evt, name: 'ParseHTML', ph: 'B', ts: 40_000},
+          {...evt, name: 'EvaluateScript', ph: 'B', ts: 45_000},
+          {...evt, name: 'FunctionCall', ph: 'B', ts: 50_000},
+          {...evt, name: 'FunctionCall', ph: 'E', ts: 60_000},
+          // Layout starts before the main frame moves to the other process.
+          {...evt, pid: otherPid, name: 'Layout', ph: 'B', ts: 98_000},
+          {...evt, pid: otherPid, name: 'Layout', ph: 'E', ts: 105_000}
+        );
+
+        const {mainThreadEvents} = TraceProcessor.processTrace(trace);
+        const endEvents = mainThreadEvents.filter(e => e.ph === 'E');
+        expect(endEvents.map(e => ({name: e.name, pid: e.pid, ts: e.ts}))).toEqual([
+          {name: 'FunctionCall', pid, ts: 60_000},
+          {name: 'EvaluateScript', pid, ts: 100_000},
+          {name: 'ParseHTML', pid, ts: 100_000},
+        ]);
+      });
     });
   });
 });

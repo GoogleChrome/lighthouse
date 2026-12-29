@@ -630,7 +630,7 @@ declare namespace Artifacts {
     timings: TraceTimes;
     /** The subset of trace events from the main frame's process, sorted by timestamp. Due to cross-origin navigations, the main frame may have multiple processes, so events may be from more than one process.  */
     processEvents: Array<TraceEvent>;
-    /** The subset of trace events from the page's main thread, sorted by timestamp. */
+    /** The subset of trace events from the page's main thread, sorted by timestamp. If the main frame moved to another process, these are the main thread events of the process that it was in at the time. */
     mainThreadEvents: Array<TraceEvent>;
     /** The subset of trace events from the main frame, sorted by timestamp. */
     frameEvents: Array<TraceEvent>;
@@ -902,6 +902,7 @@ export interface TraceEvent {
       isMainFrame?: boolean;
       persistentIds?: boolean,
       processId?: number;
+      processPseudoId?: string;
       isLoadingMainFrame?: boolean;
       documentLoaderURL?: string;
       navigationId?: string;

@@ -909,6 +909,41 @@ describe('Main Thread Tasks', () => {
     });
   });
 
+  it('should handle a main frame that moves to another process', () => {
+    /*
+    An artistic rendering of the below trace, where the main frame moves to the other process:
+                                    ↓
+    process:       ██████TaskA██████████     ████TaskC████
+    other process:                     ████TaskB████
+    */
+    const otherPid = pid + 1;
+    const commitEvt = {ph: 'I', name: 'FrameCommittedInBrowser', pid: 99, tid: 99};
+    const commitTo = processId => ({data: {frame: frameId, url: 'https://example.com', processId}});
+    const traceEvents = [
+      ...boilerplateTrace,
+      {ph: 'M', name: 'thread_name', pid: otherPid, tid, ts: baseTs, cat: '__metadata', args:
+        {name: 'CrRendererMain'}},
+      {...commitEvt, ts: baseTs, args: commitTo(pid)},
+      {ph: 'X', name: 'TaskA', pid, tid, ts: baseTs, dur: 60e3, args},
+      {...commitEvt, ts: baseTs + 50e3, args: commitTo(otherPid)},
+      {ph: 'X', name: 'TaskB', pid: otherPid, tid, ts: baseTs + 55e3, dur: 30e3, args},
+      // The main frame isn't in this process anymore, but e.g. an iframe is.
+      {ph: 'X', name: 'TaskC', pid, tid, ts: baseTs + 75e3, dur: 30e3, args},
+    ];
+
+    traceEvents.filter(evt => !evt.cat).forEach(evt => {
+      evt.cat = 'devtools.timeline';
+      evt.args = evt.args || args;
+    });
+
+    const tasks = run({traceEvents});
+    expect(tasks).toHaveLength(2);
+    expect(tasks).toMatchObject([
+      {event: {name: 'TaskA'}, parent: undefined, children: [], startTime: 0, endTime: 50},
+      {event: {name: 'TaskB'}, parent: undefined, children: [], startTime: 55, endTime: 85},
+    ]);
+  });
+
   // Invalid sets of events.
   // All of these should have `traceEnd` pushed out to avoid falling into one of our mitigation scenarios.
   const invalidEventSets = [
