@@ -1039,6 +1039,12 @@ Object {
       procReadyEvt.ts = fcibEvt.ts + 10;
       psuedoProcTrace.traceEvents.push(procReadyEvt);
 
+      // A process that was for another navigation can be ready first.
+      const otherProcReadyEvt = JSON.parse(JSON.stringify(procReadyEvt));
+      otherProcReadyEvt.args.data = {frame, processId: 1, processPseudoId: '0xabcabc'};
+      otherProcReadyEvt.ts = fcibEvt.ts + 5;
+      psuedoProcTrace.traceEvents.push(otherProcReadyEvt);
+
       const psuedoProcSummarized = summarizeTrace(psuedoProcTrace);
       expect(psuedoProcSummarized.mainFramePids.size).toEqual(1);
       // The primary process events should make up more than 40% of all key trace events
@@ -1111,12 +1117,12 @@ Object {
         const commitEvt = trace.traceEvents.find(e => e.ts === 100_000);
         const {processId, ...data} = commitEvt.args.data;
         commitEvt.args = {data};
-        trace.traceEvents.push({
-          ...commitEvt,
-          name: 'ProcessReadyInBrowser',
-          ts: 130_000,
-          args: {data: {frame: data.frame, processId}},
-        });
+        const readyEvt = {...commitEvt, name: 'ProcessReadyInBrowser'};
+        trace.traceEvents.push(
+          // This event has no processId, so it can't be used.
+          {...readyEvt, ts: 110_000},
+          {...readyEvt, ts: 130_000, args: {data: {...data, processId}}}
+        );
 
         const {mainThreadEvents} = TraceProcessor.processTrace(trace);
         const tasks = mainThreadEvents.filter(e => e.name === 'RunTask');

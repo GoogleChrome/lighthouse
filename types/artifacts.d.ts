@@ -902,6 +902,7 @@ export interface TraceEvent {
       isMainFrame?: boolean;
       persistentIds?: boolean,
       processId?: number;
+      processPseudoId?: string;
       isLoadingMainFrame?: boolean;
       documentLoaderURL?: string;
       navigationId?: string;

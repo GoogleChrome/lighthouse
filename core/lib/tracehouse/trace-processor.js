@@ -515,6 +515,9 @@ class TraceProcessor {
       const pid = args.data.processId ?? keyEvents.find(evt =>
         evt.name === 'ProcessReadyInBrowser' &&
         evt.args.data?.frame === mainFrameInfo.frameId &&
+        evt.args.data?.processId &&
+        (!args.data?.processPseudoId ||
+          evt.args.data.processPseudoId === args.data.processPseudoId) &&
         evt.ts >= ts
       )?.args.data?.processId;
 
@@ -592,7 +595,8 @@ class TraceProcessor {
       const unfinishedEvents = [];
 
       for (const event of processEvents) {
-        if (event.pid !== pid || event.tid !== tid || event.ts >= endTs) continue;
+        if (event.ts >= endTs) break;
+        if (event.pid !== pid || event.tid !== tid) continue;
 
         const eventEndTs = event.ts + (event.dur || 0);
         if (event.ts < startTs && eventEndTs <= startTs) continue;
