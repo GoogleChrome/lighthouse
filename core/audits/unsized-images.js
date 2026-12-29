@@ -10,7 +10,6 @@
 
 
 import {Audit} from './audit.js';
-import ImageElements from '../gather/gatherers/image-elements.js';
 import * as i18n from './../lib/i18n/i18n.js';
 import UrlUtils from '../lib/url-utils.js';
 
@@ -57,12 +56,6 @@ class UnsizedImages extends Audit {
    * @return {boolean}
    */
   static isSizedImage(image) {
-    const attrWidth = image.attributeWidth;
-    const attrHeight = image.attributeHeight;
-    const htmlWidthIsExplicit = ImageElements.doesHtmlAttrProvideExplicitSize(attrWidth);
-    const htmlHeightIsExplicit = ImageElements.doesHtmlAttrProvideExplicitSize(attrHeight);
-    if (htmlWidthIsExplicit && htmlHeightIsExplicit) return true;
-
     // Artifacts from older versions don't have this for every image. Without it, we don't have enough
     // information to determine if the image is sized. We don't want to show the user a false positive,
     // so we'll call it sized to give it a pass.
@@ -71,14 +64,12 @@ class UnsizedImages extends Audit {
     const cssWidth = image.cssEffectiveRules.width;
     const cssHeight = image.cssEffectiveRules.height;
     const cssAspectRatio = image.cssEffectiveRules.aspectRatio;
-    const cssWidthIsExplicit = UnsizedImages.isCssPropExplicitlySet(cssWidth);
+    const explicitWidth = UnsizedImages.isCssPropExplicitlySet(cssWidth);
     // Percentage heights (including math functions like calc()) resolve to auto unless the
     // containing block has a definite height.
-    const cssHeightIsExplicit = UnsizedImages.isCssPropExplicitlySet(cssHeight) &&
+    const explicitHeight = UnsizedImages.isCssPropExplicitlySet(cssHeight) &&
       !cssHeight?.includes('%');
     const explicitAspectRatio = UnsizedImages.isCssPropExplicitlySet(cssAspectRatio);
-    const explicitWidth = htmlWidthIsExplicit || cssWidthIsExplicit;
-    const explicitHeight = htmlHeightIsExplicit || cssHeightIsExplicit;
     return (explicitWidth && explicitHeight) ||
       (explicitWidth && explicitAspectRatio) ||
       (explicitHeight && explicitAspectRatio);
