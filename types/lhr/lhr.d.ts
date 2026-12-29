@@ -76,7 +76,7 @@ declare namespace Result {
     hostUserAgent: string;
     /** The user agent string that was sent over the network. */
     networkUserAgent: string;
-    /** The benchmark index number that indicates rough device class. */
+    /** The benchmark index number that indicates rough device class, or 0 if not computed (e.g. in snapshot mode). */
     benchmarkIndex: number;
     /** The version of libraries with which these results were generated. Ex: axe-core. */
     credits?: Record<string, string|undefined>,

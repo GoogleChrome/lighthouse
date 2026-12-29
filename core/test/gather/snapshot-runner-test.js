@@ -86,6 +86,7 @@ describe('Snapshot Runner', () => {
     const artifacts = await mockRunner.gather.mock.calls[0][0]();
     expect(artifacts).toMatchObject({
       fetchTime: expect.any(String),
+      BenchmarkIndex: 0,
       URL: {
         finalDisplayedUrl: 'https://lighthouse.example.com/',
       },
