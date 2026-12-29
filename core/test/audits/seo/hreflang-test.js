@@ -102,6 +102,17 @@ describe('SEO: Document has valid hreflang code', () => {
     assert.equal(details.items.length, 2);
   });
 
+  it('succeeds when a fully-qualified hreflang url has surrounding whitespace', () => {
+    const artifacts = {
+      LinkElements: [
+        {rel: 'alternate', hreflang: 'es', hrefRaw: ' https://example.com/es ', source: 'head', node},
+      ],
+    };
+
+    const {score} = HreflangAudit.audit(artifacts);
+    assert.equal(score, 1);
+  });
+
   it('fails with an invalid language code and a href which is not fully-qualified', () => {
     const artifacts = {
       LinkElements: [
