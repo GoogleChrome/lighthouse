@@ -18,7 +18,6 @@ import {pageFunctions} from '../../lib/page-functions.js';
 // Don't do more than 5s of this expensive devtools protocol work. See #11289
 const GATHERING_BUDGET_MS = 5000;
 const EXTRA_DETAILS_CHUNK_SIZE = 16;
-const SOURCE_RULES_CONCURRENCY = 4;
 // 250ms should be enough for images that are already cached.
 const NATURAL_SIZE_TIMEOUT_MS = 250;
 const NATURAL_SIZE_BATCH_SIZE = EXTRA_DETAILS_CHUNK_SIZE;
@@ -54,6 +53,28 @@ function getPosition(element, computedStyle) {
 }
 
 /**
+ * Finds the size that CSS gives to an image. `getComputedStyle` can't be used for this because it
+ * returns the pixels used in layout, even if they only come from the image file. The computed style
+ * map comes from the same cascade, but keeps `auto` and percentages.
+ * @param {Element} element
+ * @return {LH.Artifacts.ImageElement['cssEffectiveRules']}
+ */
+function getCssEffectiveRules(element) {
+  const styleMap = element.computedStyleMap();
+  /** @param {string} property */
+  const getValue = property => {
+    const value = styleMap.get(property)?.toString();
+    return !value || value === 'auto' ? null : value;
+  };
+
+  return {
+    width: getValue('width'),
+    height: getValue('height'),
+    aspectRatio: getValue('aspect-ratio'),
+  };
+}
+
+/**
  * @param {Array<Element>} allElements
  * @return {Array<LH.Artifacts.ImageElement>}
  */
@@ -79,7 +100,7 @@ function getHTMLImages(allElements) {
       naturalDimensions: canTrustNaturalDimensions ?
         {width: element.naturalWidth, height: element.naturalHeight} :
         undefined,
-      cssRules: undefined, // this will get overwritten below
+      cssEffectiveRules: getCssEffectiveRules(element),
       computedStyles: {
         position: getPosition(element, computedStyle),
         objectFit: computedStyle.getPropertyValue('object-fit'),
@@ -188,119 +209,6 @@ function determineNaturalSizes(urls, timeoutMs) {
     img.addEventListener('error', onError);
     img.src = url;
   })));
-}
-
-/**
- * @param {Partial<Pick<LH.Crdp.CSS.CSSStyle, 'cssProperties'>>|undefined} rule
- * @param {string} property
- * @return {string | undefined}
- */
-function findSizeDeclaration(rule, property) {
-  if (!rule || !rule.cssProperties) return;
-
-  const definedProp = rule.cssProperties.find(({name}) => name === property);
-  if (!definedProp) return;
-
-  return definedProp.value;
-}
-
-/**
- * Finds the most specific directly matched CSS font-size rule from the list.
- *
- * @param {Array<LH.Crdp.CSS.RuleMatch>} matchedCSSRules
- * @param {(style: LH.Crdp.CSS.CSSStyle) => boolean|string|undefined} isDeclarationOfInterest
- */
-function findMostSpecificMatchedCSSRule(matchedCSSRules = [], isDeclarationOfInterest) {
-  let mostSpecificRule;
-  for (let i = matchedCSSRules.length - 1; i >= 0; i--) {
-    if (isDeclarationOfInterest(matchedCSSRules[i].rule.style)) {
-      mostSpecificRule = matchedCSSRules[i].rule;
-      break;
-    }
-  }
-
-  if (mostSpecificRule) {
-    return {
-      type: 'Regular',
-      ...mostSpecificRule.style,
-      parentRule: {
-        origin: mostSpecificRule.origin,
-        selectors: mostSpecificRule.selectorList.selectors,
-      },
-    };
-  }
-}
-
-/**
- * Finds the most specific directly matched CSS font-size rule from the list.
- *
- * @param {Array<LH.Crdp.CSS.RuleMatch>|undefined} matchedCSSRules
- * @param {string} property
- * @return {string | undefined}
- */
-function findMostSpecificCSSRule(matchedCSSRules, property) {
-  /** @param {LH.Crdp.CSS.CSSStyle} declaration */
-  const isDeclarationofInterest = (declaration) => findSizeDeclaration(declaration, property);
-  const rule = findMostSpecificMatchedCSSRule(matchedCSSRules, isDeclarationofInterest);
-  if (!rule) return;
-
-  return findSizeDeclaration(rule, property);
-}
-
-/**
- * @param {LH.Crdp.CSS.GetMatchedStylesForNodeResponse} matched CSS rules}
- * @param {string} property
- * @return {string | null}
- */
-function getEffectiveSizingRule({attributesStyle, inlineStyle, matchedCSSRules}, property) {
-  // CSS sizing can't be inherited.
-  // We only need to check inline & matched styles.
-  // Inline styles have highest priority.
-  const inlineRule = findSizeDeclaration(inlineStyle, property);
-  if (inlineRule) return inlineRule;
-
-  const attributeRule = findSizeDeclaration(attributesStyle, property);
-  if (attributeRule) return attributeRule;
-
-  // Rules directly referencing the node come next.
-  const matchedRule = findMostSpecificCSSRule(matchedCSSRules, property);
-  if (matchedRule) return matchedRule;
-
-  return null;
-}
-
-/**
- * @param {LH.Artifacts.ImageElement} element
- * @return {boolean}
- */
-function needsSourceRules(element) {
-  if (element.isInShadowDOM || element.isCss) return false;
-  if (
-    ImageElements.doesHtmlAttrProvideExplicitSize(element.attributeWidth) &&
-    ImageElements.doesHtmlAttrProvideExplicitSize(element.attributeHeight)
-  ) {
-    return false;
-  }
-  return true;
-}
-
-/**
- * `unsized-images` ignores `fixed`/`absolute` positioned and `0x0` images. Deprioritize their
- * CSS rule lookups behind in-flow, non-0x0 images so real audit targets are never starved if
- * the gathering budget is hit, while still preserving `ImageElements.cssEffectiveRules` when
- * within budget.
- * @param {LH.Artifacts.ImageElement} element
- * @return {boolean}
- */
-function isDeprioritizedForSourceRules(element) {
-  if (
-    element.computedStyles.position === 'fixed' ||
-    element.computedStyles.position === 'absolute'
-  ) {
-    return true;
-  }
-  const boundingRect = element.node.boundingRect;
-  return boundingRect.width === 0 && boundingRect.height === 0;
 }
 
 /**
@@ -459,85 +367,6 @@ class ImageElements extends BaseGatherer {
   }
 
   /**
-   * Images might be sized via CSS. In order to compute unsized-images failures, we need to collect
-   * matched CSS rules to see if this is the case.
-   * @url http://go/dwoqq (googlers only)
-   * @param {LH.Gatherer.ProtocolSession} session
-   * @param {string} devtoolsNodePath
-   * @param {LH.Artifacts.ImageElement} element
-   */
-  async fetchSourceRules(session, devtoolsNodePath, element) {
-    try {
-      const {nodeId} = await session.sendCommand('DOM.pushNodeByPathToFrontend', {
-        path: devtoolsNodePath,
-      });
-      if (!nodeId) return;
-
-      const matchedRules = await session.sendCommand('CSS.getMatchedStylesForNode', {
-        nodeId: nodeId,
-      });
-      const width = getEffectiveSizingRule(matchedRules, 'width');
-      const height = getEffectiveSizingRule(matchedRules, 'height');
-      const aspectRatio = getEffectiveSizingRule(matchedRules, 'aspect-ratio');
-      element.cssEffectiveRules = {width, height, aspectRatio};
-    } catch (err) {
-      if (/No node.*found/.test(err.message)) return;
-      throw err;
-    }
-  }
-
-  /**
-   * Runs `fetchSourceRules` over `sourceRuleElements` with bounded concurrency while respecting
-   * the overall gathering budget.
-   * @param {LH.Gatherer.ProtocolSession} session
-   * @param {LH.Artifacts.ImageElement[]} sourceRuleElements
-   * @param {{isBudgetExceeded: () => boolean, skippedElements: Set<LH.Artifacts.ImageElement>}} options
-   */
-  async _fetchSourceRulesWithConcurrency(session, sourceRuleElements, options) {
-    const {isBudgetExceeded, skippedElements} = options;
-    if (sourceRuleElements.length === 0) return;
-
-    if (isBudgetExceeded()) {
-      for (const element of sourceRuleElements) {
-        skippedElements.add(element);
-      }
-      return;
-    }
-
-    let nextIndex = 0;
-    let failed = false;
-    const workerCount = Math.min(SOURCE_RULES_CONCURRENCY, sourceRuleElements.length);
-
-    const worker = async () => {
-      while (!failed && nextIndex < sourceRuleElements.length) {
-        if (isBudgetExceeded()) return;
-        const element = sourceRuleElements[nextIndex++];
-        try {
-          await this.fetchSourceRules(session, element.node.devtoolsNodePath, element);
-        } catch (err) {
-          failed = true;
-          throw err;
-        }
-      }
-    };
-
-    const results = await Promise.allSettled(Array.from({length: workerCount}, worker));
-    const firstRejection = results.find(
-      /** @return {r is PromiseRejectedResult} */
-      r => r.status === 'rejected'
-    );
-    if (firstRejection) {
-      throw firstRejection.reason;
-    }
-
-    if (isBudgetExceeded()) {
-      for (let i = nextIndex; i < sourceRuleElements.length; i++) {
-        skippedElements.add(sourceRuleElements[i]);
-      }
-    }
-  }
-
-  /**
    * @param {LH.Gatherer.Driver} driver
    * @param {LH.Artifacts.ImageElement[]} elements
    */
@@ -550,59 +379,30 @@ class ImageElements extends BaseGatherer {
     /** @type {Set<string>} */
     const attemptedUrls = new Set();
 
-    const needsPrimarySourceRules = (/** @type {LH.Artifacts.ImageElement} */ el) =>
-      needsSourceRules(el) && !isDeprioritizedForSourceRules(el);
+    const naturalSizeElements = elements.filter(needsNaturalSize);
 
-    const primaryElements = elements.filter(
-      element => needsNaturalSize(element) || needsPrimarySourceRules(element)
-    );
-    const deprioritizedSourceRuleElements = elements.filter(
-      element => needsSourceRules(element) && isDeprioritizedForSourceRules(element)
-    );
-
-    // Process in priority-ordered chunks so the largest in-flow images get both natural
-    // dimensions and CSS source rules before lower-priority images are inspected.
+    // Process in priority-ordered chunks so the largest images are inspected first.
     for (
       let chunkStart = 0;
-      chunkStart < primaryElements.length;
+      chunkStart < naturalSizeElements.length;
       chunkStart += EXTRA_DETAILS_CHUNK_SIZE
     ) {
       if (isBudgetExceeded()) {
-        for (let i = chunkStart; i < primaryElements.length; i++) {
-          skippedElements.add(primaryElements[i]);
+        for (let i = chunkStart; i < naturalSizeElements.length; i++) {
+          skippedElements.add(naturalSizeElements[i]);
         }
         break;
       }
 
-      const chunk = primaryElements.slice(chunkStart, chunkStart + EXTRA_DETAILS_CHUNK_SIZE);
-
-      const naturalSizeElements = chunk.filter(needsNaturalSize);
-      if (naturalSizeElements.length > 0) {
-        const skippedSizeElements = await this.fetchElementsWithSizeInformation(
-          driver,
-          naturalSizeElements,
-          {isBudgetExceeded, deadline, attemptedUrls}
-        );
-        for (const element of skippedSizeElements || []) {
-          skippedElements.add(element);
-        }
-      }
-
-      // Need source rules to determine if sized via CSS (for unsized-images).
-      const sourceRuleElements = chunk.filter(needsPrimarySourceRules);
-      await this._fetchSourceRulesWithConcurrency(
-        driver.defaultSession,
-        sourceRuleElements,
-        {isBudgetExceeded, skippedElements}
+      const skippedSizeElements = await this.fetchElementsWithSizeInformation(
+        driver,
+        naturalSizeElements.slice(chunkStart, chunkStart + EXTRA_DETAILS_CHUNK_SIZE),
+        {isBudgetExceeded, deadline, attemptedUrls}
       );
+      for (const element of skippedSizeElements || []) {
+        skippedElements.add(element);
+      }
     }
-
-    // Collect CSS source rules for fixed, absolute, and 0x0 images last with remaining budget.
-    await this._fetchSourceRulesWithConcurrency(
-      driver.defaultSession,
-      deprioritizedSourceRuleElements,
-      {isBudgetExceeded, skippedElements}
-    );
 
     if (skippedElements.size > 0) {
       log.warn('ImageElements', `Reached gathering budget of 5s. Skipped extra details for ${skippedElements.size}/${elements.length}`); // eslint-disable-line max-len
@@ -614,7 +414,6 @@ class ImageElements extends BaseGatherer {
    * @return {Promise<LH.Artifacts['ImageElements']>}
    */
   async getArtifact(context) {
-    const session = context.driver.defaultSession;
     const executionContext = context.driver.executionContext;
 
     const elements = await executionContext.evaluate(collectImageElementInfo, {
@@ -626,34 +425,19 @@ class ImageElements extends BaseGatherer {
         pageFunctions.getNodeDetails,
         getClientRect,
         getPosition,
+        getCssEffectiveRules,
         getHTMLImages,
         getCSSImages,
       ],
     });
-
-    const shouldFetchSourceRules = elements.some(needsSourceRules);
 
     // Spend our extra details budget on highest impact images.
     // Our best approximation of impact without network records is to use pixel area.
     elements.sort((a, b) => getPixelArea(b) - getPixelArea(a));
 
     try {
-      if (shouldFetchSourceRules) {
-        await Promise.all([
-          session.sendCommand('DOM.enable'),
-          session.sendCommand('CSS.enable'),
-          session.sendCommand('DOM.getDocument', {depth: -1, pierce: true}),
-        ]);
-      }
-
       await this.collectExtraDetails(context.driver, elements);
     } finally {
-      if (shouldFetchSourceRules) {
-        await Promise.all([
-          session.sendCommandAndIgnore('CSS.disable'),
-          session.sendCommandAndIgnore('DOM.disable'),
-        ]);
-      }
       this._naturalSizeCache.clear();
     }
 

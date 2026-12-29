@@ -470,17 +470,17 @@ declare namespace Artifacts {
       height: number;
     };
     /**
-     * The width/height of the element as defined by matching CSS rules.
-     * These are distinct from the `computedStyles` properties in that they are the raw property value.
-     * e.g. `width` would be `"100vw"`, not the computed width in pixels.
-     * Set to `undefined` if the data was not collected.
+     * The width/height that the CSS cascade gives to the element, which includes its `width`/`height` HTML attributes.
+     * These are distinct from the pixels used in layout, which `getComputedStyle` returns: percentages are kept,
+     * e.g. `width` would be `"100%"`. Other lengths are converted to pixels, e.g. `"100vw"` to `"412px"`.
+     * Set to `undefined` if the data was not collected, which is always the case for CSS images.
      */
     cssEffectiveRules?: {
-      /** The width of the image as expressed by CSS rules. Set to `null` if there was no width set in CSS. */
+      /** The width of the image as expressed by CSS. Set to `null` if it is `auto`, which is the default. */
       width: string | null;
-      /** The height of the image as expressed by CSS rules. Set to `null` if there was no height set in CSS. */
+      /** The height of the image as expressed by CSS. Set to `null` if it is `auto`, which is the default. */
       height: string | null;
-      /** The aspect ratio of the image as expressed by CSS rules. Set to `null` if there was no aspect ratio set in CSS. */
+      /** The aspect ratio of the image as expressed by CSS. Set to `null` if it is `auto`, which is the default. */
       aspectRatio: string | null;
     };
     /** The computed styles as determined by `getComputedStyle`. */

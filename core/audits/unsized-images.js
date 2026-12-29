@@ -63,11 +63,9 @@ class UnsizedImages extends Audit {
     const htmlHeightIsExplicit = ImageElements.doesHtmlAttrProvideExplicitSize(attrHeight);
     if (htmlWidthIsExplicit && htmlHeightIsExplicit) return true;
 
-    // Perhaps we hit reachedGatheringBudget before collecting this image's cssWidth/Height
-    // in fetchSourceRules. In this case, we don't have enough information to determine if it's sized.
-    // We don't want to show the user a false positive, so we'll call it sized to give it as pass.
-    // While this situation should only befall small-impact images, it means our analysis is incomplete. :(
-    // Handwavey TODO: explore ways to avoid this.
+    // Artifacts from older versions don't have this for every image. Without it, we don't have enough
+    // information to determine if the image is sized. We don't want to show the user a false positive,
+    // so we'll call it sized to give it a pass.
     if (image.cssEffectiveRules === undefined) return true;
 
     const cssWidth = image.cssEffectiveRules.width;
