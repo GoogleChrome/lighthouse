@@ -42,6 +42,16 @@ describe('SEO: Document has valid canonical link', () => {
     });
   });
 
+  it('matches whole rel tokens for canonical and alternate links', () => {
+    const {uniqueCanonicalURLs, hreflangURLs} = CanonicalAudit.collectCanonicalURLs([
+      link({rel: ' canonical ', href: 'https://example.com/'}),
+      link({rel: 'not-canonical', href: 'https://example.com/other'}),
+      link({rel: 'alternate\tother', hreflang: 'es', href: 'https://example.com/es'}),
+    ]);
+    assert.deepEqual([...uniqueCanonicalURLs], ['https://example.com/']);
+    assert.deepEqual([...hreflangURLs], ['https://example.com/es']);
+  });
+
   it('fails when there are multiple canonical links', () => {
     const mainDocumentUrl = 'http://www.example.com/';
     const mainResource = {url: mainDocumentUrl};

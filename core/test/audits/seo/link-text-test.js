@@ -155,12 +155,23 @@ describe('SEO: link text audit', () => {
         finalDisplayedUrl: 'https://example.com/page.html',
       },
       AnchorElements: [
-        {href: '', text: 'click here', rel: 'noopener nofollow'},
+        {href: 'https://example.com/a', text: 'click here', rel: 'noopener nofollow'},
+        {href: 'https://example.com/b', text: 'click here', rel: 'ugc NoFollow'},
       ],
     };
 
     const auditResult = LinkTextAudit.audit(artifacts);
     assert.equal(auditResult.score, 1);
+  });
+
+  it('checks links where nofollow is only part of a rel token', () => {
+    const {score} = LinkTextAudit.audit({
+      URL: {finalDisplayedUrl: 'https://example.com/'},
+      AnchorElements: [
+        {href: 'https://example.com/a', text: 'click here', rel: 'nofollowed'},
+      ],
+    });
+    assert.equal(score, 0);
   });
 
   it('passes when all links have descriptive texts', () => {
