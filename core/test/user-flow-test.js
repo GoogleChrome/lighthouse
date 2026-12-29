@@ -394,6 +394,74 @@ describe('UserFlow', () => {
     });
   });
 
+  describe('BenchmarkIndex caching', () => {
+    it('should cache BenchmarkIndex from the first step and reuse it in later steps', async () => {
+      navigationModule.navigationGather.mockResolvedValue({
+        artifacts: {
+          URL: {finalDisplayedUrl: 'https://www.example.com'},
+          GatherContext: {gatherMode: 'navigation'},
+          settings: {locale: 'en-US'},
+          BenchmarkIndex: 1234,
+        },
+        runnerOptions: {
+          config: {},
+          computedCache: new Map(),
+        },
+      });
+
+      const flow = new UserFlow(mockPage.asPage());
+
+      await flow.navigate('https://www.example.com/1');
+      await flow.startTimespan();
+      await flow.endTimespan();
+      await flow.snapshot();
+      await flow.navigate('https://www.example.com/2');
+
+      expect(navigationModule.navigationGather.mock.calls[0][2].benchmarkIndex).toBeUndefined();
+      expect(timespanModule.startTimespanGather.mock.calls[0][1].benchmarkIndex).toBe(1234);
+      expect(snapshotModule.snapshotGather.mock.calls[0][1].benchmarkIndex).toBe(1234);
+      expect(navigationModule.navigationGather.mock.calls[1][2].benchmarkIndex).toBe(1234);
+    });
+
+    it('should not cache a zero BenchmarkIndex', async () => {
+      snapshotModule.snapshotGather.mockResolvedValue({
+        artifacts: {
+          URL: {finalDisplayedUrl: 'https://www.example.com'},
+          GatherContext: {gatherMode: 'snapshot'},
+          settings: {locale: 'en-US'},
+          BenchmarkIndex: 0,
+        },
+        runnerOptions: {
+          config: {},
+          computedCache: new Map(),
+        },
+      });
+      navigationModule.navigationGather.mockResolvedValue({
+        artifacts: {
+          URL: {finalDisplayedUrl: 'https://www.example.com'},
+          GatherContext: {gatherMode: 'navigation'},
+          settings: {locale: 'en-US'},
+          BenchmarkIndex: 1500,
+        },
+        runnerOptions: {
+          config: {},
+          computedCache: new Map(),
+        },
+      });
+
+      const flow = new UserFlow(mockPage.asPage());
+
+      await flow.snapshot();
+      await flow.navigate('https://www.example.com/');
+      await flow.startTimespan();
+      await flow.endTimespan();
+
+      expect(snapshotModule.snapshotGather.mock.calls[0][1].benchmarkIndex).toBeUndefined();
+      expect(navigationModule.navigationGather.mock.calls[0][2].benchmarkIndex).toBeUndefined();
+      expect(timespanModule.startTimespanGather.mock.calls[0][1].benchmarkIndex).toBe(1500);
+    });
+  });
+
   describe('.getFlowResult', () => {
     it('should throw if no flow steps have been run', async () => {
       const flow = new UserFlow(mockPage.asPage());
