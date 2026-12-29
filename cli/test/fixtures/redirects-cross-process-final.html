@@ -1,0 +1,14 @@
+<!doctype html>
+<title>Cross-process redirect destination</title>
+<h1>Hello</h1>
+<iframe src="http://localhost:10200/redirects-cross-process-iframe.html"></iframe>
+<script>
+  window.addEventListener('load', () => {
+    let n = 0;
+    const id = setInterval(() => {
+      const start = performance.now();
+      while (performance.now() - start < 150);
+      if (++n >= 6) clearInterval(id);
+    }, 200);
+  });
+</script>
