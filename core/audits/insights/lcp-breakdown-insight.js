@@ -39,7 +39,7 @@ class LCPBreakdownInsight extends Audit {
     /** @type {LH.Audit.Details.Table['headings']} */
     const headings = [
       {key: 'label', valueType: 'text', label: str_(UIStrings.subpart)},
-      {key: 'duration', valueType: 'ms', label: str_(i18n.UIStrings.columnDuration)},
+      {key: 'duration', valueType: 'ms', label: str_(i18n.UIStrings.columnObservedDuration)},
     ];
 
     /** @type {LH.Audit.Details.Table['items']} */

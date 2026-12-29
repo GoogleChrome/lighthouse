@@ -64,6 +64,8 @@ const UIStrings = {
   columnStartTime: 'Start Time',
   /** Label for a column in a data table; entries will be the total number of milliseconds from the start time until the end time. */
   columnDuration: 'Duration',
+  /** Label for durations measured during the actual page load, which may differ from simulated timings. */
+  columnObservedDuration: 'Duration (observed)',
   /** Label for a column in a data table; entries will be a representation of a DOM element that did not meet certain suggestions. */
   columnFailingElem: 'Failing Elements',
   /** Label for a column in a data table; entries will be a description of the table item. */
