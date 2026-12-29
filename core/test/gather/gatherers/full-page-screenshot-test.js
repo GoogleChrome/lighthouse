@@ -665,8 +665,27 @@ describe('FullPageScreenshot gatherer', () => {
       await verifyNodeRectsAlignWithImage(runnerResult.lhr, []);
     });
 
+    /**
+     * @param {http.RequestListener} handler
+     * @param {(url: string) => Promise<void>} fn
+     */
+    async function withLocalServer(handler, fn) {
+      const localServer = http.createServer(handler);
+      await new Promise(resolve => localServer.listen(0, '127.0.0.1', () => resolve(undefined)));
+      const {port: localPort} = /** @type {import('node:net').AddressInfo} */ (
+        localServer.address()
+      );
+      try {
+        await fn(`http://127.0.0.1:${localPort}/`);
+      } finally {
+        const closePromise = new Promise(resolve => localServer.close(() => resolve(undefined)));
+        localServer.closeAllConnections();
+        await closePromise;
+      }
+    }
+
     it('works if a form has a control named "id"', async () => {
-      const localServer = http.createServer((req, res) => {
+      await withLocalServer((req, res) => {
         res.writeHead(200, {'Content-Type': 'text/html'});
         res.end(`<!doctype html>
           <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -676,28 +695,21 @@ describe('FullPageScreenshot gatherer', () => {
             const input = document.querySelector('input');
             input.__reactFiber = {stateNode: input};
           </script>`);
-      });
-      await new Promise(resolve => localServer.listen(0, '127.0.0.1', () => resolve(undefined)));
-      const localPort = /** @type {import('node:net').AddressInfo} */ (localServer.address()).port;
-      try {
-        const runnerResult = await lighthouse(`http://127.0.0.1:${localPort}/`, {
+      }, async url => {
+        const runnerResult = await lighthouse(url, {
           onlyAudits: ['lcp-breakdown-insight'],
         }, undefined, page);
         if (!runnerResult?.lhr.fullPageScreenshot) throw new Error('no screenshot');
 
         const nodes = Object.values(runnerResult.lhr.fullPageScreenshot.nodes);
         expect(nodes.map(node => node.id)).toContain('product-form');
-      } finally {
-        const closePromise = new Promise(resolve => localServer.close(() => resolve(undefined)));
-        localServer.closeAllConnections();
-        await closePromise;
-      }
+      });
     });
 
     it('skips waitForNetworkIdle on a single-viewport (100vh) page', async () => {
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50">' +
         '<rect width="50" height="50" fill="#427f36"/></svg>';
-      const localServer = http.createServer((req, res) => {
+      await withLocalServer((req, res) => {
         if (req.url === '/green.svg') {
           res.writeHead(200, {'Content-Type': 'image/svg+xml'});
           res.end(svg);
@@ -714,35 +726,31 @@ describe('FullPageScreenshot gatherer', () => {
           </style>
           <div id="el-1-red" role="treeitem"></div>
           <img id="el-2-green" src="/green.svg" width="50" height="50">`);
-      });
-      await new Promise(resolve => localServer.listen(0, '127.0.0.1', () => resolve(undefined)));
-      const localPort = /** @type {import('node:net').AddressInfo} */ (localServer.address()).port;
-      const waitSpy = jestMock.spyOn(FullPageScreenshotGatherer.prototype, 'waitForNetworkIdle');
-      try {
-        const runnerResult = await lighthouse(`http://127.0.0.1:${localPort}/`, {
-          onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent', 'image-alt'],
-          screenEmulation: {mobile: true, width: 600, height: 900, deviceScaleFactor: 1.75},
-        }, undefined, page);
-        if (!runnerResult) throw new Error('no runner result');
+      }, async url => {
+        const waitSpy = jestMock.spyOn(FullPageScreenshotGatherer.prototype, 'waitForNetworkIdle');
+        try {
+          const runnerResult = await lighthouse(url, {
+            onlyAudits: ['largest-contentful-paint-element', 'aria-required-parent', 'image-alt'],
+            screenEmulation: {mobile: true, width: 600, height: 900, deviceScaleFactor: 1.75},
+          }, undefined, page);
+          if (!runnerResult) throw new Error('no runner result');
 
-        expect(waitSpy).not.toHaveBeenCalled();
-        await verifyNodeRectsAlignWithImage(runnerResult.lhr, [
-          {id: 'el-1-red', top: 10, bottom: 20, left: 20, right: 180},
-          {id: 'el-2-green', top: 60, bottom: 110, left: 50, right: 100},
-        ]);
-      } finally {
-        waitSpy.mockRestore();
-        const closePromise = new Promise(resolve => localServer.close(() => resolve(undefined)));
-        localServer.closeAllConnections();
-        await closePromise;
-      }
+          expect(waitSpy).not.toHaveBeenCalled();
+          await verifyNodeRectsAlignWithImage(runnerResult.lhr, [
+            {id: 'el-1-red', top: 10, bottom: 20, left: 20, right: 180},
+            {id: 'el-2-green', top: 60, bottom: 110, left: 50, right: 100},
+          ]);
+        } finally {
+          waitSpy.mockRestore();
+        }
+      });
     });
 
     it('falls back to waitForNetworkIdle when DPR normalization triggers a fetch', async () => {
       const makeSvg = (/** @type {string} */ color) =>
         `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">` +
         `<rect width="100" height="100" fill="${color}"/></svg>`;
-      const localServer = http.createServer((req, res) => {
+      await withLocalServer((req, res) => {
         if (req.url === '/img-2x.svg') {
           res.writeHead(200, {'Content-Type': 'image/svg+xml'});
           res.end(makeSvg('#8a4343'));
@@ -775,46 +783,42 @@ describe('FullPageScreenshot gatherer', () => {
             }
             requestAnimationFrame(checkDpr);
           </script>`);
-      });
-      await new Promise(resolve => localServer.listen(0, '127.0.0.1', () => resolve(undefined)));
-      const localPort = /** @type {import('node:net').AddressInfo} */ (localServer.address()).port;
-      const waitSpy = jestMock.spyOn(FullPageScreenshotGatherer.prototype, 'waitForNetworkIdle');
-      try {
-        const runnerResult = await lighthouse(`http://127.0.0.1:${localPort}/`, {
-          onlyAudits: ['largest-contentful-paint-element'],
-          screenEmulation: {mobile: true, width: 400, height: 400, deviceScaleFactor: 2},
-        }, undefined, page);
-        if (!runnerResult?.lhr.fullPageScreenshot) throw new Error('no screenshot');
+      }, async url => {
+        const waitSpy = jestMock.spyOn(FullPageScreenshotGatherer.prototype, 'waitForNetworkIdle');
+        try {
+          const runnerResult = await lighthouse(url, {
+            onlyAudits: ['largest-contentful-paint-element'],
+            screenEmulation: {mobile: true, width: 400, height: 400, deviceScaleFactor: 2},
+          }, undefined, page);
+          if (!runnerResult?.lhr.fullPageScreenshot) throw new Error('no screenshot');
 
-        expect(waitSpy).toHaveBeenCalledTimes(1);
+          expect(waitSpy).toHaveBeenCalledTimes(1);
 
-        // Verify the captured screenshot actually contains the delayed green 1x image (#427f36),
-        // not the initial red 2x image (#8a4343).
-        const dataUrl = runnerResult.lhr.fullPageScreenshot.screenshot.data;
-        const [r, g, b] = await page.evaluate(async url => {
-          const img = await new Promise((resolve, reject) => {
+          // Verify the captured screenshot actually contains the delayed green 1x image (#427f36),
+          // not the initial red 2x image (#8a4343).
+          const dataUrl = runnerResult.lhr.fullPageScreenshot.screenshot.data;
+          const [r, g, b] = await page.evaluate(async url => {
+            const img = await new Promise((resolve, reject) => {
+              // eslint-disable-next-line no-undef
+              const el = new Image();
+              el.onload = () => resolve(el);
+              el.onerror = reject;
+              el.src = url;
+            });
             // eslint-disable-next-line no-undef
-            const el = new Image();
-            el.onload = () => resolve(el);
-            el.onerror = reject;
-            el.src = url;
-          });
-          // eslint-disable-next-line no-undef
-          const canvas = document.createElement('canvas');
-          canvas.width = img.width;
-          canvas.height = img.height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0);
-          return Array.from(ctx.getImageData(50, 50, 1, 1).data);
-        }, dataUrl);
-        expect(g).toBeGreaterThan(r + 30);
-        expect(g).toBeGreaterThan(b + 30);
-      } finally {
-        waitSpy.mockRestore();
-        const closePromise = new Promise(resolve => localServer.close(() => resolve(undefined)));
-        localServer.closeAllConnections();
-        await closePromise;
-      }
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            return Array.from(ctx.getImageData(50, 50, 1, 1).data);
+          }, dataUrl);
+          expect(g).toBeGreaterThan(r + 30);
+          expect(g).toBeGreaterThan(b + 30);
+        } finally {
+          waitSpy.mockRestore();
+        }
+      });
     });
   });
 });
