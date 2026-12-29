@@ -238,6 +238,10 @@ function computeBenchmarkIndex() {
     }
 
     const durationInSeconds = (performance.now() - start) / 1000;
+    const idx = iterations % arrA.length;
+    if (arrA[idx] === -1 || arrB[idx] === -1) {
+      throw new Error('will never happen, but prevents compiler optimizations');
+    }
     return Math.round(iterations / 10 / durationInSeconds);
   }
 
