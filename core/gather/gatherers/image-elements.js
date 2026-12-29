@@ -17,10 +17,9 @@ import {pageFunctions} from '../../lib/page-functions.js';
 
 // Don't do more than 5s of this expensive devtools protocol work. See #11289
 const GATHERING_BUDGET_MS = 5000;
-const EXTRA_DETAILS_CHUNK_SIZE = 16;
 // 250ms should be enough for images that are already cached.
 const NATURAL_SIZE_TIMEOUT_MS = 250;
-const NATURAL_SIZE_BATCH_SIZE = EXTRA_DETAILS_CHUNK_SIZE;
+const NATURAL_SIZE_BATCH_SIZE = 16;
 // Keep at least 1000ms headroom above NATURAL_SIZE_TIMEOUT_MS so Node's PROTOCOL_TIMEOUT
 // doesn't beat the in-page timer under Chrome's 1000ms background-tab timer clamp.
 const MIN_NATURAL_SIZE_PROTOCOL_TIMEOUT_MS = 1250;
@@ -238,38 +237,21 @@ class ImageElements extends BaseGatherer {
     supportedModes: ['snapshot', 'timespan', 'navigation'],
   };
 
-  constructor() {
-    super();
-    /** @type {Map<string, {naturalWidth: number, naturalHeight: number}>} */
-    this._naturalSizeCache = new Map();
-  }
-
   /**
-   * Resolves natural dimensions for `elements` in parallel batches, deduplicating URLs and
-   * reusing `_naturalSizeCache`. Returns any elements skipped because the budget was exceeded.
+   * Resolves natural dimensions for `elements` in parallel batches, deduplicating URLs.
+   * Returns any elements skipped because the budget was exceeded.
    * @param {LH.Gatherer.Driver} driver
    * @param {LH.Artifacts.ImageElement[]} elements
-   * @param {{isBudgetExceeded?: () => boolean, deadline?: number, attemptedUrls?: Set<string>}=} options
+   * @param {{deadline?: number}=} options
    * @return {Promise<LH.Artifacts.ImageElement[]>}
    */
   async fetchElementsWithSizeInformation(driver, elements, options = {}) {
-    const {isBudgetExceeded, deadline, attemptedUrls} = options;
+    const {deadline} = options;
     /** @type {Map<string, LH.Artifacts.ImageElement[]>} */
     const elementsByUrl = new Map();
     for (const element of elements) {
       const url = element.src;
       if (!url) continue;
-
-      const cachedSize = this._naturalSizeCache.get(url);
-      if (cachedSize) {
-        element.naturalDimensions = {
-          width: cachedSize.naturalWidth,
-          height: cachedSize.naturalHeight,
-        };
-        continue;
-      }
-
-      if (attemptedUrls?.has(url)) continue;
 
       let group = elementsByUrl.get(url);
       if (!group) {
@@ -284,10 +266,7 @@ class ImageElements extends BaseGatherer {
     const skippedElements = [];
 
     for (let i = 0; i < urls.length; i += NATURAL_SIZE_BATCH_SIZE) {
-      if (
-        isBudgetExceeded?.() ||
-        (deadline !== undefined && deadline - Date.now() < NATURAL_SIZE_TIMEOUT_MS)
-      ) {
+      if (deadline !== undefined && deadline - Date.now() < NATURAL_SIZE_TIMEOUT_MS) {
         for (let j = i; j < urls.length; j++) {
           for (const element of elementsByUrl.get(urls[j]) || []) {
             skippedElements.push(element);
@@ -313,10 +292,8 @@ class ImageElements extends BaseGatherer {
         });
         for (let j = 0; j < batchUrls.length; j++) {
           const url = batchUrls[j];
-          attemptedUrls?.add(url);
           const size = sizes?.[j];
           if (!size) continue;
-          this._naturalSizeCache.set(url, size);
           for (const element of elementsByUrl.get(url) || []) {
             element.naturalDimensions = {
               width: size.naturalWidth,
@@ -327,11 +304,6 @@ class ImageElements extends BaseGatherer {
       } catch (err) {
         if (err?.code === 'TARGET_CRASHED') {
           throw err;
-        }
-        if (err?.code !== 'PROTOCOL_TIMEOUT') {
-          for (const url of batchUrls) {
-            attemptedUrls?.add(url);
-          }
         }
         // determineNaturalSizes fails on protocol/eval errors, which we treat as non-visible
       }
@@ -347,39 +319,15 @@ class ImageElements extends BaseGatherer {
   async collectExtraDetails(driver, elements) {
     // Don't do more than 5s of this expensive devtools protocol work. See #11289
     const deadline = Date.now() + GATHERING_BUDGET_MS;
-    const isBudgetExceeded = () => Date.now() >= deadline;
-    /** @type {Set<LH.Artifacts.ImageElement>} */
-    const skippedElements = new Set();
-    /** @type {Set<string>} */
-    const attemptedUrls = new Set();
-
     const naturalSizeElements = elements.filter(needsNaturalSize);
+    const skippedElements = await this.fetchElementsWithSizeInformation(
+      driver,
+      naturalSizeElements,
+      {deadline}
+    );
 
-    // Process in priority-ordered chunks so the largest images are inspected first.
-    for (
-      let chunkStart = 0;
-      chunkStart < naturalSizeElements.length;
-      chunkStart += EXTRA_DETAILS_CHUNK_SIZE
-    ) {
-      if (isBudgetExceeded()) {
-        for (let i = chunkStart; i < naturalSizeElements.length; i++) {
-          skippedElements.add(naturalSizeElements[i]);
-        }
-        break;
-      }
-
-      const skippedSizeElements = await this.fetchElementsWithSizeInformation(
-        driver,
-        naturalSizeElements.slice(chunkStart, chunkStart + EXTRA_DETAILS_CHUNK_SIZE),
-        {isBudgetExceeded, deadline, attemptedUrls}
-      );
-      for (const element of skippedSizeElements || []) {
-        skippedElements.add(element);
-      }
-    }
-
-    if (skippedElements.size > 0) {
-      log.warn('ImageElements', `Reached gathering budget of 5s. Skipped extra details for ${skippedElements.size}/${elements.length}`); // eslint-disable-line max-len
+    if (skippedElements.length > 0) {
+      log.warn('ImageElements', `Reached gathering budget of 5s. Skipped extra details for ${skippedElements.length}/${elements.length}`); // eslint-disable-line max-len
     }
   }
 
@@ -409,11 +357,7 @@ class ImageElements extends BaseGatherer {
     // Our best approximation of impact without network records is to use pixel area.
     elements.sort((a, b) => getPixelArea(b) - getPixelArea(a));
 
-    try {
-      await this.collectExtraDetails(context.driver, elements);
-    } finally {
-      this._naturalSizeCache.clear();
-    }
+    await this.collectExtraDetails(context.driver, elements);
 
     return elements;
   }
