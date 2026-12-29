@@ -309,8 +309,10 @@ function getNodeSelector(element) {
    */
   function getSelectorPart(element) {
     let part = element.tagName.toLowerCase();
-    if (element.id) {
-      part += '#' + element.id;
+    // Use the attribute: `form.id` returns a control of the form if its name is "id".
+    const id = element.getAttribute('id');
+    if (id) {
+      part += '#' + id;
     } else if (element.classList.length > 0) {
       part += '.' + element.classList[0];
     }

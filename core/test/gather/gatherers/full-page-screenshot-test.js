@@ -665,6 +665,35 @@ describe('FullPageScreenshot gatherer', () => {
       await verifyNodeRectsAlignWithImage(runnerResult.lhr, []);
     });
 
+    it('works if a form has a control named "id"', async () => {
+      const localServer = http.createServer((req, res) => {
+        res.writeHead(200, {'Content-Type': 'text/html'});
+        res.end(`<!doctype html>
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <form id="product-form">Product <input type="hidden" name="id"></form>
+          <script>
+            // React stores an object with a circular reference on every element, too.
+            const input = document.querySelector('input');
+            input.__reactFiber = {stateNode: input};
+          </script>`);
+      });
+      await new Promise(resolve => localServer.listen(0, '127.0.0.1', () => resolve(undefined)));
+      const localPort = /** @type {import('node:net').AddressInfo} */ (localServer.address()).port;
+      try {
+        const runnerResult = await lighthouse(`http://127.0.0.1:${localPort}/`, {
+          onlyAudits: ['lcp-breakdown-insight'],
+        }, undefined, page);
+        if (!runnerResult?.lhr.fullPageScreenshot) throw new Error('no screenshot');
+
+        const nodes = Object.values(runnerResult.lhr.fullPageScreenshot.nodes);
+        expect(nodes.map(node => node.id)).toContain('product-form');
+      } finally {
+        const closePromise = new Promise(resolve => localServer.close(() => resolve(undefined)));
+        localServer.closeAllConnections();
+        await closePromise;
+      }
+    });
+
     it('skips waitForNetworkIdle on a single-viewport (100vh) page', async () => {
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50">' +
         '<rect width="50" height="50" fill="#427f36"/></svg>';
