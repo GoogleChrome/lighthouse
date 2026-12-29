@@ -602,4 +602,40 @@ describe('AgentResourceDiscovery Gatherer', () => {
     expect(artifact.content).toBeNull();
     expect(artifact.errorMessage).toEqual('Connection refused');
   });
+
+  it('prefers a non-CSP server error probe over a CSP-blocked well-known probe', async () => {
+    const context = /** @type {LH.Gatherer.Context<'RobotsTxt'>} */ (/** @type {unknown} */ ({
+      gatherMode: 'navigation',
+      baseArtifacts: {
+        URL: {finalDisplayedUrl: pageUrl},
+      },
+      dependencies: {
+        RobotsTxt: {status: 404, content: null},
+      },
+      driver: {
+        executionContext: {
+          evaluate: () => Promise.resolve({ard: null, aiCatalog: null}),
+        },
+        networkMonitor: {
+          getRawRecords: () => [],
+        },
+        fetcher: {
+          fetchResource: (/** @type {string} */ targetUrl) => {
+            if (targetUrl === aiCatalogWellKnown) {
+              return Promise.reject(
+                new Error('Protocol error (Network.loadNetworkResource): CSP violation')
+              );
+            }
+            return Promise.resolve({status: 500, content: null, headers: null});
+          },
+        },
+      },
+    }));
+
+    const artifact = await new AgentResourceDiscovery().getArtifact(context);
+
+    expect(artifact.catalogUrl).toEqual(wellKnown);
+    expect(artifact.status).toEqual(500);
+    expect(artifact.errorMessage).toBeUndefined();
+  });
 });

@@ -14,6 +14,17 @@ import * as LH from '../../types/lh.js';
 
 class Fetcher {
   /**
+   * Returns true if an error message from `Network.loadNetworkResource` indicates
+   * the fetch was blocked by the page's Content Security Policy.
+   *
+   * @param {string|undefined} errorMessage
+   * @return {boolean}
+   */
+  static isCspViolationError(errorMessage) {
+    return Boolean(errorMessage && /CSP violation/i.test(errorMessage));
+  }
+
+  /**
    * @param {LH.Gatherer.ProtocolSession} session
    */
   constructor(session) {

@@ -12,6 +12,7 @@
  */
 
 import {Audit} from '../audit.js';
+import {Fetcher} from '../../gather/fetcher.js';
 import * as i18n from '../../lib/i18n/i18n.js';
 
 const HTTP_CLIENT_ERROR_CODE_LOW = 400;
@@ -228,6 +229,13 @@ class RobotsTxt extends Audit {
     }
 
     if (errorMessage) {
+      if (Fetcher.isCspViolationError(errorMessage)) {
+        return {
+          score: 1,
+          notApplicable: true,
+          explanation: str_(UIStrings.explanationWithError, {error: errorMessage}),
+        };
+      }
       return {
         score: 0,
         explanation: str_(UIStrings.explanationWithError, {error: errorMessage}),

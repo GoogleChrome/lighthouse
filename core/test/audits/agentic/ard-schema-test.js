@@ -283,4 +283,83 @@ describe('ARD Schema Audit', () => {
       'ARD consumers read both, so serve the same manifest at both paths.'
     );
   });
+
+  it('is not applicable when manifest fetch is blocked by CSP', () => {
+    const artifacts = createArtifacts(0, null, {
+      status: null,
+      headers: null,
+      catalogUrl: WELL_KNOWN,
+      discoverySource: 'wellKnown',
+      discoverySignals: emptySignals(),
+      errorMessage: 'Protocol error (Network.loadNetworkResource): CSP violation',
+    });
+
+    const result = ArdSchema.audit(artifacts);
+    expect(result.score).toEqual(1);
+    expect(result.notApplicable).toEqual(true);
+    expect(result.explanation).toBeDisplayString(
+      'ARD manifest could not be loaded for schema validation.'
+    );
+  });
+
+  it('ignores CSP-blocked advertised sources when a fallback manifest loads', () => {
+    const blockedUrl = 'https://cdn.example.com/ard.json';
+    const artifacts = createArtifacts(200, {specVersion: '1.0', entries: [validEntry]}, {
+      catalogUrl: WELL_KNOWN,
+      discoverySource: 'wellKnown',
+      failedSources: [{
+        source: 'htmlLink',
+        url: blockedUrl,
+        status: null,
+        errorMessage: 'Protocol error (Network.loadNetworkResource): CSP violation',
+      }],
+    }, {robotsTxtAgentmap: null, htmlLink: blockedUrl});
+
+    const result = ArdSchema.audit(artifacts);
+    expect(result.score).toEqual(1);
+    expect(result.details).toBeUndefined();
+  });
+
+  it('reports non-CSP advertised failures alongside a CSP-blocked source', () => {
+    const blockedUrl = 'https://cdn.example.com/ard.json';
+    const brokenUrl = 'https://example.com/missing-ard.json';
+    const cspError = 'Protocol error (Network.loadNetworkResource): CSP violation';
+
+    // CSP-blocked source first, non-CSP failure second.
+    const cspFirst = createArtifacts(0, null, {
+      status: null,
+      headers: null,
+      catalogUrl: blockedUrl,
+      discoverySource: 'aiCatalogHtmlLink',
+      errorMessage: cspError,
+      failedSources: [
+        {source: 'aiCatalogHtmlLink', url: blockedUrl, status: null, errorMessage: cspError},
+        {source: 'htmlLink', url: brokenUrl, status: 404},
+      ],
+    }, {robotsTxtAgentmap: null, aiCatalogHtmlLink: blockedUrl, htmlLink: brokenUrl});
+
+    const cspFirstResult = ArdSchema.audit(cspFirst);
+    expect(cspFirstResult.score).toEqual(0);
+    expect(cspFirstResult.notApplicable).toBeUndefined();
+    expect(cspFirstResult.details.items).toHaveLength(1);
+    expect(cspFirstResult.details.items[0].element).toEqual(brokenUrl);
+
+    // Non-CSP failure first, CSP-blocked source second.
+    const brokenFirst = createArtifacts(404, null, {
+      status: 404,
+      headers: null,
+      catalogUrl: brokenUrl,
+      discoverySource: 'aiCatalogHtmlLink',
+      failedSources: [
+        {source: 'aiCatalogHtmlLink', url: brokenUrl, status: 404},
+        {source: 'htmlLink', url: blockedUrl, status: null, errorMessage: cspError},
+      ],
+    }, {robotsTxtAgentmap: null, aiCatalogHtmlLink: brokenUrl, htmlLink: blockedUrl});
+
+    const brokenFirstResult = ArdSchema.audit(brokenFirst);
+    expect(brokenFirstResult.score).toEqual(0);
+    expect(brokenFirstResult.notApplicable).toBeUndefined();
+    expect(brokenFirstResult.details.items).toHaveLength(1);
+    expect(brokenFirstResult.details.items[0].element).toEqual(brokenUrl);
+  });
 });
