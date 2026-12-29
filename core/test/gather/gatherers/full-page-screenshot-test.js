@@ -371,7 +371,6 @@ describe('FullPageScreenshot gatherer', () => {
       browser = await puppeteer.launch({
         headless: true,
         executablePath: getChromePath(),
-        ignoreDefaultArgs: ['--enable-automation'],
       });
 
       server = new Server(port);

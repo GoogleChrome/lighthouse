@@ -33,7 +33,6 @@ export async function updateTestFixture(collectMeta) {
   const browser = await puppeteer.launch({
     headless: 'new',
     executablePath: getChromePath(),
-    ignoreDefaultArgs: ['--enable-automation'],
   });
   const server = new Server(0);
   const dir = `${LH_ROOT}/core/test/fixtures/artifacts/${collectMeta.name}`;
