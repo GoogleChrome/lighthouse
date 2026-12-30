@@ -83,6 +83,20 @@ describe('SEO: link text audit', () => {
     assert.deepEqual(auditResult.details.items.map(item => item.text), texts);
   });
 
+  it('matches link text with decomposed characters', () => {
+    const href = 'https://example.com/otherpage.html';
+    const texts = ['Aqui\u0301', 'click aqui\u0301'];
+    const auditResult = LinkTextAudit.audit({
+      URL: {finalDisplayedUrl: 'https://example.com/page.html'},
+      AnchorElements: [
+        ...texts.map(text => ({href, text, rel: '', textLang: 'es'})),
+        {href, text: 'informacio\u0301n legal', rel: '', textLang: 'es'},
+      ],
+    });
+    assert.equal(auditResult.score, 0);
+    assert.deepEqual(auditResult.details.items.map(item => item.text), texts);
+  });
+
   it('considers all non descriptive link texts with unknown language', () => {
     const artifacts = {
       URL: {

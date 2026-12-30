@@ -207,7 +207,7 @@ class LinkText extends Audit {
             return true;
           }
 
-          const searchTerm = trimmedText.toLowerCase().replace(/\s+/g, ' ');
+          const searchTerm = trimmedText.toLowerCase().normalize('NFC').replace(/\s+/g, ' ');
           // Use language if detected, otherwise look at everything.
           if (link.textLang) {
             // Language tags are case-insensitive, e.g. `EN` and `en-US` are both English.
