@@ -172,6 +172,57 @@ describe('saveResults', () => {
       fs.rmSync(baseDir, {recursive: true, force: true});
     }
   });
+
+  describe('with a file outputPath and multiple output types', () => {
+    const outDir = path.join(LH_ROOT, '.tmp', 'cli-run-output-path-test');
+
+    beforeEach(() => {
+      fs.mkdirSync(outDir, {recursive: true});
+    });
+
+    afterEach(() => {
+      fs.rmSync(outDir, {recursive: true, force: true});
+    });
+
+    /**
+     * @param {string} filename
+     */
+    async function saveJsonAndHtml(filename) {
+      /** @type {LH.RunnerResult} */
+      const mockRunnerResult = {
+        lhr: readJson('../../../core/test/results/sample_v2.json', import.meta),
+        // @ts-expect-error - empty artifacts for test
+        artifacts: {},
+        report: ['{"mock": true}', '<!doctype html>'],
+      };
+      const outputPath = path.join(outDir, filename);
+      const flags = getFlags(
+        `https://example.com/ --output=json --output=html --output-path=${outputPath}`);
+      await run.saveResults(mockRunnerResult, flags);
+    }
+
+    it('replaces a report extension', async () => {
+      await saveJsonAndHtml('myfile.json');
+      assert.deepStrictEqual(fs.readdirSync(outDir).sort(), [
+        'myfile.report.html',
+        'myfile.report.json',
+      ]);
+    });
+
+    it('keeps the part after the last dot if it is not a report extension', async () => {
+      await saveJsonAndHtml('example.com');
+      await saveJsonAndHtml('example.org');
+      await saveJsonAndHtml('site-v1.10');
+      assert.deepStrictEqual(fs.readdirSync(outDir).sort(), [
+        'example.com.report.html',
+        'example.com.report.json',
+        'example.org.report.html',
+        'example.org.report.json',
+        'site-v1.10.report.html',
+        'site-v1.10.report.json',
+      ]);
+    });
+  });
 });
 
 describe('batch runLighthouse', () => {
