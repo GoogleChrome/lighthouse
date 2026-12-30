@@ -269,11 +269,12 @@ class UserFlow {
   }
 
   /**
+   * @param {Exclude<LH.OutputMode, 'csv'>} [format]
    * @return {Promise<string>}
    */
-  async generateReport() {
+  async generateReport(format = 'html') {
     const flowResult = await this.createFlowResult();
-    return ReportGenerator.generateFlowReportHtml(flowResult);
+    return /** @type {string} */ (ReportGenerator.generateReport(flowResult, format));
   }
 
   /**
