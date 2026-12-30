@@ -317,6 +317,52 @@ describe('constructResults', () => {
         .toBeDisplayString('No frame control policy found');
   });
 
+  it('fails when frame-ancestors allows every site', () => {
+    const permissiveSources = [
+      '*',
+      '*:*',
+      'https:',
+      'http: https:',
+      `'self' https://*`,
+      'https://*:*',
+      'https://*/',
+      'http://*:*/',
+    ];
+    for (const sources of permissiveSources) {
+      const {score, results} =
+          ClickjackingMitigation.constructResults([`frame-ancestors ${sources}`], []);
+      expect(score).toEqual(0);
+      expect(results[0].description)
+          .toBeDisplayString('No frame control policy found');
+    }
+  });
+
+  it('passes when frame-ancestors only allows some sites', () => {
+    const restrictiveSources = [
+      `'self'`,
+      '',
+      '*.example.com',
+      'https://*.example.com',
+      'https://*:8443',
+      'https://*/allowed/',
+    ];
+    for (const sources of restrictiveSources) {
+      const {score} = ClickjackingMitigation.constructResults([`frame-ancestors ${sources}`], []);
+      expect(score).toEqual(1);
+    }
+  });
+
+  it('passes when one of several CSPs restricts frame-ancestors', () => {
+    const {score} = ClickjackingMitigation.constructResults(
+        ['frame-ancestors *', `frame-ancestors 'self'`], []);
+    expect(score).toEqual(1);
+  });
+
+  it('ignores XFO when there is a frame-ancestors directive', () => {
+    const {score} = ClickjackingMitigation.constructResults(['frame-ancestors *'], ['deny']);
+    expect(score).toEqual(0);
+  });
+
   it('returns single item for no XFO and no CSP', () => {
     const {score, results} = ClickjackingMitigation.constructResults(``, []);
     expect(score).toEqual(0);

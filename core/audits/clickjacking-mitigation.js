@@ -22,6 +22,9 @@ const UIStrings = {
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
 
+/** Matches the CSP sources that every site matches, such as `*`, `https:`, `https://*`, and `https://*:*`. */
+const ANY_SITE_REGEX = /^((https?:\/\/)?\*(:\*)?\/?|https?:)$/i;
+
 class ClickjackingMitigation extends Audit {
   /**
    * @return {LH.Audit.Meta}
@@ -87,17 +90,25 @@ class ClickjackingMitigation extends Audit {
     const allowedDirectives = ['deny', 'sameorigin'];
 
     // Check for a frame-ancestors directive in CSP. Directive names are case-insensitive.
+    let hasFrameAncestors = false;
     for (const cspHeader of cspHeaders) {
-      if (parseCsp(cspHeader).directives['frame-ancestors'] !== undefined) {
-        // Pass the audit if frame-ancestors is present.
+      const sources = parseCsp(cspHeader).directives['frame-ancestors'];
+      if (sources === undefined) continue;
+
+      hasFrameAncestors = true;
+      if (!sources.some(source => ANY_SITE_REGEX.test(source))) {
+        // Pass the audit if frame-ancestors keeps some sites out.
         return {score: 1, results: []};
       }
     }
 
-    for (const actualDirective of xfoHeaders) {
-      if (allowedDirectives.includes(actualDirective)) {
-        // DENY or SAMEORIGIN are present.
-        return {score: 1, results: []};
+    // Browsers ignore XFO if there is a frame-ancestors directive.
+    if (!hasFrameAncestors) {
+      for (const actualDirective of xfoHeaders) {
+        if (allowedDirectives.includes(actualDirective)) {
+          // DENY or SAMEORIGIN are present.
+          return {score: 1, results: []};
+        }
       }
     }
 
