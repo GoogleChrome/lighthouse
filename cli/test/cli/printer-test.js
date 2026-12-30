@@ -8,6 +8,8 @@ import assert from 'assert/strict';
 import fs from 'fs';
 import path from 'path';
 
+import * as jestMock from 'jest-mock';
+
 import {readJson} from '../../../core/test/test-utils.js';
 import * as Printer from '../../printer.js';
 
@@ -22,6 +24,26 @@ describe('Printer', () => {
   it('rejects invalid output paths', () => {
     const path = /** @type {any} */ (undefined);
     assert.notEqual(Printer.checkOutputPath(path), path);
+  });
+
+  it('waits for stdout to finish writing before resolving', async () => {
+    let finished = false;
+    const write = jestMock.spyOn(process.stdout, 'write').mockImplementation((...args) => {
+      const callback = args.at(-1);
+      setImmediate(() => {
+        finished = true;
+        if (typeof callback === 'function') callback();
+      });
+      return false;
+    });
+
+    try {
+      await Printer.write('{}', 'json', 'stdout');
+      assert.equal(finished, true);
+      assert.equal(write.mock.calls[0][0], '{}\n');
+    } finally {
+      write.mockRestore();
+    }
   });
 
   it('writes file for results', () => {
