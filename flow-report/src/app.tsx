@@ -52,7 +52,15 @@ export const App: FunctionComponent<{
   flowResult: LH.FlowResult,
   options?: LH.FlowReportOptions
 }> = ({flowResult, options}) => {
-  const [collapsed, setCollapsed] = useState(false);
+  // The sidebar needs 320px and the report needs at least 360px.
+  const narrow = useMemo(() => window.matchMedia('(max-width: 679px)'), []);
+  const [collapsed, setCollapsed] = useState(narrow.matches);
+  useLayoutEffect(() => {
+    const onChange = () => setCollapsed(narrow.matches);
+    narrow.addEventListener('change', onChange);
+    return () => narrow.removeEventListener('change', onChange);
+  }, [narrow]);
+
   const optionsValue = useMemo(() => options || {}, [options]);
   return (
     <OptionsContext.Provider value={optionsValue}>
@@ -61,7 +69,9 @@ export const App: FunctionComponent<{
           <Styles/>
           <div className={classNames('App', {'App--collapsed': collapsed})} data-testid="App">
             <Topbar onMenuClick={() => setCollapsed(c => !c)} />
-            <Sidebar/>
+            <Sidebar onNavigate={() => {
+              if (narrow.matches) setCollapsed(true);
+            }}/>
             <Content/>
           </div>
         </I18nProvider>

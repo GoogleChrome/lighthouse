@@ -32,6 +32,9 @@ const rootHooks = {
     // Functions not implemented in JSDOM.
     window.Element.prototype.scrollIntoView = jestMock.fn();
     global.self.matchMedia = jestMock.fn<any>(() => ({
+      matches: false,
+      addEventListener: jestMock.fn(),
+      removeEventListener: jestMock.fn(),
       addListener: jestMock.fn(),
     }));
 

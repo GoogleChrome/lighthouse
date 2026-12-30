@@ -82,11 +82,13 @@ const SidebarHeader: FunctionComponent<{title: string, date: string}> = ({title,
   );
 };
 
-const Sidebar: FunctionComponent = () => {
+const Sidebar: FunctionComponent<{onNavigate?: () => void}> = ({onNavigate}) => {
   const flowResult = useFlowResult();
   const firstLhr = flowResult.steps[0].lhr;
   return (
-    <div className="Sidebar">
+    <div className="Sidebar" onClick={event => {
+      if (event.target instanceof window.Element && event.target.closest('a')) onNavigate?.();
+    }}>
       <SidebarHeader title={flowResult.name} date={firstLhr.fetchTime}/>
       <Separator/>
       <SidebarSummary/>
