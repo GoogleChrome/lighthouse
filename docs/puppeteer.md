@@ -1,5 +1,7 @@
 # Using Puppeteer with Lighthouse
 
+> **Note:** For automating interactions, multi-step journeys, or timespan and snapshot audits, use [Lighthouse User Flows](./user-flows.md). It is built on top of Puppeteer and is the recommended approach for most workflows beyond a single page load.
+
 ## Recipes
 
 ### [Using Puppeteer for authenticated pages](./recipes/auth/README.md)
