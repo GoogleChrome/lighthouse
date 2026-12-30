@@ -3701,6 +3701,13 @@
       "score": null,
       "scoreDisplayMode": "notApplicable"
     },
+    "summary-name": {
+      "id": "summary-name",
+      "title": "`<summary>` elements have discernible text",
+      "description": "When a `<summary>` element doesn't have discernible text, screen readers cannot announce its purpose to users who rely on assistive technology. [Learn more about `<summary>` elements](https://dequeuniversity.com/rules/axe/4.14/summary-name).",
+      "score": null,
+      "scoreDisplayMode": "notApplicable"
+    },
     "tabindex": {
       "id": "tabindex",
       "title": "No element has a `[tabindex]` value greater than 0",
@@ -6779,6 +6786,11 @@
           "group": "a11y-names-labels"
         },
         {
+          "id": "summary-name",
+          "weight": 0,
+          "group": "a11y-names-labels"
+        },
+        {
           "id": "tabindex",
           "weight": 0,
           "group": "a11y-navigation"
@@ -9760,6 +9772,12 @@
       },
       {
         "startTime": 0,
+        "name": "lh:audit:summary-name",
+        "duration": 100,
+        "entryType": "measure"
+      },
+      {
+        "startTime": 0,
         "name": "lh:audit:tabindex",
         "duration": 100,
         "entryType": "measure"
@@ -11126,6 +11144,12 @@
       ],
       "core/audits/accessibility/skip-link.js | description": [
         "audits[skip-link].description"
+      ],
+      "core/audits/accessibility/summary-name.js | title": [
+        "audits[summary-name].title"
+      ],
+      "core/audits/accessibility/summary-name.js | description": [
+        "audits[summary-name].description"
       ],
       "core/audits/accessibility/tabindex.js | title": [
         "audits.tabindex.title"
