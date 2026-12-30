@@ -45,6 +45,24 @@ describe('Lighthouse Flow Report', () => {
     });
   });
 
+  it('leaves room for the report on narrow screens', async () => {
+    const mobile = await browser.newPage();
+    try {
+      await mobile.setViewport({width: 320, height: 800});
+      await mobile.setContent(ReportGenerator.generateFlowReportHtml(flowResult));
+      await mobile.waitForSelector('.SummaryFlowStep__link');
+      expect(await mobile.$eval('.Content', el => el.clientWidth)).toBe(320);
+      expect(await mobile.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+      await mobile.click('.TopbarButton');
+      await mobile.click('.SidebarFlowStep');
+      await mobile.waitForSelector('[data-testid="Report"]');
+      expect(await mobile.$eval('.Content', el => el.clientWidth)).toBe(320);
+    } finally {
+      await mobile.close();
+    }
+  });
+
   describe('Renders the flow report (i18n)', () => {
     before(async () => {
       const html = ReportGenerator.generateFlowReportHtml(swapFlowLocale(flowResult, 'es'));
