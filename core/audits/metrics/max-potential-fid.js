@@ -39,7 +39,7 @@ class MaxPotentialFID extends Audit {
   static get meta() {
     return {
       id: 'max-potential-fid',
-      title: str_(i18n.UIStrings.maxPotentialFIDMetric),
+      title: 'Max Potential First Input Delay',
       description: str_(UIStrings.description),
       scoreDisplayMode: Audit.SCORING_MODES.NUMERIC,
       supportedModes: ['navigation'],

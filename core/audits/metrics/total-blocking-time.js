@@ -24,7 +24,7 @@ class TotalBlockingTime extends Audit {
   static get meta() {
     return {
       id: 'total-blocking-time',
-      title: str_(i18n.UIStrings.totalBlockingTimeMetric),
+      title: 'Total Blocking Time',
       description: str_(UIStrings.description),
       scoreDisplayMode: Audit.SCORING_MODES.NUMERIC,
       requiredArtifacts: ['Trace', 'DevtoolsLog', 'GatherContext', 'URL', 'SourceMaps', 'HostDPR'],

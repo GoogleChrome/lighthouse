@@ -46,6 +46,27 @@ toMatchInlineSnapshot(`"2,9 s"`);
     /* eslint-enable no-irregular-whitespace */
   });
 
+  it('keeps metric names untranslated across locales', () => {
+    const expectedMetricTitles = {
+      'first-contentful-paint': 'First Contentful Paint',
+      'largest-contentful-paint': 'Largest Contentful Paint',
+      'total-blocking-time': 'Total Blocking Time',
+      'cumulative-layout-shift': 'Cumulative Layout Shift',
+      'speed-index': 'Speed Index',
+      'interactive': 'Time to Interactive',
+      'max-potential-fid': 'Max Potential First Input Delay',
+    };
+
+    for (const locale of /** @type {const} */ (['es', 'de'])) {
+      const lhrLocalized = swapLocale(lhr, locale).lhr;
+      for (const [id, title] of Object.entries(expectedMetricTitles)) {
+        expect(lhrLocalized.audits[id].title).toEqual(title);
+      }
+      expect(lhrLocalized.audits['largest-contentful-paint'].description)
+        .not.toEqual(lhr.audits['largest-contentful-paint'].description);
+    }
+  });
+
   it('can roundtrip back to english correctly', () => {
     /** @type {LH.Result} */
     const lhrEn = JSON.parse(JSON.stringify(lhr));

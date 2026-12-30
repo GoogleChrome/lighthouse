@@ -27,7 +27,7 @@ class InteractionToNextPaint extends Audit {
   static get meta() {
     return {
       id: 'interaction-to-next-paint',
-      title: str_(i18n.UIStrings.interactionToNextPaint),
+      title: 'Interaction to Next Paint',
       description: str_(UIStrings.description),
       scoreDisplayMode: Audit.SCORING_MODES.NUMERIC,
       supportedModes: ['timespan'],

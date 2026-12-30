@@ -29,7 +29,7 @@ class CumulativeLayoutShift extends Audit {
   static get meta() {
     return {
       id: 'cumulative-layout-shift',
-      title: str_(i18n.UIStrings.cumulativeLayoutShiftMetric),
+      title: 'Cumulative Layout Shift',
       description: str_(UIStrings.description),
       scoreDisplayMode: Audit.SCORING_MODES.NUMERIC,
       requiredArtifacts: ['Trace'],

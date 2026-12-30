@@ -23,7 +23,7 @@ class LargestContentfulPaint extends Audit {
   static get meta() {
     return {
       id: 'largest-contentful-paint',
-      title: str_(i18n.UIStrings.largestContentfulPaintMetric),
+      title: 'Largest Contentful Paint',
       description: str_(UIStrings.description),
       scoreDisplayMode: Audit.SCORING_MODES.NUMERIC,
       supportedModes: ['navigation'],
