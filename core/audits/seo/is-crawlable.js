@@ -133,10 +133,10 @@ class IsCrawlable extends Audit {
     /** @type {LH.Audit.Details.Table['items']} */
     const blockingDirectives = [];
 
-    // Prefer meta elements specific to a user agent, fallback to generic 'robots' if not present.
-    // https://developers.google.com/search/blog/2007/03/using-robots-meta-tag#directing-a-robots-meta-tag-specifically-at-googlebot
-    let metas = metaElements.filter(meta => userAgent && meta.name === userAgent.toLowerCase());
-    if (!metas.length) metas = metaElements.filter(meta => meta.name === 'robots');
+    // Generic and crawler-specific meta tags apply together.
+    // https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag#combined
+    const metas = metaElements.filter(meta =>
+      meta.name === 'robots' || meta.name === userAgent?.toLowerCase());
     for (const meta of metas) {
       const blockingDirective = IsCrawlable.handleMetaElement(meta);
       if (blockingDirective) blockingDirectives.push(blockingDirective);
