@@ -327,12 +327,19 @@ describe('UrlUtils', () => {
     assert.ok(UrlUtils.isLikeLocalhost(new URL('http://127.255.255.254/').hostname));
     assert.ok(UrlUtils.isLikeLocalhost(new URL('http://[::1]:8080/').hostname));
     assert.ok(UrlUtils.isLikeLocalhost(new URL('http://[0:0:0:0:0:0:0:1]/').hostname));
+    // A trailing dot names the same host, and Chrome treats these as secure contexts.
+    assert.ok(UrlUtils.isLikeLocalhost(new URL('http://localhost./').hostname));
+    assert.ok(UrlUtils.isLikeLocalhost(new URL('http://LOCALHOST.:8080/').hostname));
+    assert.ok(UrlUtils.isLikeLocalhost(new URL('http://dev.localhost./').hostname));
 
     assert.ok(!UrlUtils.isLikeLocalhost(new URL('http://8.8.8.8/').hostname));
     assert.ok(!UrlUtils.isLikeLocalhost(new URL('http://example.com/').hostname));
     assert.ok(!UrlUtils.isLikeLocalhost(new URL('http://127.0.0.1.example.com/').hostname));
     assert.ok(!UrlUtils.isLikeLocalhost(new URL('http://128.0.0.1/').hostname));
     assert.ok(!UrlUtils.isLikeLocalhost(new URL('http://[::2]/').hostname));
+    assert.ok(!UrlUtils.isLikeLocalhost(new URL('http://example.com./').hostname));
+    assert.ok(!UrlUtils.isLikeLocalhost(new URL('http://localhost.com./').hostname));
+    assert.ok(!UrlUtils.isLikeLocalhost(new URL('http://localhost../').hostname));
   });
 
   it('isSecureScheme', () => {
