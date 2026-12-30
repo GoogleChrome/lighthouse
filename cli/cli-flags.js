@@ -398,13 +398,14 @@ function getFlags(manualArgv, options = {}) {
 
 /**
  * Support comma-separated values for some array flags by splitting on any ',' found.
+ * Surrounding whitespace and empty entries are dropped.
  * @param {Array<string>=} strings
  * @return {Array<string>=}
  */
 function splitCommaSeparatedValues(strings) {
   if (!strings) return;
 
-  return strings.flatMap(value => value.split(','));
+  return strings.flatMap(value => value.split(',')).map(value => value.trim()).filter(Boolean);
 }
 
 /**
