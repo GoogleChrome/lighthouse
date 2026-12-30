@@ -107,6 +107,20 @@ describe('Sized images audit', () => {
     expect(result.metricSavings).toEqual({CLS: 0});
   });
 
+  it('passes when an image is a non-network SVG data url with an uppercase mime type', async () => {
+    const result = await runAudit({
+      attributeWidth: '',
+      attributeHeight: '',
+      cssEffectiveRules: {
+        width: null,
+        height: null,
+      },
+      src: 'data:IMAGE/SVG+XML;base64,foo',
+    });
+    expect(result.score).toEqual(1);
+    expect(result.metricSavings).toEqual({CLS: 0});
+  });
+
   describe('has empty width', () => {
     it('fails when an image only has css height', async () => {
       const result = await runAudit({
