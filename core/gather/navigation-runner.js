@@ -290,8 +290,22 @@ async function navigationGather(page, requestor, options = {}) {
     if (!page) {
       const {hostname = DEFAULT_HOSTNAME, port = DEFAULT_PORT} = flags;
       lhBrowser = await puppeteer.connect({browserURL: `http://${hostname}:${port}`, defaultViewport: null});
-      lhPage = await lhBrowser.newPage();
-      page = lhPage;
+      if (flags.reusePage) {
+        const openPages = await lhBrowser.pages();
+        if (openPages.length === 1) {
+          // The existing page belongs to the user, so it is not closed during cleanup.
+          page = openPages[0];
+        } else {
+          log.warn(
+            'navigation-runner',
+            `Found ${openPages.length} open pages; expected 1 for --reuse-page. Opening a new page instead.` // eslint-disable-line max-len
+          );
+        }
+      }
+      if (!page) {
+        lhPage = await lhBrowser.newPage();
+        page = lhPage;
+      }
     }
 
     const driver = new Driver(page);
