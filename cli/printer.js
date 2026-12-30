@@ -44,7 +44,13 @@ function checkOutputPath(path) {
 async function writeToStdout(output) {
   // small delay to avoid race with debug() logs
   await setTimeout(50);
-  process.stdout.write(`${output}\n`);
+  // A runtime error can cause the CLI to exit immediately after saving the report.
+  await new Promise((resolve, reject) => {
+    process.stdout.write(`${output}\n`, err => {
+      if (err) reject(err);
+      else resolve(undefined);
+    });
+  });
 }
 
 /**
