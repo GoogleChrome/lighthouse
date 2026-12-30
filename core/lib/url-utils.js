@@ -205,9 +205,11 @@ class UrlUtils {
    */
   static isLikeLocalhost(hostname) {
     // Any hostname terminating in `.localhost` is considered to be local, and so are the
-    // loopback addresses 127.0.0.0/8 and ::1.
+    // loopback addresses 127.0.0.0/8 and ::1. A trailing dot names the same host, so
+    // `localhost.` and `foo.localhost.` count too.
     // https://w3c.github.io/webappsec-secure-contexts/#is-origin-trustworthy
     // This method doesn't consider domains that resolve to a loopback address.
+    if (hostname.endsWith('.')) hostname = hostname.slice(0, -1);
     return SECURE_LOCALHOST_DOMAINS.includes(hostname) || hostname.endsWith('.localhost') ||
       IPV4_LOOPBACK_REGEX.test(hostname);
   }
