@@ -194,7 +194,8 @@ async function saveResults(runnerResult, flags) {
   } else if (isDirectoryOutput) {
     configuredPath = path.join(flags.outputPath, getLhrFilenamePrefix(lhr));
   } else {
-    configuredPath = flags.outputPath.replace(/\.\w{2,4}$/, '');
+    // Only strip report extensions, so that a name like `example.com` or `site-v1.10` is kept.
+    configuredPath = flags.outputPath.replace(/\.(html|json|csv)$/i, '');
   }
   const resolvedPath = path.resolve(cwd, configuredPath);
 
