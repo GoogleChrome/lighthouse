@@ -41,16 +41,6 @@ class UnsizedImages extends Audit {
   }
 
   /**
-   * An img css size property prevents layout shifts if it is defined, not empty, and not equal to 'auto'.
-   * @param {string | null} property
-   * @return {boolean}
-   */
-  static isCssPropExplicitlySet(property) {
-    if (!property) return false;
-    return !['auto', 'initial', 'unset', 'inherit'].includes(property);
-  }
-
-  /**
    * Images are considered sized if they have defined & valid values.
    * @param {LH.Artifacts.ImageElement} image
    * @return {boolean}
@@ -64,12 +54,11 @@ class UnsizedImages extends Audit {
     const cssWidth = image.cssEffectiveRules.width;
     const cssHeight = image.cssEffectiveRules.height;
     const cssAspectRatio = image.cssEffectiveRules.aspectRatio;
-    const explicitWidth = UnsizedImages.isCssPropExplicitlySet(cssWidth);
+    const explicitWidth = Boolean(cssWidth);
     // Percentage heights (including math functions like calc()) resolve to auto unless the
     // containing block has a definite height.
-    const explicitHeight = UnsizedImages.isCssPropExplicitlySet(cssHeight) &&
-      !cssHeight?.includes('%');
-    const explicitAspectRatio = UnsizedImages.isCssPropExplicitlySet(cssAspectRatio);
+    const explicitHeight = Boolean(cssHeight && !cssHeight.includes('%'));
+    const explicitAspectRatio = Boolean(cssAspectRatio);
     return (explicitWidth && explicitHeight) ||
       (explicitWidth && explicitAspectRatio) ||
       (explicitHeight && explicitAspectRatio);
