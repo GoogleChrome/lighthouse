@@ -67,6 +67,24 @@ describe('SEO: Is page crawlable audit', () => {
     expect(auditResult.warnings).toHaveLength(0);
   });
 
+  it('applies a generic noindex even with a crawler-specific nofollow', async () => {
+    const mainDocumentUrl = 'https://example.com/';
+    const artifacts = {
+      DevtoolsLog: networkRecordsToDevtoolsLog([{url: mainDocumentUrl, responseHeaders: []}]),
+      URL: {mainDocumentUrl},
+      MetaElements: [
+        ...makeMetaElements('noindex'),
+        {name: 'googlebot', content: 'nofollow', node: {}},
+      ],
+      RobotsTxt: {},
+    };
+
+    const result = await IsCrawlableAudit.audit(artifacts, {computedCache: new Map()});
+    assert.equal(result.score, 0);
+    assert.equal(result.details.items.length, 1);
+    expect(result.warnings).toHaveLength(0);
+  });
+
   it('succeeds when there are no blocking directives in the metatag', () => {
     const mainDocumentUrl = 'https://example.com/';
     const mainResource = {
