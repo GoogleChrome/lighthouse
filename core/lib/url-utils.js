@@ -250,9 +250,10 @@ class UrlUtils {
     }
 
     if (url.protocol === 'data:') {
-      const match = url.pathname.match(/^(image\/(png|jpeg|svg\+xml|webp|gif|avif))[;,]/);
+      // MIME types are case-insensitive, e.g. `data:IMAGE/SVG+XML,...` is an SVG image.
+      const match = url.pathname.match(/^(image\/(png|jpeg|svg\+xml|webp|gif|avif))[;,]/i);
       if (!match) return undefined;
-      return match[1];
+      return match[1].toLowerCase();
     }
 
     const match = url.pathname.toLowerCase().match(/\.(png|jpeg|jpg|svg|webp|gif|avif)$/);

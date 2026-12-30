@@ -376,6 +376,16 @@ describe('UrlUtils', () => {
       expect(UrlUtils.guessMimeType('data:text/plain,image/png;base64,DATA')).toEqual(undefined);
     });
 
+    it('reads the data URI mime type case-insensitively', () => {
+      expect(UrlUtils.guessMimeType('data:IMAGE/PNG;DATA')).toEqual('image/png');
+      expect(UrlUtils.guessMimeType('data:Image/Jpeg;DATA')).toEqual('image/jpeg');
+      expect(UrlUtils.guessMimeType('data:IMAGE/SVG+XML,DATA')).toEqual('image/svg+xml');
+      expect(UrlUtils.guessMimeType('data:image/SVG+xml;charset=utf-8,DATA'))
+        .toEqual('image/svg+xml');
+      expect(UrlUtils.guessMimeType('data:TEXT/HTML;DATA')).toEqual(undefined);
+      expect(UrlUtils.guessMimeType('data:IMAGE/JPG;DATA')).toEqual(undefined);
+    });
+
     it('uses path extension for normal files', () => {
       expect(UrlUtils.guessMimeType('https://example.com/img.png')).toEqual('image/png');
       expect(UrlUtils.guessMimeType('https://example.com/img.png?test')).toEqual('image/png');
