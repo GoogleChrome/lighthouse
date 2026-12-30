@@ -299,7 +299,7 @@ describe('Best Practices: autocomplete audit', () => {
           // eslint-disable-next-line max-len
           snippet: '<textarea type="text" name="name_cc2" autocomplete="shipping section-red cc-name">',
         },
-        suggestion: 'Review order of tokens',
+        suggestion: expect.toBeDisplayString('Review order of tokens'),
       },
       {
         current: 'shipping section-red mobile tel',
@@ -309,7 +309,7 @@ describe('Best Practices: autocomplete audit', () => {
           // eslint-disable-next-line max-len
           snippet: '<input type="text" name="CCNo2" autocomplete="shipping section-red mobile tel">',
         },
-        suggestion: 'Review order of tokens',
+        suggestion: expect.toBeDisplayString('Review order of tokens'),
       },
     ];
     const {score, details} = Autocomplete.audit(artifacts);

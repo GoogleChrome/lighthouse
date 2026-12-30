@@ -249,7 +249,7 @@ class AutocompleteAudit extends Audit {
       if (validity.isValidOrder === false) {
         warnings.push(str_(UIStrings.warningOrder, {tokens: input.autocomplete.attribute,
           snippet: input.node.snippet}));
-        suggestion = UIStrings.reviewOrder;
+        suggestion = str_(UIStrings.reviewOrder);
       }
       // If the autofill prediction is not in our autofill suggestion mapping, then we warn
       if (!(input.autocomplete.prediction in predictionTypesToTokens) &&
