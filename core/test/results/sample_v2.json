@@ -5702,12 +5702,18 @@
               {
                 "key": "label",
                 "valueType": "text",
-                "label": "Subpart"
+                "label": "Subpart",
+                "subItemsHeading": {
+                  "key": "source"
+                }
               },
               {
                 "key": "duration",
                 "valueType": "ms",
-                "label": "Duration"
+                "label": "Duration",
+                "subItemsHeading": {
+                  "key": "duration"
+                }
               }
             ],
             "items": [
@@ -5719,7 +5725,26 @@
               {
                 "subpart": "resourceLoadDelay",
                 "label": "Resource load delay",
-                "duration": 6775.851
+                "duration": 6775.851,
+                "subItems": {
+                  "type": "subitems",
+                  "items": [
+                    {
+                      "source": {
+                        "type": "url",
+                        "value": "http://localhost:10200/dobetterweb/dbw_tester.css?delay=2000&async=true"
+                      },
+                      "duration": 2070.046
+                    },
+                    {
+                      "source": {
+                        "type": "text",
+                        "value": "[unattributed]"
+                      },
+                      "duration": 4705.805
+                    }
+                  ]
+                }
               },
               {
                 "subpart": "resourceLoadDuration",
@@ -5729,7 +5754,19 @@
               {
                 "subpart": "elementRenderDelay",
                 "label": "Element render delay",
-                "duration": 31.31
+                "duration": 31.31,
+                "subItems": {
+                  "type": "subitems",
+                  "items": [
+                    {
+                      "source": {
+                        "type": "text",
+                        "value": "[unattributed]"
+                      },
+                      "duration": 31.31
+                    }
+                  ]
+                }
               }
             ]
           },
@@ -11705,6 +11742,10 @@
       ],
       "node_modules/@paulirish/trace_engine/models/trace/insights/LCPBreakdown.js | resourceLoadDelay": [
         "audits[lcp-breakdown-insight].details.items[0].items[1].label"
+      ],
+      "node_modules/@paulirish/trace_engine/models/trace/insights/ForcedReflow.js | unattributed": [
+        "audits[lcp-breakdown-insight].details.items[0].items[1].subItems.items[1].source.value",
+        "audits[lcp-breakdown-insight].details.items[0].items[3].subItems.items[0].source.value"
       ],
       "node_modules/@paulirish/trace_engine/models/trace/insights/LCPBreakdown.js | resourceLoadDuration": [
         "audits[lcp-breakdown-insight].details.items[0].items[2].label"
