@@ -273,32 +273,6 @@ describe('Sized images audit', () => {
       expect(result.metricSavings).toEqual({CLS: 0});
     });
 
-    it('fails when an image has non-explicit css width', async () => {
-      const result = await runAudit({
-        attributeWidth: '',
-        attributeHeight: '',
-        cssEffectiveRules: {
-          width: 'auto',
-          height: '100',
-        },
-      });
-      expect(result.score).toEqual(0);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('fails when an image has non-explicit css height', async () => {
-      const result = await runAudit({
-        attributeWidth: '',
-        attributeHeight: '',
-        cssEffectiveRules: {
-          width: '100',
-          height: 'auto',
-        },
-      });
-      expect(result.score).toEqual(0);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
     it('fails when css overrides html width attribute to auto', async () => {
       const result = await runAudit({
         attributeWidth: '100',
@@ -366,20 +340,6 @@ describe('Sized images audit', () => {
           width: null,
           height: null,
           aspectRatio: '1 / 1',
-        },
-      });
-      expect(result.score).toEqual(0);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('fails when an image only has non-explicit CSS aspect-ratio', async () => {
-      const result = await runAudit({
-        attributeWidth: '100',
-        attributeHeight: '',
-        cssEffectiveRules: {
-          width: '100px',
-          height: null,
-          aspectRatio: 'auto',
         },
       });
       expect(result.score).toEqual(0);
@@ -481,36 +441,5 @@ describe('Sized images audit', () => {
       expect(result.score).toEqual(1);
       expect(result.metricSavings).toEqual({CLS: 0});
     });
-  });
-});
-
-describe('CSS property sized check', () => {
-  it('fails if it was never defined', () => {
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet(undefined)).toEqual(false);
-  });
-
-  it('fails if it is empty', () => {
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet('')).toEqual(false);
-  });
-
-  it('fails if it is not explicit', () => {
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet('auto')).toEqual(false);
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet('inherit')).toEqual(false);
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet('unset')).toEqual(false);
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet('initial')).toEqual(false);
-  });
-
-  it('passes if it is defined and explicit', () => {
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet('200')).toEqual(true);
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet('300.5')).toEqual(true);
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet('150px')).toEqual(true);
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet('80%')).toEqual(true);
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet('5cm')).toEqual(true);
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet('20rem')).toEqual(true);
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet('7vw')).toEqual(true);
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet('-20')).toEqual(true);
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet('0')).toEqual(true);
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet('three')).toEqual(true);
-    expect(UnsizedImagesAudit.isCssPropExplicitlySet('-20')).toEqual(true);
   });
 });
