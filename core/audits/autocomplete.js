@@ -60,7 +60,8 @@ const validAutocompleteTokens = ['name', 'honorific-prefix', 'given-name',
   'transaction-amount', 'language', 'bday', 'bday-day', 'bday-month', 'bday-year',
   'sex', 'url', 'photo', 'tel', 'tel-country-code', 'tel-national', 'tel-area-code', 'on',
   'tel-local', 'tel-local-prefix', 'tel-local-suffix', 'tel-extension', 'email', 'impp', 'off',
-  'additional-name-initial', 'home', 'work', 'mobile', 'fax', 'pager', 'shipping', 'billing'];
+  'additional-name-initial', 'home', 'work', 'mobile', 'fax', 'pager', 'shipping', 'billing',
+  'webauthn'];
 
 /** @type {string[]} This array contains all autofull suggestions that have no prediction tied to it. Autofill predictions found at https://source.chromium.org/chromium/chromium/src/+/main:components/autofill/core/browser/field_types.h;l=26 */
 const noPrediction = ['NO_SERVER_DATA', 'UNKNOWN_TYPE', 'EMPTY_TYPE', 'HTML_TYPE_UNSPECIFIED',
@@ -155,7 +156,7 @@ const predictionTypesToTokens = {
   'HTML_TYPE_CREDIT_CARD_EXP_MONTH': 'cc-exp-month',
   'HTML_TYPE_CREDIT_CARD_EXP_YEAR': 'cc-exp-year',
   'HTML_TYPE_CREDIT_CARD_VERIFICATION_CODE': 'cc-csc',
-  'HTML_TYPE_CREDIT_CARD_TYPE': 'cc-csc',
+  'HTML_TYPE_CREDIT_CARD_TYPE': 'cc-type',
   'HTML_TYPE_TEL': 'tel',
   'HTML_TYPE_TEL_COUNTRY_CODE': 'tel-country-code',
   'HTML_TYPE_TEL_NATIONAL': 'tel-national',
@@ -181,7 +182,7 @@ const predictionTypesToTokens = {
  * The autocomplete attribute can have multiple tokens in it. All tokens should be valid and in the correct order.
  * For example, cc-namez is an invalid token. tel mobile shipping section-foo are valid tokens, but out of order. The spec defines correct ordering, but in short, correct order is:
  *
- * [section-*] [shipping|billing] [home|work|mobile|fax|pager] <autofill field name>
+ * [section-*] [shipping|billing] [home|work|mobile|fax|pager] <autofill field name> [webauthn]
  *
  * If either of these invalid situations, the autocomplete property will be an empty string. */
 class AutocompleteAudit extends Audit {
@@ -203,8 +204,9 @@ class AutocompleteAudit extends Audit {
    * @return {{hasValidTokens: boolean, isValidOrder?: boolean}}
    */
   static checkAttributeValidity(input) {
-    if (!input.autocomplete.attribute) return {hasValidTokens: false};
-    const tokenArray = input.autocomplete.attribute.split(' ');
+    // Tokens are case-insensitive and separated by ASCII whitespace.
+    const tokenArray = input.autocomplete.attribute?.toLowerCase().match(/[^\t\n\f\r ]+/g);
+    if (!tokenArray) return {hasValidTokens: false};
     for (const token of tokenArray) {
       // A `section-` prefix indicates a unique autofill scope.
       // https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#:~:text=section-
