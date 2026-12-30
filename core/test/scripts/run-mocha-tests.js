@@ -120,7 +120,8 @@ const filterFilePatterns = argv._.filter(arg => !(typeof arg !== 'string' || arg
       //     yarn mocha /Users/cjamcl/src/lighthouse/core/test/runner-test.js
       return path.relative(LH_ROOT, pattern);
     } else {
-      return pattern;
+      // fs.globSync returns native separators, so match `core/test/runner-test.js` on Windows too.
+      return pattern.replaceAll('/', path.sep);
     }
   });
 
