@@ -83,6 +83,20 @@ describe('CLI flags', function() {
     snapshot(flags);
   });
 
+  it('csv array values ignore surrounding spaces and empty entries', () => {
+    const flags = getFlags([
+      'http://www.example.com',
+      '--only-categories="performance, seo"',
+      '--only-audits redirects, is-on-https',
+      '--skip-audits=unused-javascript,bootup-time,',
+      '--plugins=,',
+    ].join(' '));
+    expect(flags.onlyCategories).toEqual(['performance', 'seo']);
+    expect(flags.onlyAudits).toEqual(['redirects', 'is-on-https']);
+    expect(flags.skipAudits).toEqual(['unused-javascript', 'bootup-time']);
+    expect(flags.plugins).toEqual([]);
+  });
+
   it('array values do not support csv when appropriate', () => {
     const flags = getFlags([
       'http://www.example.com',
