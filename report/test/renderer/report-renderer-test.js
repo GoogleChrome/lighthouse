@@ -280,6 +280,23 @@ describe('ReportRenderer', () => {
       expect(itemsTxt).toContain('Point-in-time snapshot');
     });
 
+    it('omits the network user agent tooltip when a snapshot has no network data', () => {
+      sampleResults.gatherMode = 'snapshot';
+      delete sampleResults.environment.networkUserAgent;
+      const output = renderer.renderReport(sampleResults, renderer._dom.document().body);
+      const browser = output.querySelector('.lh-meta__item.lh-report-icon--chrome');
+      expect(browser.textContent).toContain('Using Chromium');
+      expect(browser.querySelector('.lh-tooltip')).toBeNull();
+    });
+
+    it('omits the network user agent tooltip for a timespan without requests', () => {
+      sampleResults.gatherMode = 'timespan';
+      sampleResults.environment.networkUserAgent = '';
+      const output = renderer.renderReport(sampleResults, renderer._dom.document().body);
+      const browser = output.querySelector('.lh-meta__item.lh-report-icon--chrome');
+      expect(browser.querySelector('.lh-tooltip')).toBeNull();
+    });
+
     it('omits benchmarkIndex from footer tooltip when 0', () => {
       sampleResults.environment.benchmarkIndex = 0;
       const footer = renderer._renderReportFooter(sampleResults);

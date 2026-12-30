@@ -117,6 +117,7 @@ export class ReportRenderer {
       ? match[1].replace('/', ' ').replace('Chrome', 'Chromium')
       : 'Chromium';
     const channel = report.configSettings.channel;
+    const networkUserAgent = report.environment.networkUserAgent;
     const axeVersion = report.environment.credits?.['axe-core'];
     const ardVersion = report.environment.credits?.['ard'];
 
@@ -164,7 +165,7 @@ export class ReportRenderer {
         `${Globals.strings.runtimeSettingsNetworkThrottling}: ${envValues.networkThrottling}`],
       ['chrome',
         `Using ${chromeVer}` + (channel ? ` with ${channel}` : ''),
-        `${Globals.strings.runtimeSettingsUANetwork}: "${report.environment.networkUserAgent}"`],
+        networkUserAgent && `${Globals.strings.runtimeSettingsUANetwork}: "${networkUserAgent}"`],
     ];
 
     // One row per plugin. A plugin's category ID is its npm package name, so it doubles as
