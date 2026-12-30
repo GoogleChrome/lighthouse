@@ -524,6 +524,13 @@ describe('Lighthouse Viewer', () => {
       expect(errors[0]).toContain('500 (Internal Server Error)');
       expect(errors[1]).toContain('badPsiResponse error');
       expect(errors[2]).toContain('badPsiResponse error');
+
+      // Loading a valid report should clear the previous error without a click.
+      assert.ok(await viewerPage.$('#lh-log [data-dismiss-error]'));
+      const fileInput = await viewerPage.$('#hidden-file-input');
+      await fileInput.uploadFile(sampleLhr);
+      await viewerPage.waitForSelector('.lh-categories');
+      expect(await viewerPage.$('#lh-log [data-dismiss-error]')).toBeNull();
     });
 
     it('should not call out to PSI for crawler user agents', async () => {

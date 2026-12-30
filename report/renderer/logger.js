@@ -13,6 +13,10 @@ export class Logger {
    */
   constructor(element) {
     this.el = element;
+    // Only the viewer provides a way to dismiss errors manually.
+    this._dismissButton = element.querySelector('[data-dismiss-error]');
+    this._dismissButton?.remove();
+    this._dismissButton?.addEventListener('click', () => this.hide());
 
     const styleEl = document.createElement('style');
     styleEl.textContent = /* css */ `
@@ -91,7 +95,8 @@ export class Logger {
    * @param {string} msg
    */
   error(msg) {
-    this.log(msg);
+    this.log(msg, !this._dismissButton);
+    if (this._dismissButton) this.el.append(this._dismissButton);
 
     // Rethrow to make sure it's auditable as an error, but in a setTimeout so page
     // recovers gracefully and user can try loading a report again.
@@ -105,6 +110,7 @@ export class Logger {
    */
   hide() {
     this._id && clearTimeout(this._id);
+    this._dismissButton?.remove();
     this.el.classList.remove('lh-show');
     this.el.classList.add('lh-hide');
   }

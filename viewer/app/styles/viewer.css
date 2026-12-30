@@ -146,6 +146,28 @@ body {
   z-index: 3;
 }
 
+#lh-log {
+  overflow-wrap: anywhere;
+}
+
+#lh-log:not(.lh-show) [data-dismiss-error] {
+  display: none;
+}
+
+#lh-log [data-dismiss-error] {
+  flex: none;
+  margin-inline-start: 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 20px;
+}
+
+#lh-log [data-dismiss-error]::before {
+  content: '×';
+}
+
 /* open-viewer option hidden in Viewer */
 .lh-tools__dropdown a[data-action="open-viewer"] {
   display: none;

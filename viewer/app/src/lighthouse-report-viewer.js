@@ -294,6 +294,8 @@ export class LighthouseReportViewer {
   // TODO: Really, `json` should really have type `unknown` and
   // we can have _validateReportJson verify that it's an LH.Result
   _replaceReportHtml(json) {
+    // A previous load may have left an error on screen.
+    if (document.querySelector('#lh-log [data-dismiss-error]')) logger.hide();
     const container = dom.find('main');
 
     // Find the old root element to preserve the dark mode state.
