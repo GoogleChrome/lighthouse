@@ -50,21 +50,12 @@ describe('ReportRendererAxe', () => {
           'heading-order': {enabled: true},
           'meta-viewport': {enabled: true},
           'aria-treeitem-name': {enabled: true},
-          // TODO: re-enable. https://github.com/GoogleChrome/lighthouse/issues/13918
-          'color-contrast': {enabled: false},
         },
       };
 
       await page.evaluate(axeSource);
       // eslint-disable-next-line no-undef
       const axeResults = await page.evaluate(config => axe.run(config), config);
-
-      // Color contrast failure only pops up if this pptr is run headfully.
-      // There are currently 27 problematic nodes, primarily audit display text and explanations.
-      // TODO: fix these failures, regardless.
-      // {
-      //   id: 'color-contrast',
-      // },
 
       const axeSummary = axeResults.violations.map((v) => {
         return {
