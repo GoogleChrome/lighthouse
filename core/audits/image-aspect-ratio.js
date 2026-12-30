@@ -12,6 +12,7 @@
 
 
 import {Audit} from './audit.js';
+import {NetworkRecords} from '../computed/network-records.js';
 import UrlUtils from '../lib/url-utils.js';
 import * as i18n from '../lib/i18n/i18n.js';
 
@@ -46,6 +47,7 @@ class ImageAspectRatio extends Audit {
       failureTitle: str_(UIStrings.failureTitle),
       description: str_(UIStrings.description),
       requiredArtifacts: ['ImageElements'],
+      __internalOptionalArtifacts: ['DevtoolsLog'],
     };
   }
 
@@ -83,10 +85,22 @@ class ImageAspectRatio extends Audit {
 
   /**
    * @param {LH.Artifacts} artifacts
-   * @return {LH.Audit.Product}
+   * @param {LH.Audit.Context} context
+   * @return {Promise<LH.Audit.Product>}
    */
-  static audit(artifacts) {
+  static async audit(artifacts, context) {
     const images = artifacts.ImageElements;
+
+    // The URL of an SVG doesn't have to end in `.svg`, so check the actual mimeType too.
+    // There is no DevtoolsLog in snapshot mode.
+    const networkRecords = artifacts.DevtoolsLog ?
+      await NetworkRecords.request(artifacts.DevtoolsLog, context) : [];
+    // `image.src` is the URL before any redirects, so include those. Only use image requests,
+    // since other requests for the same URL (fetch, etc.) can return a different type.
+    const svgUrls = new Set(networkRecords
+      .filter(record => record.resourceType === 'Image' && record.mimeType === 'image/svg+xml')
+      .flatMap(record => [record, ...(record.redirects || [])])
+      .map(record => record.url));
 
     /** @type {Array<{url: string, node: LH.Audit.Details.NodeValue, displayedAspectRatio: string, actualAspectRatio: string, doRatiosMatch: boolean}>} */
     const results = [];
@@ -96,8 +110,10 @@ class ImageAspectRatio extends Audit {
       // - filter out images that don't have following properties:
       //   networkRecord, width, height, `object-fit` property
       // - filter all svgs as they have no natural dimensions to audit
+      //   (the URL of a network record has no fragment)
       // - filter out images that have falsy naturalWidth or naturalHeight
       return !image.isCss &&
+        !svgUrls.has(image.src.split('#')[0]) &&
         UrlUtils.guessMimeType(image.src) !== 'image/svg+xml' &&
         image.naturalDimensions &&
         image.naturalDimensions.height > 5 &&
