@@ -59,6 +59,8 @@ const UIStrings = {
   pageLoadFailedInterstitial: 'Chrome prevented page load with an interstitial. Make sure you are testing the correct URL and that the server is properly responding to all requests.',
   /** Error message explaining that Chrome has encountered an error during the Lighthouse run, and that Chrome should be restarted. */
   internalChromeError: 'An internal Chrome error occurred. Please restart Chrome and try re-running Lighthouse.',
+  /** Error message explaining that Chrome tracing has already been started, which occurs when running multiple Lighthouse instances concurrently on the same Chrome browser instance. */
+  tracingAlreadyStarted: 'Tracing has already been started in Chrome. Running multiple Lighthouse runs concurrently in the same Chrome instance is not supported. Launch a separate Chrome instance for each concurrent run, or restart Chrome and try again.',
   /** Error message explaining that fetching the resources of the webpage has taken longer than the maximum time. */
   requestContentTimeout: 'Fetching resource content has exceeded the allotted time',
   /**
@@ -368,7 +370,7 @@ const ERRORS = {
   // Protocol internal failures
   TRACING_ALREADY_STARTED: {
     code: 'TRACING_ALREADY_STARTED',
-    message: UIStrings.internalChromeError,
+    message: UIStrings.tracingAlreadyStarted,
     pattern: /Tracing.*started/,
     lhrRuntimeError: true,
   },
