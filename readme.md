@@ -20,6 +20,7 @@
   - [Lighthouse Integrations in Web Perf services](#lighthouse-integrations-in-web-perf-services)
   - [Lighthouse Integrations in non-Web Perf services](#lighthouse-integrations-in-non-web-perf-services)
   - [Plugins](#plugins)
+  - [Stack Packs](#stack-packs)
   - [Related projects](#related-projects)
 - [FAQ](#faq)
   * [How does Lighthouse work?](#how-does-lighthouse-work)
@@ -400,6 +401,12 @@ This section details services that have integrated Lighthouse data. If you're wo
 * **[lighthouse-plugin-publisher-ads](https://github.com/googleads/publisher-ads-lighthouse-plugin)** - a tool to improve ad speed and overall quality through a series of automated audits. At the moment, this is primarily targeted at sites using Google Ad Manager. This tool will aid in resolving discovered problems, providing a tool to be used to evaluate effectiveness of iterative changes while suggesting actionable feedback.
 
 * **[lighthouse-plugin-crux](https://github.com/dvelasquez/lighthouse-plugin-crux)** - a plugin that quickly gathers real-user-metrics data from the [Chrome UX Report API](https://developers.google.com/web/tools/chrome-user-experience-report/api/reference).
+
+## Stack Packs
+
+Lighthouse detects the technologies a page is built with (such as WordPress, React, or Angular) and uses [Stack Packs](https://github.com/GoogleChrome/lighthouse-stack-packs) to display stack-specific recommendations alongside relevant audits.
+
+See the repository for the full list of supported stacks, or read its [contributing guide](https://github.com/GoogleChrome/lighthouse-stack-packs/blob/master/CONTRIBUTING.md) to add or update a stack pack.
 
 ## Related projects
 
