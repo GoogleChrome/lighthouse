@@ -280,6 +280,34 @@ describe('getRawCspsAndXfo', () => {
       `deny`,
     ]);
   });
+
+  it('splits a comma-separated XFO header', async () => {
+    const artifacts = {
+      URL: {
+        requestedUrl: 'https://example.com',
+        mainDocumentUrl: 'https://example.com',
+        finalDisplayedUrl: 'https://example.com',
+      },
+      DevtoolsLog: networkRecordsToDevtoolsLog([
+        {
+          url: 'https://example.com',
+          responseHeaders: [
+            {
+              name: 'X-Frame-Options',
+              value: 'SAMEORIGIN, SAMEORIGIN',
+            },
+          ],
+        },
+      ]),
+    };
+    const {xfoHeaders} =
+      await ClickjackingMitigation.getRawCspsAndXfo(artifacts, {computedCache: new Map()});
+    expect(xfoHeaders).toEqual(['sameorigin', 'sameorigin']);
+
+    const results = await ClickjackingMitigation.audit(artifacts, {computedCache: new Map()});
+    expect(results.score).toEqual(1);
+    expect(results.details.items).toHaveLength(0);
+  });
 });
 
 describe('constructResults', () => {
