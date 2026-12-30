@@ -60,7 +60,7 @@ class ClickjackingMitigation extends Audit {
                          .filter(h => {
                            return h.name.toLowerCase() === 'x-frame-options';
                          })
-                         .flatMap(h => h.value);
+                         .flatMap(h => h.value.split(','));
 
     // Sanitize the XFO header value.
     xfoHeaders = xfoHeaders.map(v => v.toLowerCase().replace(/\s/g, ''));
