@@ -504,6 +504,59 @@ describe('UserFlow', () => {
     });
   });
 
+  describe('.generateReport()', () => {
+    /** @type {LH.UserFlow} */
+    let flow;
+
+    beforeEach(async () => {
+      mockRunner.audit.mockImplementation(artifacts => ({
+        lhr: {
+          finalDisplayedUrl: artifacts.URL.finalDisplayedUrl,
+          gatherMode: artifacts.GatherContext.gatherMode,
+        },
+      }));
+      flow = new UserFlow(mockPage.asPage());
+      await flow.navigate('https://www.example.com/');
+    });
+
+    it('should generate an HTML report by default', async () => {
+      const htmlReport = await flow.generateReport();
+      expect(htmlReport).toMatch(/<!doctype html>/i);
+      expect(htmlReport).toContain('Navigation report (www.example.com/)');
+    });
+
+    it('should generate an HTML report when format is "html"', async () => {
+      const htmlReport = await flow.generateReport('html');
+      expect(htmlReport).toMatch(/<!doctype html>/i);
+      expect(htmlReport).toContain('Navigation report (www.example.com/)');
+    });
+
+    it('should generate a JSON report when format is "json"', async () => {
+      const jsonReport = await flow.generateReport('json');
+      expect(JSON.parse(jsonReport)).toEqual({
+        steps: [
+          {
+            lhr: {finalDisplayedUrl: 'https://www.example.com', gatherMode: 'navigation'},
+            name: 'Navigation report (www.example.com/)',
+          },
+        ],
+        name: 'User flow (www.example.com)',
+      });
+    });
+
+    it('should throw when format is "csv"', async () => {
+      // @ts-expect-error - CSV is not a valid user flow output format.
+      await expect(flow.generateReport('csv'))
+        .rejects.toThrow('CSV output is not support for user flows');
+    });
+
+    it('should throw when format is invalid', async () => {
+      // @ts-expect-error - invalid output format.
+      await expect(flow.generateReport('invalid'))
+        .rejects.toThrow('Invalid output mode: invalid');
+    });
+  });
+
   describe('auditGatherSteps', () => {
     it('should audit gather steps', async () => {
       mockRunner.getGathererList.mockImplementation(Runner.getGathererList);

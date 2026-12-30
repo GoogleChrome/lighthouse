@@ -260,7 +260,7 @@ await flow.navigate(async () => {
 // Get the comprehensive flow report.
 writeFileSync('report.html', await flow.generateReport());
 // Save results as JSON.
-writeFileSync('flow-result.json', JSON.stringify(await flow.createFlowResult(), null, 2));
+writeFileSync('flow-result.json', await flow.generateReport('json'));
 
 // Cleanup.
 await browser.close();
