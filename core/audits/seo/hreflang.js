@@ -37,7 +37,7 @@ const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
  * @return {boolean}
  */
 function isFullyQualified(href) {
-  return href.startsWith('http:') || href.startsWith('https:');
+  return href.startsWith('http://') || href.startsWith('https://');
 }
 
 /**

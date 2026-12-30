@@ -101,12 +101,14 @@ describe('SEO: Document has valid hreflang code', () => {
       LinkElements: [
         {rel: 'alternate', hreflang: 'es', hrefRaw: 'example.com', source: 'head', node},
         {rel: 'alternate', hreflang: 'es', hrefRaw: '//example.com', source: 'headers', node},
+        {rel: 'alternate', hreflang: 'fr', hrefRaw: 'http:example.com/fr', source: 'head', node},
+        {rel: 'alternate', hreflang: 'it', hrefRaw: 'https:/it/', source: 'headers', node},
       ],
     };
 
     const {score, details} = HreflangAudit.audit(artifacts);
     assert.equal(score, 0);
-    assert.equal(details.items.length, 2);
+    assert.equal(details.items.length, 4);
   });
 
   it('succeeds when a fully-qualified hreflang url has surrounding whitespace', () => {

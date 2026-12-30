@@ -86,7 +86,7 @@ const expectations = {
         score: 0,
         details: {
           items: {
-            length: 5,
+            length: 6,
             _includes: [{
               source: {
                 snippet: '<link rel="alternate" hreflang="es" href="/example.html" />',
