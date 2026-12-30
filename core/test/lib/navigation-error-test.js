@@ -494,6 +494,104 @@ describe('#getPageLoadError', () => {
     expect(error).toBeUndefined();
   });
 
+  describe('multiple requests for the same URL', () => {
+    const url = 'https://example.com/products';
+    const startUrl = 'https://example.com/start';
+    const hopUrl = 'https://example.com/hop';
+    const jsonFetch = {resourceType: NetworkRequest.TYPES.Fetch, mimeType: 'application/json'};
+    const iframe = {frameId: 'child'};
+
+    /**
+     * @param {number} statusCode
+     * @param {Partial<NetworkRequest>} [overrides]
+     * @return {NetworkRequest}
+     */
+    function request(statusCode, overrides = {}) {
+      return Object.assign(makeNetworkRequest(), {
+        url, frameId: 'main', statusCode, resourceType: NetworkRequest.TYPES.Document,
+        mimeType: 'text/html', ...overrides,
+      });
+    }
+
+    /** @param {NetworkRequest} destination */
+    function redirectTo(destination, from = url) {
+      // NetworkRequest clears resourceType when it processes a redirect response.
+      return request(302, {url: from, resourceType: undefined, redirectDestination: destination});
+    }
+
+    /** @param {NetworkRequest[]} networkRecords */
+    function getError(networkRecords) {
+      return getPageLoadError(undefined, {url, networkRecords, warnings: []});
+    }
+
+    it('accepts a successful document after a 404', () => {
+      expect(getError([request(404), request(200)])).toBeUndefined();
+    });
+
+    it('reports the final 404 even if an iframe and a fetch later succeed', () => {
+      const error = getError([
+        request(200), request(404), request(200, iframe), request(200, jsonFetch),
+      ]);
+      expect(error?.code).toBe('ERRORED_DOCUMENT_REQUEST');
+    });
+
+    it('reports a 404 after a server redirect and a client-side redirect back', () => {
+      const hop = request(200, {url: hopUrl});
+      expect(getError([redirectTo(hop), hop, request(404)])?.code).toBe('ERRORED_DOCUMENT_REQUEST');
+    });
+
+    it('reports a 404 after two server redirects back to the original URL', () => {
+      const final = request(404);
+      const hop = redirectTo(final, hopUrl);
+      expect(getError([redirectTo(hop), hop, final])?.code).toBe('ERRORED_DOCUMENT_REQUEST');
+    });
+
+    it('reports a 404 after a redirect to itself', () => {
+      const final = request(404);
+      expect(getError([redirectTo(final), final])?.code).toBe('ERRORED_DOCUMENT_REQUEST');
+    });
+
+    for (const [name, options] of Object.entries({'JSON fetch': jsonFetch, iframe})) {
+      it(`accepts a successful document after a 404 from ${name}`, () => {
+        const start = request(200, {url: startUrl});
+        expect(getError([start, request(404, options), request(200)])).toBeUndefined();
+      });
+
+      it(`reports a 404 after a successful ${name}`, () => {
+        const start = request(200, {url: startUrl});
+        const error = getError([start, request(200, options), request(404)]);
+        expect(error?.code).toBe('ERRORED_DOCUMENT_REQUEST');
+      });
+    }
+
+    it('checks the HTML document MIME type even if a JSON fetch succeeded first', () => {
+      const start = request(200, {url: startUrl});
+      expect(getError([start, request(200, jsonFetch), request(200)])).toBeUndefined();
+    });
+
+    const frameIds = [[undefined, 'main'], ['main', undefined], [undefined, undefined]];
+    for (const [first, last] of frameIds) {
+      it(`uses the last document with frame IDs ${first} then ${last}`, () => {
+        const error = getError([request(404, {frameId: first}), request(200, {frameId: last})]);
+        expect(error).toBeUndefined();
+      });
+    }
+
+    it('reports a failed main document despite an earlier iframe and fetch', () => {
+      const start = request(200, {url: startUrl});
+      const failed = request(-1, {failed: true, localizedFailDescription: 'net::ERR_ABORTED'});
+      const error = getError([start, request(200, iframe), request(200, jsonFetch), failed]);
+      expect(error?.code).toBe('FAILED_DOCUMENT_REQUEST');
+    });
+
+    it('reports a DNS failure after a redirect to the same URL', () => {
+      const failed = request(-1, {
+        failed: true, localizedFailDescription: 'net::ERR_NAME_NOT_RESOLVED',
+      });
+      expect(getError([redirectTo(failed), failed])?.code).toBe('DNS_FAILURE');
+    });
+  });
+
   it('fails with interstitial error first', () => {
     const mainRecord = makeNetworkRequest();
     const interstitialRecord = makeNetworkRequest();
