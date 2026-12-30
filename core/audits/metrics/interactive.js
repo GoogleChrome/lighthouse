@@ -29,7 +29,7 @@ class InteractiveMetric extends Audit {
   static get meta() {
     return {
       id: 'interactive',
-      title: str_(i18n.UIStrings.interactiveMetric),
+      title: 'Time to Interactive',
       description: str_(UIStrings.description),
       scoreDisplayMode: Audit.SCORING_MODES.NUMERIC,
       supportedModes: ['navigation'],

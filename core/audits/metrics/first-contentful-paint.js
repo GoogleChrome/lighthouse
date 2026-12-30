@@ -23,7 +23,7 @@ class FirstContentfulPaint extends Audit {
   static get meta() {
     return {
       id: 'first-contentful-paint',
-      title: str_(i18n.UIStrings.firstContentfulPaintMetric),
+      title: 'First Contentful Paint',
       description: str_(UIStrings.description),
       scoreDisplayMode: Audit.SCORING_MODES.NUMERIC,
       supportedModes: ['navigation'],
