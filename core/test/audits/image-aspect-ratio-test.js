@@ -165,23 +165,65 @@ describe('Images: aspect-ratio audit', () => {
     assert.strictEqual(result.score, 1, 'score does not match');
   });
 
-  it('skips svg images without an svg extension', async () => {
-    const svgUrl = 'https://google.com/logo?id=1';
-    const pngUrl = 'https://google.com/logo?id=2';
-    const clientSize = {displayedWidth: 150, displayedHeight: 150};
-    const naturalDimensions = {width: 100, height: 200};
+  describe('images without an svg extension', () => {
+    async function getReportedUrls(srcs, networkRecords) {
+      const result = await ImageAspectRatioAudit.audit({
+        ImageElements: srcs.map(src => generateImage(
+          {displayedWidth: 150, displayedHeight: 150},
+          {width: 100, height: 200},
+          {isCss: false},
+          src
+        )),
+        DevtoolsLog: networkRecordsToDevtoolsLog(networkRecords),
+      }, {computedCache: new Map()});
 
-    const result = await ImageAspectRatioAudit.audit({
-      ImageElements: [
-        generateImage(clientSize, naturalDimensions, {isCss: false}, svgUrl),
-        generateImage(clientSize, naturalDimensions, {isCss: false}, pngUrl),
-      ],
-      DevtoolsLog: networkRecordsToDevtoolsLog([
-        {url: svgUrl, mimeType: 'image/svg+xml'},
-        {url: pngUrl, mimeType: 'image/png'},
-      ]),
-    }, {computedCache: new Map()});
+      return result.details.items.map(item => item.url);
+    }
 
-    assert.deepStrictEqual(result.details.items.map(item => item.url), [pngUrl]);
+    it('skips svg images', async () => {
+      const svgUrl = 'https://google.com/logo?id=1';
+      const pngUrl = 'https://google.com/logo?id=2';
+
+      const urls = await getReportedUrls([svgUrl, pngUrl], [
+        {url: svgUrl, resourceType: 'Image', mimeType: 'image/svg+xml'},
+        {url: pngUrl, resourceType: 'Image', mimeType: 'image/png'},
+      ]);
+
+      assert.deepStrictEqual(urls, [pngUrl]);
+    });
+
+    it('skips svg images with a fragment in the URL', async () => {
+      const urls = await getReportedUrls(['https://google.com/sprite#logo'], [
+        {url: 'https://google.com/sprite', resourceType: 'Image', mimeType: 'image/svg+xml'},
+      ]);
+
+      assert.deepStrictEqual(urls, []);
+    });
+
+    it('skips svg images that were redirected', async () => {
+      const urls = await getReportedUrls(['https://google.com/a'], [
+        {requestId: '1', url: 'https://google.com/a'},
+        {requestId: '1:redirect', url: 'https://google.com/b'},
+        {
+          requestId: '1:redirect:redirect',
+          url: 'https://google.com/c',
+          resourceType: 'Image',
+          mimeType: 'image/svg+xml',
+        },
+      ]);
+
+      assert.deepStrictEqual(urls, []);
+    });
+
+    it('does not skip other images if a fetch of the same URL returned an svg', async () => {
+      const url = 'https://google.com/logo';
+
+      const urls = await getReportedUrls([url], [
+        {url, resourceType: 'Image', mimeType: 'image/png'},
+        {url, resourceType: 'Fetch', mimeType: 'image/svg+xml'},
+      ]);
+
+      assert.deepStrictEqual(urls, [url]);
+    });
   });
 });

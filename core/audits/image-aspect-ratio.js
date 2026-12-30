@@ -95,8 +95,11 @@ class ImageAspectRatio extends Audit {
     // There is no DevtoolsLog in snapshot mode.
     const networkRecords = artifacts.DevtoolsLog ?
       await NetworkRecords.request(artifacts.DevtoolsLog, context) : [];
+    // `image.src` is the URL before any redirects, so include those. Only use image requests,
+    // since other requests for the same URL (fetch, etc.) can return a different type.
     const svgUrls = new Set(networkRecords
-      .filter(record => record.mimeType === 'image/svg+xml')
+      .filter(record => record.resourceType === 'Image' && record.mimeType === 'image/svg+xml')
+      .flatMap(record => [record, ...(record.redirects || [])])
       .map(record => record.url));
 
     /** @type {Array<{url: string, node: LH.Audit.Details.NodeValue, displayedAspectRatio: string, actualAspectRatio: string, doRatiosMatch: boolean}>} */
@@ -107,9 +110,10 @@ class ImageAspectRatio extends Audit {
       // - filter out images that don't have following properties:
       //   networkRecord, width, height, `object-fit` property
       // - filter all svgs as they have no natural dimensions to audit
+      //   (the URL of a network record has no fragment)
       // - filter out images that have falsy naturalWidth or naturalHeight
       return !image.isCss &&
-        !svgUrls.has(image.src) &&
+        !svgUrls.has(image.src.split('#')[0]) &&
         UrlUtils.guessMimeType(image.src) !== 'image/svg+xml' &&
         image.naturalDimensions &&
         image.naturalDimensions.height > 5 &&
