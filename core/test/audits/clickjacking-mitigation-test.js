@@ -318,7 +318,17 @@ describe('constructResults', () => {
   });
 
   it('fails when frame-ancestors allows every site', () => {
-    for (const sources of ['*', 'https:', 'http: https:', `'self' https://*`]) {
+    const permissiveSources = [
+      '*',
+      '*:*',
+      'https:',
+      'http: https:',
+      `'self' https://*`,
+      'https://*:*',
+      'https://*/',
+      'http://*:*/',
+    ];
+    for (const sources of permissiveSources) {
       const {score, results} =
           ClickjackingMitigation.constructResults([`frame-ancestors ${sources}`], []);
       expect(score).toEqual(0);
@@ -328,7 +338,15 @@ describe('constructResults', () => {
   });
 
   it('passes when frame-ancestors only allows some sites', () => {
-    for (const sources of [`'self'`, '', '*.example.com', 'https://*.example.com']) {
+    const restrictiveSources = [
+      `'self'`,
+      '',
+      '*.example.com',
+      'https://*.example.com',
+      'https://*:8443',
+      'https://*/allowed/',
+    ];
+    for (const sources of restrictiveSources) {
       const {score} = ClickjackingMitigation.constructResults([`frame-ancestors ${sources}`], []);
       expect(score).toEqual(1);
     }

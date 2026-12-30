@@ -22,8 +22,8 @@ const UIStrings = {
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
 
-/** Matches the CSP sources that every site matches, such as `*`, `https:` and `https://*`. */
-const ANY_SITE_REGEX = /^(\*|https?:(\/\/\*)?)$/i;
+/** Matches the CSP sources that every site matches, such as `*`, `https:`, `https://*`, and `https://*:*`. */
+const ANY_SITE_REGEX = /^((https?:\/\/)?\*(:\*)?\/?|https?:)$/i;
 
 class ClickjackingMitigation extends Audit {
   /**
@@ -103,10 +103,12 @@ class ClickjackingMitigation extends Audit {
     }
 
     // Browsers ignore XFO if there is a frame-ancestors directive.
-    for (const actualDirective of hasFrameAncestors ? [] : xfoHeaders) {
-      if (allowedDirectives.includes(actualDirective)) {
-        // DENY or SAMEORIGIN are present.
-        return {score: 1, results: []};
+    if (!hasFrameAncestors) {
+      for (const actualDirective of xfoHeaders) {
+        if (allowedDirectives.includes(actualDirective)) {
+          // DENY or SAMEORIGIN are present.
+          return {score: 1, results: []};
+        }
       }
     }
 
