@@ -25,7 +25,9 @@ const UIStrings = {
   failureTitle: 'Serves images with low resolution',
   /** Description of a Lighthouse audit that tells the user why they should maintain an appropriate size for all images. This is displayed after a user expands the section to see more. No character length limits. The last sentence starting with 'Learn' becomes link text to additional documentation. */
   description: 'Image natural dimensions should be proportional to the display size and the ' +
-    'pixel ratio to maximize image clarity. ' +
+    'device pixel ratio (DPR) to maximize image clarity. Expected sizes multiply the displayed ' +
+    'size by the DPR, rounded down to 1x, 1.5x, or capped at 2x (default mobile emulation uses ' +
+    '1.75 DPR). ' +
     '[Learn how to provide responsive images](https://web.dev/articles/serve-responsive-images).',
   /**  Label for a column in a data table; entries in the column will be a string representing the displayed size of the image. */
   columnDisplayed: 'Displayed size',
