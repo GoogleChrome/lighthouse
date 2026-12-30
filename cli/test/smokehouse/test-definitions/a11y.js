@@ -902,6 +902,22 @@ const expectations = {
           ],
         },
       },
+      'summary-name': {
+        score: 0,
+        details: {
+          items: [
+            {
+              node: {
+                'type': 'node',
+                'selector': 'body > section > details > summary#summary-name',
+                'snippet': '<summary id="summary-name">',
+                'explanation': 'Fix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute',
+                'nodeLabel': 'body > section > details > summary#summary-name',
+              },
+            },
+          ],
+        },
+      },
       'tabindex': {
         score: 0,
         details: {

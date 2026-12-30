@@ -93,8 +93,7 @@ async function runA11yChecks(auditIds) {
       'select-name': {enabled: true},
       'server-side-image-map': {enabled: false},
       'skip-link': {enabled: true},
-      // https://github.com/GoogleChrome/lighthouse/issues/16163
-      'summary-name': {enabled: false},
+      'summary-name': {enabled: true},
       'svg-img-alt': {enabled: true},
       'tabindex': {enabled: true},
       'table-duplicate-name': {enabled: true},

@@ -260,6 +260,7 @@ const defaultConfig = {
     'accessibility/object-alt',
     'accessibility/select-name',
     'accessibility/skip-link',
+    'accessibility/summary-name',
     'accessibility/tabindex',
     'accessibility/table-duplicate-name',
     'accessibility/table-fake-caption',
@@ -558,6 +559,7 @@ const defaultConfig = {
         {id: 'object-alt', weight: 7, group: 'a11y-names-labels'}, // Serious, wcag2a
         {id: 'select-name', weight: 10, group: 'a11y-names-labels'}, // Critical, wcag2a
         {id: 'skip-link', weight: 3, group: 'a11y-names-labels'}, // Moderate, best-practice
+        {id: 'summary-name', weight: 7, group: 'a11y-names-labels'}, // Serious, wcag2a
         {id: 'tabindex', weight: 7, group: 'a11y-navigation'}, // Serious, best-practice
         {id: 'target-size', weight: 7, group: 'a11y-best-practices'}, // Serious, wcag22aa
         {id: 'td-headers-attr', weight: 7, group: 'a11y-tables-lists'}, // Serious, wcag2a
