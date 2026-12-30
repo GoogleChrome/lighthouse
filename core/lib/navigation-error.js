@@ -180,23 +180,30 @@ function getNonHtmlError(finalRecord) {
  */
 function getPageLoadError(navigationError, context) {
   const {url, networkRecords} = context;
-  const mainRecordLantern = Lantern.Core.NetworkAnalyzer.findResourceForUrl(
-    networkRecords,
-    url
+
+  // The first request for this URL may be a redirect, a fetch, or an iframe.
+  // As in NetworkMonitor, use the first document to identify the main frame.
+  const documentRequests = networkRecords.filter(record =>
+    record.resourceType === NetworkRequest.TYPES.Document
   );
-  let mainRecord = mainRecordLantern;
+  const rootFrameId = documentRequests[0]?.frameId;
+  const mainFrameDocuments = documentRequests.filter(record =>
+    !rootFrameId || !record.frameId || record.frameId === rootFrameId
+  );
+
+  // A redirect or reload can revisit the URL. Prefer the last document as in MainResource.
+  // That lookup skips failed transfers, so check for those before widening the search.
+  let mainRecord = Lantern.Core.NetworkAnalyzer.findLastDocumentForUrl(mainFrameDocuments, url) ??
+    Lantern.Core.NetworkAnalyzer.findResourceForUrl(mainFrameDocuments, url) ??
+    Lantern.Core.NetworkAnalyzer.findLastDocumentForUrl(documentRequests, url) ??
+    Lantern.Core.NetworkAnalyzer.findResourceForUrl(networkRecords, url);
 
   // If the url doesn't give us a network request, it's possible we landed on a chrome-error:// page
   // In this case, just get the first document request.
-  if (!mainRecord) {
-    const documentRequests = networkRecords.filter(record =>
-      record.resourceType === NetworkRequest.TYPES.Document
-    );
-    if (documentRequests.length) {
-      mainRecord = documentRequests.reduce((min, r) => {
-        return r.networkRequestTime < min.networkRequestTime ? r : min;
-      });
-    }
+  if (!mainRecord && documentRequests.length) {
+    mainRecord = documentRequests.reduce((min, r) => {
+      return r.networkRequestTime < min.networkRequestTime ? r : min;
+    });
   }
 
   // MIME Type is only set on the final redirected document request. Use this for the HTML check instead of root.
