@@ -65,6 +65,7 @@ describe('NavigationRunner', () => {
 
   beforeEach(async () => {
     mockRunner.reset();
+    puppeteerMock.connect.mockReset();
     mockRunner.getGathererList.mockImplementation(runnerActual.getGathererList);
     mockRunner.getAuditList.mockImplementation(runnerActual.getAuditList);
   });
@@ -560,6 +561,20 @@ describe('NavigationRunner', () => {
       resolvedConfig.settings.disableStorageReset = true;
       await runner._cleanup({requestedUrl, driver, resolvedConfig});
       expect(mocks.storageMock.clearDataForOrigin).not.toHaveBeenCalled();
+    });
+
+    it('should close lhPage and disconnect lhBrowser when both are provided', async () => {
+      const lhPage = /** @type {any} */ ({close: fnAny()});
+      const lhBrowser = /** @type {any} */ ({disconnect: fnAny()});
+      await runner._cleanup({requestedUrl, driver, resolvedConfig, lhPage, lhBrowser});
+      expect(lhPage.close).toHaveBeenCalled();
+      expect(lhBrowser.disconnect).toHaveBeenCalled();
+    });
+
+    it('should disconnect lhBrowser without closing a reused page', async () => {
+      const lhBrowser = /** @type {any} */ ({disconnect: fnAny()});
+      await runner._cleanup({requestedUrl, driver, resolvedConfig, lhBrowser});
+      expect(lhBrowser.disconnect).toHaveBeenCalled();
     });
   });
 
