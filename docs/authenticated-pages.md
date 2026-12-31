@@ -6,9 +6,11 @@ Default runs of Lighthouse load a page as a "new user", with no previous session
 
 [Puppeteer](https://pptr.dev) is the most flexible approach for running Lighthouse on pages requiring authentication.
 
-See [a working demo at /docs/recipes/auth](./recipes/auth).
+To audit the login flow itself, measure interactions after logging in, or combine multiple authenticated steps into a single report, use [Lighthouse User Flows](./user-flows.md).
 
-View our full documentation for using [Lighthouse along with Puppeteer](https://github.com/GoogleChrome/lighthouse/blob/main/docs/puppeteer.md).
+For a single navigation to an authenticated page after logging in with Puppeteer, see [a working demo at /docs/recipes/auth](./recipes/auth).
+
+View our full documentation for using [Lighthouse along with Puppeteer](./puppeteer.md).
 
 ## Option 2: Leverage logged-in state with Chrome DevTools
 

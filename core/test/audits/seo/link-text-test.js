@@ -69,6 +69,20 @@ describe('SEO: link text audit', () => {
       [['click here', 'EN'], ['click here', 'EN-us'], ['klicke hier', 'De-DE']]);
   });
 
+  it('collapses whitespace inside the link text', () => {
+    const href = 'https://example.com/otherpage.html';
+    const texts = ['click\u00a0here', 'click\nhere', 'click  here'];
+    const auditResult = LinkTextAudit.audit({
+      URL: {finalDisplayedUrl: 'https://example.com/page.html'},
+      AnchorElements: [
+        ...texts.map(text => ({href, text, rel: '', textLang: 'en'})),
+        {href, text: 'legit\nlink  text', rel: '', textLang: 'en'},
+      ],
+    });
+    assert.equal(auditResult.score, 0);
+    assert.deepEqual(auditResult.details.items.map(item => item.text), texts);
+  });
+
   it('considers all non descriptive link texts with unknown language', () => {
     const artifacts = {
       URL: {
@@ -155,12 +169,23 @@ describe('SEO: link text audit', () => {
         finalDisplayedUrl: 'https://example.com/page.html',
       },
       AnchorElements: [
-        {href: '', text: 'click here', rel: 'noopener nofollow'},
+        {href: 'https://example.com/a', text: 'click here', rel: 'noopener nofollow'},
+        {href: 'https://example.com/b', text: 'click here', rel: 'ugc NoFollow'},
       ],
     };
 
     const auditResult = LinkTextAudit.audit(artifacts);
     assert.equal(auditResult.score, 1);
+  });
+
+  it('checks links where nofollow is only part of a rel token', () => {
+    const {score} = LinkTextAudit.audit({
+      URL: {finalDisplayedUrl: 'https://example.com/'},
+      AnchorElements: [
+        {href: 'https://example.com/a', text: 'click here', rel: 'nofollowed'},
+      ],
+    });
+    assert.equal(score, 0);
   });
 
   it('passes when all links have descriptive texts', () => {

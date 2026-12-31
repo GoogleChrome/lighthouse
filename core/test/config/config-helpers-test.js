@@ -318,6 +318,34 @@ describe('.resolveSettings', () => {
     });
   });
 
+  describe('sets UA metadata', () => {
+    it('to null by default', () => {
+      const settings = resolveSettings({});
+      expect(settings.emulatedUserAgentMetadata).toBeNull();
+    });
+
+    it('to the provided object', () => {
+      const settings = resolveSettings({}, {emulatedUserAgentMetadata: {platform: 'iOS'}});
+      expect(settings.emulatedUserAgentMetadata).toEqual({platform: 'iOS'});
+    });
+
+    it('to the provided object merged with the overrides', () => {
+      const settings = resolveSettings(
+        {emulatedUserAgentMetadata: {platform: 'Android', model: 'Pixel 7'}},
+        {emulatedUserAgentMetadata: {model: 'Pixel 8'}}
+      );
+      expect(settings.emulatedUserAgentMetadata).toEqual({platform: 'Android', model: 'Pixel 8'});
+    });
+
+    it('to false if provided value is false', () => {
+      const settings = resolveSettings(
+        {emulatedUserAgentMetadata: {platform: 'Android'}},
+        {emulatedUserAgentMetadata: false}
+      );
+      expect(settings.emulatedUserAgentMetadata).toEqual(false);
+    });
+  });
+
   describe('validation', () => {
     it('formFactor', () => {
       const desktopSettings = {formFactor: 'desktop', screenEmulation: {mobile: false}};
@@ -502,6 +530,13 @@ describe('.resolveAuditsToDefns', () => {
       },
     ]);
     expect(result?.[2].implementation.meta).toMatchObject({id: 'valid-audit'});
+  });
+
+  it('should find custom audits with a named export', async () => {
+    const result = await resolveAuditsToDefns([
+      '../fixtures/valid-custom-audit-named-export.js',
+    ], moduleDir);
+    expect(result?.[0].implementation.meta).toMatchObject({id: 'named-export-audit'});
   });
 
   it('should handle multiple audit definition styles', async () => {

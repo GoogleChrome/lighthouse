@@ -25,7 +25,8 @@ const UIStrings = {
   failureTitle: 'Serves images with low resolution',
   /** Description of a Lighthouse audit that tells the user why they should maintain an appropriate size for all images. This is displayed after a user expands the section to see more. No character length limits. The last sentence starting with 'Learn' becomes link text to additional documentation. */
   description: 'Image natural dimensions should be proportional to the display size and the ' +
-    'pixel ratio to maximize image clarity. ' +
+    'device pixel ratio (DPR) to maximize image clarity. Expected sizes multiply the displayed ' +
+    'size by the DPR, rounded down to 1x, 1.5x, or 2x. ' +
     '[Learn how to provide responsive images](https://web.dev/articles/serve-responsive-images).',
   /**  Label for a column in a data table; entries in the column will be a string representing the displayed size of the image. */
   columnDisplayed: 'Displayed size',
@@ -154,7 +155,7 @@ function getResult(image, DPR) {
   const [expectedWidth, expectedHeight] =
       expectedImageSize(image.displayedWidth, image.displayedHeight, DPR);
   return {
-    url: UrlUtils.elideDataURI(image.src),
+    url: image.src,
     node: Audit.makeNodeItem(image.node),
     displayedSize: `${image.displayedWidth} x ${image.displayedHeight}`,
     actualSize: `${image.naturalDimensions.width} x ${image.naturalDimensions.height}`,
@@ -298,6 +299,10 @@ class ImageSizeResponsive extends Audit {
     ];
 
     const finalResults = sortResultsBySizeDelta(deduplicateResultsByUrl(results));
+    // Distinct data URLs can share the same prefix. Shorten them only for display.
+    for (const result of finalResults) {
+      result.url = UrlUtils.elideDataURI(result.url);
+    }
 
     return {
       score: Number(results.length === 0),

@@ -198,6 +198,17 @@ describe('Page Functions', () => {
       parentEl.append(childEl);
       assert.equal(pageFunctions.getNodeSelector(childEl), 'div#wrapper > div.child');
     });
+
+    it('Uses the id attribute of a form that has a control named "id"', () => {
+      const formEl = document.createElement('form');
+      formEl.setAttribute('id', 'product-form');
+      const inputEl = document.createElement('input');
+      inputEl.name = 'id';
+      formEl.append(inputEl);
+      // `form.id` is the control in browsers, but not in jsdom.
+      Object.defineProperty(formEl, 'id', {value: inputEl});
+      assert.equal(pageFunctions.getNodeSelector(inputEl), 'form#product-form > input');
+    });
   });
 
   describe('getNodeLabel', () => {

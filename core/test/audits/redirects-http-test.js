@@ -39,6 +39,18 @@ describe('Security: HTTP->HTTPS audit', () => {
     assert.equal(product.notApplicable, true);
   });
 
+  it('not applicable on an IPv6 loopback address', () => {
+    const product = RedirectsHTTP.audit({
+      URL: {
+        requestedUrl: 'http://[::1]:8080/page.html',
+        finalDisplayedUrl: 'http://[::1]:8080/page.html',
+      },
+    });
+
+    assert.equal(product.score, null);
+    assert.equal(product.notApplicable, true);
+  });
+
   it('not applicable if requestedUrl is secure', () => {
     const product = RedirectsHTTP.audit({
       URL: {

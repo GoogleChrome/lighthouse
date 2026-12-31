@@ -111,8 +111,8 @@ yarn add lighthouse
 Run it:
 
 ```javascript
-const lighthouse = require('lighthouse');
-const chromeLauncher = require('chrome-launcher');
+import lighthouse from 'lighthouse';
+import * as chromeLauncher from 'chrome-launcher';
 
 function launchChromeAndRunLighthouse(url, flags = {}, config = null) {
   return chromeLauncher.launch(flags).then(chrome => {
@@ -120,7 +120,7 @@ function launchChromeAndRunLighthouse(url, flags = {}, config = null) {
     return lighthouse(url, flags, config).then(results => {
       chrome.kill();
       return results;
-    }
+    });
   });
 }
 

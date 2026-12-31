@@ -20,11 +20,10 @@
   "audits": {
     "is-on-https": {
       "id": "is-on-https",
-      "title": "Does not use HTTPS",
+      "title": "Uses HTTPS",
       "description": "All sites should be protected with HTTPS, even ones that don't handle sensitive data. This includes avoiding [mixed content](https://developers.google.com/web/fundamentals/security/prevent-mixed-content/what-is-mixed-content), where some resources are loaded over HTTP despite the initial request being served over HTTPS. HTTPS prevents intruders from tampering with or passively listening in on the communications between your app and your users, and is a prerequisite for HTTP/2 and many new web platform APIs. [Learn more about HTTPS](https://developer.chrome.com/docs/lighthouse/pwa/is-on-https/).",
-      "score": 0,
+      "score": 1,
       "scoreDisplayMode": "binary",
-      "displayValue": "1 insecure request found",
       "details": {
         "type": "table",
         "headings": [
@@ -39,12 +38,7 @@
             "label": "Request Resolution"
           }
         ],
-        "items": [
-          {
-            "url": "http://[::1]:10503/dobetterweb/empty_module.js?extra_header=Set-Cookie%3DFoo%253DBar%253BSameSite%253DNone%253BSecure%253B",
-            "resolution": "Allowed"
-          }
-        ]
+        "items": []
       }
     },
     "redirects-http": {
@@ -732,7 +726,7 @@
     "image-size-responsive": {
       "id": "image-size-responsive",
       "title": "Serves images with low resolution",
-      "description": "Image natural dimensions should be proportional to the display size and the pixel ratio to maximize image clarity. [Learn how to provide responsive images](https://web.dev/articles/serve-responsive-images).",
+      "description": "Image natural dimensions should be proportional to the display size and the device pixel ratio (DPR) to maximize image clarity. Expected sizes multiply the displayed size by the DPR, rounded down to 1x, 1.5x, or 2x. [Learn how to provide responsive images](https://web.dev/articles/serve-responsive-images).",
       "score": 0,
       "scoreDisplayMode": "binary",
       "details": {
@@ -1946,7 +1940,7 @@
     "resource-summary": {
       "id": "resource-summary",
       "title": "Resources Summary",
-      "description": "Aggregates all network requests and groups them by type. The \"Third-party\" row overlaps with the others: its requests are also counted in their resource type rows and in \"Total\".",
+      "description": "Aggregates all network requests and groups them by type. Excludes non-network requests (such as `data:` and `blob:` URLs) and `/favicon.ico`. The \"Third-party\" row overlaps with the others: its requests are also counted in their resource type rows and in \"Total\".",
       "score": 1,
       "scoreDisplayMode": "informative",
       "details": {
@@ -2737,7 +2731,7 @@
     "aria-dialog-name": {
       "id": "aria-dialog-name",
       "title": "Elements with `role=\"dialog\"` or `role=\"alertdialog\"` have accessible names.",
-      "description": "ARIA dialog elements without accessible names may prevent screen readers users from discerning the purpose of these elements. [Learn how to make ARIA dialog elements more accessible](https://dequeuniversity.com/rules/axe/4.14/aria-dialog-name).",
+      "description": "ARIA dialog elements without accessible names may prevent screen reader users from discerning the purpose of these elements. [Learn how to make ARIA dialog elements more accessible](https://dequeuniversity.com/rules/axe/4.14/aria-dialog-name).",
       "score": null,
       "scoreDisplayMode": "notApplicable"
     },
@@ -2765,8 +2759,8 @@
     },
     "aria-hidden-focus": {
       "id": "aria-hidden-focus",
-      "title": "`[aria-hidden=\"true\"]` elements do not contain focusable descendents",
-      "description": "Focusable descendents within an `[aria-hidden=\"true\"]` element prevent those interactive elements from being available to users of assistive technologies like screen readers. [Learn how `aria-hidden` affects focusable elements](https://dequeuniversity.com/rules/axe/4.14/aria-hidden-focus).",
+      "title": "`[aria-hidden=\"true\"]` elements do not contain focusable descendants",
+      "description": "Focusable descendants within an `[aria-hidden=\"true\"]` element prevent those interactive elements from being available to users of assistive technologies like screen readers. [Learn how `aria-hidden` affects focusable elements](https://dequeuniversity.com/rules/axe/4.14/aria-hidden-focus).",
       "score": null,
       "scoreDisplayMode": "notApplicable"
     },
@@ -2794,7 +2788,7 @@
     "aria-prohibited-attr": {
       "id": "aria-prohibited-attr",
       "title": "Elements use only permitted ARIA attributes",
-      "description": "Using ARIA attributes in roles where they are prohibited can mean that important information is not communicated to users of assistive technologies. [Learn more about prohibited ARIA roles](https://dequeuniversity.com/rules/axe/4.14/aria-prohibited-attr).",
+      "description": "Using ARIA attributes in roles where they are prohibited can mean that important information is not communicated to users of assistive technologies. [Learn more about prohibited ARIA attributes](https://dequeuniversity.com/rules/axe/4.14/aria-prohibited-attr).",
       "score": 1,
       "scoreDisplayMode": "binary",
       "details": {
@@ -2873,8 +2867,8 @@
     },
     "aria-text": {
       "id": "aria-text",
-      "title": "Elements with the `role=text` attribute do not have focusable descendents.",
-      "description": "Adding `role=text` around a text node split by markup enables VoiceOver to treat it as one phrase, but the element's focusable descendents will not be announced. [Learn more about the `role=text` attribute](https://dequeuniversity.com/rules/axe/4.14/aria-text).",
+      "title": "Elements with the `role=text` attribute do not have focusable descendants.",
+      "description": "Adding `role=text` around a text node split by markup enables VoiceOver to treat it as one phrase, but the element's focusable descendants will not be announced. [Learn more about the `role=text` attribute](https://dequeuniversity.com/rules/axe/4.14/aria-text).",
       "score": null,
       "scoreDisplayMode": "notApplicable"
     },
@@ -3025,7 +3019,7 @@
     "empty-heading": {
       "id": "empty-heading",
       "title": "All heading elements contain content.",
-      "description": "A heading with no content or inaccessible text prevent screen reader users from accessing information on the page's structure. [Learn more about headings](https://dequeuniversity.com/rules/axe/4.14/empty-heading).",
+      "description": "A heading with no content or inaccessible text prevents screen reader users from accessing information on the page's structure. [Learn more about headings](https://dequeuniversity.com/rules/axe/4.14/empty-heading).",
       "score": null,
       "scoreDisplayMode": "notApplicable"
     },
@@ -3146,8 +3140,8 @@
     },
     "identical-links-same-purpose": {
       "id": "identical-links-same-purpose",
-      "title": "Identical links have the same purpose.",
-      "description": "Links with the same destination should have the same description, to help users understand the link's purpose and decide whether to follow it. [Learn more about identical links](https://dequeuniversity.com/rules/axe/4.14/identical-links-same-purpose).",
+      "title": "Links with the same name have a similar purpose.",
+      "description": "Links that have the same accessible name should lead to destinations with a similar purpose, so users can understand what each link does before deciding whether to follow it. [Learn more about identical links](https://dequeuniversity.com/rules/axe/4.14/identical-links-same-purpose).",
       "score": null,
       "scoreDisplayMode": "notApplicable"
     },
@@ -3374,7 +3368,7 @@
     "input-button-name": {
       "id": "input-button-name",
       "title": "Input buttons have discernible text.",
-      "description": "Adding discernable and accessible text to input buttons may help screen reader users understand the purpose of the input button. [Learn more about input buttons](https://dequeuniversity.com/rules/axe/4.14/input-button-name).",
+      "description": "Adding discernible and accessible text to input buttons may help screen reader users understand the purpose of the input button. [Learn more about input buttons](https://dequeuniversity.com/rules/axe/4.14/input-button-name).",
       "score": null,
       "scoreDisplayMode": "notApplicable"
     },
@@ -5161,6 +5155,27 @@
       },
       "guidanceLevel": 3
     },
+    "character-set-insight": {
+      "id": "character-set-insight",
+      "title": "Declare a character encoding",
+      "description": "A character encoding declaration is required. It can be done with a meta charset tag in the first 1024 bytes of the HTML or in the Content-Type HTTP response header. [Learn more about declaring the character encoding](https://developer.chrome.com/docs/insights/charset/).",
+      "score": 1,
+      "scoreDisplayMode": "numeric",
+      "details": {
+        "type": "checklist",
+        "items": {
+          "httpCharset": {
+            "label": "Declares charset in HTTP header",
+            "value": true
+          },
+          "metaCharset": {
+            "label": "Couldn’t determine meta charset declaration from trace",
+            "value": false
+          }
+        }
+      },
+      "guidanceLevel": 3
+    },
     "cls-culprits-insight": {
       "id": "cls-culprits-insight",
       "title": "Layout shift culprits",
@@ -6212,6 +6227,7 @@
       "disabled": false
     },
     "emulatedUserAgent": "Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36",
+    "emulatedUserAgentMetadata": null,
     "auditMode": true,
     "gatherMode": false,
     "clearStorageTypes": [
@@ -6280,6 +6296,11 @@
         },
         {
           "id": "cache-insight",
+          "weight": 0,
+          "group": "insights"
+        },
+        {
+          "id": "character-set-insight",
           "weight": 0,
           "group": "insights"
         },
@@ -7006,7 +7027,7 @@
         }
       ],
       "id": "best-practices",
-      "score": 0.31
+      "score": 0.5
     },
     "seo": {
       "title": "SEO",
@@ -10063,6 +10084,12 @@
       },
       {
         "startTime": 0,
+        "name": "lh:audit:character-set-insight",
+        "duration": 100,
+        "entryType": "measure"
+      },
+      {
+        "startTime": 0,
         "name": "lh:audit:cls-culprits-insight",
         "duration": 100,
         "entryType": "measure"
@@ -10231,28 +10258,17 @@
       "warningHeader": "Warnings: "
     },
     "icuMessagePaths": {
-      "core/audits/is-on-https.js | failureTitle": [
+      "core/audits/is-on-https.js | title": [
         "audits[is-on-https].title"
       ],
       "core/audits/is-on-https.js | description": [
         "audits[is-on-https].description"
-      ],
-      "core/audits/is-on-https.js | displayValue": [
-        {
-          "values": {
-            "itemCount": 1
-          },
-          "path": "audits[is-on-https].displayValue"
-        }
       ],
       "core/audits/is-on-https.js | columnInsecureURL": [
         "audits[is-on-https].details.headings[0].label"
       ],
       "core/audits/is-on-https.js | columnResolution": [
         "audits[is-on-https].details.headings[1].label"
-      ],
-      "core/audits/is-on-https.js | allowed": [
-        "audits[is-on-https].details.items[0].resolution"
       ],
       "core/audits/redirects-http.js | title": [
         "audits[redirects-http].title"
@@ -11544,6 +11560,18 @@
       ],
       "core/lib/i18n/i18n.js | columnCacheTTL": [
         "audits[cache-insight].details.headings[1].label"
+      ],
+      "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | title": [
+        "audits[character-set-insight].title"
+      ],
+      "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | description": [
+        "audits[character-set-insight].description"
+      ],
+      "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | passingHttpHeader": [
+        "audits[character-set-insight].details.items.httpCharset.label"
+      ],
+      "node_modules/@paulirish/trace_engine/models/trace/insights/CharacterSet.js | failedMetaCharsetUnknown": [
+        "audits[character-set-insight].details.items.metaCharset.label"
       ],
       "node_modules/@paulirish/trace_engine/models/trace/insights/CLSCulprits.js | title": [
         "audits[cls-culprits-insight].title"

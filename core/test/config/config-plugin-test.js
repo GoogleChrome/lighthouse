@@ -339,6 +339,29 @@ describe('ConfigPlugin', () => {
         assert.throws(() => ConfigPlugin.parsePlugin(pluginClone, nicePluginName),
           /^Error: lighthouse-plugin-nice-plugin has an invalid auditRef group/);
       });
+
+      it('passes through and prefixes auditRef tags', () => {
+        const pluginClone = deepClone(nicePlugin);
+        pluginClone.category.auditRefs[0].tags = ['group-a', 'group-b'];
+        const pluginJson = ConfigPlugin.parsePlugin(pluginClone, nicePluginName);
+        assert.ok(pluginJson.categories);
+        assert.deepStrictEqual(pluginJson.categories[nicePluginName].auditRefs[0].tags, [
+          'lighthouse-plugin-nice-plugin-group-a',
+          'lighthouse-plugin-nice-plugin-group-b',
+        ]);
+      });
+
+      it('throws if auditRef has invalid tags', () => {
+        const pluginClone = deepClone(nicePlugin);
+        pluginClone.category.auditRefs[0].tags = 'group-a';
+        assert.throws(() => ConfigPlugin.parsePlugin(pluginClone, nicePluginName),
+          /^Error: lighthouse-plugin-nice-plugin has invalid auditRef tags/);
+
+        const pluginClone2 = deepClone(nicePlugin);
+        pluginClone2.category.auditRefs[0].tags = ['group-a', 55];
+        assert.throws(() => ConfigPlugin.parsePlugin(pluginClone2, nicePluginName),
+          /^Error: lighthouse-plugin-nice-plugin has invalid auditRef tags/);
+      });
     });
   });
 

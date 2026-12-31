@@ -108,36 +108,10 @@ describe('Sized images audit', () => {
   });
 
   describe('has empty width', () => {
-    it('fails when an image only has attribute height', async () => {
-      const result = await runAudit({
-        attributeWidth: '',
-        attributeHeight: '100',
-        cssEffectiveRules: {
-          width: null,
-          height: null,
-        },
-      });
-      expect(result.score).toEqual(0);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
     it('fails when an image only has css height', async () => {
       const result = await runAudit({
         attributeWidth: '',
         attributeHeight: '',
-        cssEffectiveRules: {
-          width: null,
-          height: '100',
-        },
-      });
-      expect(result.score).toEqual(0);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('fails when an image only has attribute height & css height', async () => {
-      const result = await runAudit({
-        attributeWidth: '',
-        attributeHeight: '100',
         cssEffectiveRules: {
           width: null,
           height: '100',
@@ -162,35 +136,9 @@ describe('Sized images audit', () => {
   });
 
   describe('has empty height', () => {
-    it('fails when an image only has attribute width', async () => {
-      const result = await runAudit({
-        attributeWidth: '100',
-        attributeHeight: '',
-        cssEffectiveRules: {
-          width: null,
-          height: null,
-        },
-      });
-      expect(result.score).toEqual(0);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
     it('fails when an image only has css width', async () => {
       const result = await runAudit({
         attributeWidth: '',
-        attributeHeight: '',
-        cssEffectiveRules: {
-          width: '100',
-          height: null,
-        },
-      });
-      expect(result.score).toEqual(0);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('fails when an image only has attribute width & css width', async () => {
-      const result = await runAudit({
-        attributeWidth: '100',
         attributeHeight: '',
         cssEffectiveRules: {
           width: '100',
@@ -216,45 +164,6 @@ describe('Sized images audit', () => {
   });
 
   describe('has explicit width and height', () => {
-    it('passes when an image has attribute width and css height', async () => {
-      const result = await runAudit({
-        attributeWidth: '100',
-        attributeHeight: '',
-        cssEffectiveRules: {
-          width: null,
-          height: '100',
-        },
-      });
-      expect(result.score).toEqual(1);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('passes when an image has attribute width and attribute height', async () => {
-      const result = await runAudit({
-        attributeWidth: '100',
-        attributeHeight: '100',
-        cssEffectiveRules: {
-          width: null,
-          height: null,
-        },
-      });
-      expect(result.score).toEqual(1);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('passes when an image has css width and attribute height', async () => {
-      const result = await runAudit({
-        attributeWidth: '',
-        attributeHeight: '100',
-        cssEffectiveRules: {
-          width: '100',
-          height: null,
-        },
-      });
-      expect(result.score).toEqual(1);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
     it('passes when an image has css width and css height', async () => {
       const result = await runAudit({
         attributeWidth: '',
@@ -268,78 +177,13 @@ describe('Sized images audit', () => {
       expect(result.metricSavings).toEqual({CLS: 0});
     });
 
-    it('passes when an image has css & attribute width and css height', async () => {
-      const result = await runAudit({
-        attributeWidth: '100',
-        attributeHeight: '',
-        cssEffectiveRules: {
-          width: '100',
-          height: '100',
-        },
-      });
-      expect(result.score).toEqual(1);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('passes when an image has css & attribute width and attribute height', async () => {
-      const result = await runAudit({
-        attributeWidth: '100',
-        attributeHeight: '100',
-        cssEffectiveRules: {
-          width: '100',
-          height: null,
-        },
-      });
-      expect(result.score).toEqual(1);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('passes when an image has css & attribute height and css width', async () => {
-      const result = await runAudit({
-        attributeWidth: '',
-        attributeHeight: '100',
-        cssEffectiveRules: {
-          width: '100',
-          height: '100',
-        },
-      });
-      expect(result.score).toEqual(1);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('passes when an image has css & attribute height and attribute width', async () => {
-      const result = await runAudit({
-        attributeWidth: '100',
-        attributeHeight: '100',
-        cssEffectiveRules: {
-          width: null,
-          height: '100',
-        },
-      });
-      expect(result.score).toEqual(1);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('passes when an image has css & attribute height and css & attribute width', async () => {
-      const result = await runAudit({
-        attributeWidth: '100',
-        attributeHeight: '100',
-        cssEffectiveRules: {
-          width: '100',
-          height: '100',
-        },
-      });
-      expect(result.score).toEqual(1);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('passes when an image has attribute width/height of zero', async () => {
+    it('passes when an image has css width/height of zero', async () => {
       const result = await runAudit({
         attributeWidth: '0',
         attributeHeight: '0',
         cssEffectiveRules: {
-          width: null,
-          height: null,
+          width: '0px',
+          height: '0px',
         },
         node: {
           boundingRect: {
@@ -373,45 +217,6 @@ describe('Sized images audit', () => {
   });
 
   describe('has invalid or non-explicit width', () => {
-    it('fails when an image has invalid width attribute', async () => {
-      const result = await runAudit({
-        attributeWidth: '-200',
-        attributeHeight: '100',
-        cssEffectiveRules: {
-          width: null,
-          height: null,
-        },
-      });
-      expect(result.score).toEqual(0);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('fails when an image has invalid height attribute', async () => {
-      const result = await runAudit({
-        attributeWidth: '100',
-        attributeHeight: '-200',
-        cssEffectiveRules: {
-          width: null,
-          height: null,
-        },
-      });
-      expect(result.score).toEqual(0);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('fails when an image has percentage height attribute', async () => {
-      const result = await runAudit({
-        attributeWidth: '100',
-        attributeHeight: '100%',
-        cssEffectiveRules: {
-          width: null,
-          height: null,
-        },
-      });
-      expect(result.score).toEqual(0);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
     it('fails when an image has percentage css height', async () => {
       const result = await runAudit({
         attributeWidth: '',
@@ -494,97 +299,60 @@ describe('Sized images audit', () => {
       expect(result.metricSavings).toEqual({CLS: 0});
     });
 
-    it('passes when an image has invalid width attribute, and explicit css width', async () => {
-      const result = await runAudit({
-        attributeWidth: '-200',
-        attributeHeight: '100',
-        cssEffectiveRules: {
-          width: '100',
-          height: null,
-        },
-      });
-      expect(result.score).toEqual(1);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('passes when an image has invalid height attribute, and valid css height', async () => {
-      const result = await runAudit({
-        attributeWidth: '100',
-        attributeHeight: '-200',
-        cssEffectiveRules: {
-          width: null,
-          height: '100',
-        },
-      });
-      expect(result.score).toEqual(1);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('passes when an image has nonexplicit css width, and valid attribute width', async () => {
+    it('fails when css overrides html width attribute to auto', async () => {
       const result = await runAudit({
         attributeWidth: '100',
         attributeHeight: '',
         cssEffectiveRules: {
-          width: 'auto',
-          height: '100',
+          width: null,
+          height: '100px',
+          aspectRatio: null,
         },
       });
-      expect(result.score).toEqual(1);
+      expect(result.score).toEqual(0);
       expect(result.metricSavings).toEqual({CLS: 0});
     });
 
-    it('passes when an image has nonexplicit css height, and valid attribute height', async () => {
+    it('fails when css overrides html height attribute to auto', async () => {
       const result = await runAudit({
         attributeWidth: '',
         attributeHeight: '100',
         cssEffectiveRules: {
-          width: '100',
-          height: 'auto',
+          width: '100px',
+          height: null,
+          aspectRatio: null,
         },
       });
-      expect(result.score).toEqual(1);
+      expect(result.score).toEqual(0);
       expect(result.metricSavings).toEqual({CLS: 0});
     });
 
-    it('passes when an image has nonexplicit css width & height, and valid attribute width & height', // eslint-disable-line max-len
+    it('fails when css overrides html width and height attributes to auto', async () => {
+      const result = await runAudit({
+        attributeWidth: '100',
+        attributeHeight: '100',
+        cssEffectiveRules: {
+          width: null,
+          height: null,
+          aspectRatio: 'auto 100 / 100',
+        },
+      });
+      expect(result.score).toEqual(0);
+      expect(result.metricSavings).toEqual({CLS: 0});
+    });
+
+    it('passes when css overrides one html attribute to auto but synthesized aspect-ratio remains',
     async () => {
       const result = await runAudit({
         attributeWidth: '100',
         attributeHeight: '100',
         cssEffectiveRules: {
-          width: 'auto',
-          height: 'auto',
+          width: '100px',
+          height: null,
+          aspectRatio: 'auto 100 / 100',
         },
       });
       expect(result.score).toEqual(1);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('passes when an image has invalid attribute width & height, and valid css width & height',
-    async () => {
-      const result = await runAudit({
-        attributeWidth: '-200',
-        attributeHeight: '-200',
-        cssEffectiveRules: {
-          width: '100',
-          height: '100',
-        },
-      });
-      expect(result.score).toEqual(1);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('fails when an image has invalid attribute width & height, and nonexplicit css width & height', // eslint-disable-line max-len
-    async () => {
-      const result = await runAudit({
-        attributeWidth: '-200',
-        attributeHeight: '-200',
-        cssEffectiveRules: {
-          width: 'auto',
-          height: 'auto',
-        },
-      });
-      expect(result.score).toEqual(0);
       expect(result.metricSavings).toEqual({CLS: 0});
     });
   });
@@ -609,26 +377,12 @@ describe('Sized images audit', () => {
         attributeWidth: '100',
         attributeHeight: '',
         cssEffectiveRules: {
-          width: null,
+          width: '100px',
           height: null,
           aspectRatio: 'auto',
         },
       });
       expect(result.score).toEqual(0);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it('passes when CSS aspect-ratio and attribute width are explicit', async () => {
-      const result = await runAudit({
-        attributeWidth: '100',
-        attributeHeight: '',
-        cssEffectiveRules: {
-          width: null,
-          height: null,
-          aspectRatio: '1 / 1',
-        },
-      });
-      expect(result.score).toEqual(1);
       expect(result.metricSavings).toEqual({CLS: 0});
     });
 
@@ -639,6 +393,20 @@ describe('Sized images audit', () => {
         cssEffectiveRules: {
           width: '100',
           height: null,
+          aspectRatio: '1 / 1',
+        },
+      });
+      expect(result.score).toEqual(1);
+      expect(result.metricSavings).toEqual({CLS: 0});
+    });
+
+    it('passes when CSS aspect-ratio and height are explicit', async () => {
+      const result = await runAudit({
+        attributeWidth: '',
+        attributeHeight: '',
+        cssEffectiveRules: {
+          width: null,
+          height: '100px',
           aspectRatio: '1 / 1',
         },
       });
@@ -674,6 +442,10 @@ describe('Sized images audit', () => {
           {
             attributeWidth: '100',
             attributeHeight: '150',
+            cssEffectiveRules: {
+              width: '100px',
+              height: '150px',
+            },
           },
           'image2.png'
         ),
@@ -703,17 +475,6 @@ describe('Sized images audit', () => {
       const result = await runAudit({
         attributeWidth: '',
         attributeHeight: '',
-        cssEffectiveRules: undefined,
-      });
-      expect(result.details.items.length).toEqual(0);
-      expect(result.score).toEqual(1);
-      expect(result.metricSavings).toEqual({CLS: 0});
-    });
-
-    it(`passes because it's html-sized, even we cannot be conclusive about css-sized`, async () => {
-      const result = await runAudit({
-        attributeWidth: '10',
-        attributeHeight: '10',
         cssEffectiveRules: undefined,
       });
       expect(result.details.items.length).toEqual(0);

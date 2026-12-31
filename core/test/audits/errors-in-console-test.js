@@ -344,5 +344,25 @@ describe('ConsoleMessages error logs audit', () => {
       assert.equal(auditResult.score, 1);
       assert.equal(auditResult.details.items.length, 0);
     });
+
+    it('does not count ignored messages toward the error limit', async () => {
+      const context = {options: ErrorLogsAudit.defaultOptions, computedCache: new Map()};
+      const blocked = Array.from({length: MAX_CONSOLE_ERRORS}, () => ({
+        source: 'network',
+        level: 'error',
+        text: 'Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector',
+      }));
+      const auditResult = await ErrorLogsAudit.audit({
+        ConsoleMessages: [
+          ...blocked,
+          {source: 'exception', level: 'error', text: 'Uncaught TypeError: x is undefined'},
+        ],
+        SourceMaps: [],
+        Scripts: [],
+      }, context);
+      assert.equal(auditResult.score, 0);
+      assert.equal(auditResult.details.items.length, 1);
+      assert.equal(auditResult.details.items[0].description, 'Uncaught TypeError: x is undefined');
+    });
   });
 });

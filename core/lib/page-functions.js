@@ -238,6 +238,10 @@ function computeBenchmarkIndex() {
     }
 
     const durationInSeconds = (performance.now() - start) / 1000;
+    const idx = iterations % arrA.length;
+    if (arrA[idx] === -1 || arrB[idx] === -1) {
+      throw new Error('will never happen, but prevents compiler optimizations');
+    }
     return Math.round(iterations / 10 / durationInSeconds);
   }
 
@@ -309,8 +313,10 @@ function getNodeSelector(element) {
    */
   function getSelectorPart(element) {
     let part = element.tagName.toLowerCase();
-    if (element.id) {
-      part += '#' + element.id;
+    // Use the attribute: `form.id` returns a control of the form if its name is "id".
+    const id = element.getAttribute('id');
+    if (id) {
+      part += '#' + id;
     } else if (element.classList.length > 0) {
       part += '.' + element.classList[0];
     }

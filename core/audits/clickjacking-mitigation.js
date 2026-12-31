@@ -7,6 +7,7 @@
 import {Audit} from './audit.js';
 import {MainResource} from '../computed/main-resource.js';
 import * as i18n from '../lib/i18n/i18n.js';
+import {parseCsp} from '../lib/csp-evaluator.js';
 
 const UIStrings = {
   /** Title of a Lighthouse audit that evaluates whether the set CSP or XFO header is mitigating clickjacking attacks. "XFO" stands for "X-Frame-Options" and should not be translated. "CSP" stands for "Content-Security-Policy" and should not be translated. "clickjacking" should not be translated. */
@@ -20,6 +21,9 @@ const UIStrings = {
 };
 
 const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
+
+/** Matches the CSP sources that every site matches, such as `*`, `https:`, `https://*`, and `https://*:*`. */
+const ANY_SITE_REGEX = /^((https?:\/\/)?\*(:\*)?\/?|https?:)$/i;
 
 class ClickjackingMitigation extends Audit {
   /**
@@ -85,18 +89,26 @@ class ClickjackingMitigation extends Audit {
   static constructResults(cspHeaders, xfoHeaders) {
     const allowedDirectives = ['deny', 'sameorigin'];
 
-    // Check for frame-ancestors in CSP.
+    // Check for a frame-ancestors directive in CSP. Directive names are case-insensitive.
+    let hasFrameAncestors = false;
     for (const cspHeader of cspHeaders) {
-      if (cspHeader.includes('frame-ancestors')) {
-        // Pass the audit if frame-ancestors is present.
+      const sources = parseCsp(cspHeader).directives['frame-ancestors'];
+      if (sources === undefined) continue;
+
+      hasFrameAncestors = true;
+      if (!sources.some(source => ANY_SITE_REGEX.test(source))) {
+        // Pass the audit if frame-ancestors keeps some sites out.
         return {score: 1, results: []};
       }
     }
 
-    for (const actualDirective of xfoHeaders) {
-      if (allowedDirectives.includes(actualDirective)) {
-        // DENY or SAMEORIGIN are present.
-        return {score: 1, results: []};
+    // Browsers ignore XFO if there is a frame-ancestors directive.
+    if (!hasFrameAncestors) {
+      for (const actualDirective of xfoHeaders) {
+        if (allowedDirectives.includes(actualDirective)) {
+          // DENY or SAMEORIGIN are present.
+          return {score: 1, results: []};
+        }
       }
     }
 

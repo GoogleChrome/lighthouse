@@ -300,6 +300,69 @@ describe('constructResults', () => {
             'No frame control policy found');
   });
 
+  it('passes when the frame-ancestors directive name is not lowercase', () => {
+    const {score, results} = ClickjackingMitigation.constructResults(
+        [`default-src 'self'; Frame-Ancestors 'none'`], []);
+    expect(score).toEqual(1);
+    expect(results).toEqual([]);
+  });
+
+  it('fails when frame-ancestors only appears inside another directive', () => {
+    const {score, results} = ClickjackingMitigation.constructResults([
+      `script-src https://cdn.example.com/frame-ancestors.js`,
+      `default-src 'self'; report-uri https://example.com/csp?frame-ancestors`,
+    ], []);
+    expect(score).toEqual(0);
+    expect(results[0].description)
+        .toBeDisplayString('No frame control policy found');
+  });
+
+  it('fails when frame-ancestors allows every site', () => {
+    const permissiveSources = [
+      '*',
+      '*:*',
+      'https:',
+      'http: https:',
+      `'self' https://*`,
+      'https://*:*',
+      'https://*/',
+      'http://*:*/',
+    ];
+    for (const sources of permissiveSources) {
+      const {score, results} =
+          ClickjackingMitigation.constructResults([`frame-ancestors ${sources}`], []);
+      expect(score).toEqual(0);
+      expect(results[0].description)
+          .toBeDisplayString('No frame control policy found');
+    }
+  });
+
+  it('passes when frame-ancestors only allows some sites', () => {
+    const restrictiveSources = [
+      `'self'`,
+      '',
+      '*.example.com',
+      'https://*.example.com',
+      'https://*:8443',
+      'https://*/allowed/',
+    ];
+    for (const sources of restrictiveSources) {
+      const {score} = ClickjackingMitigation.constructResults([`frame-ancestors ${sources}`], []);
+      expect(score).toEqual(1);
+    }
+  });
+
+  it('passes when one of several CSPs restricts frame-ancestors', () => {
+    const {score} = ClickjackingMitigation.constructResults(
+        ['frame-ancestors *', `frame-ancestors 'self'`], []);
+    expect(score).toEqual(1);
+  });
+
+  it('ignores XFO when there is a frame-ancestors directive', () => {
+    const {score} = ClickjackingMitigation.constructResults(['frame-ancestors *'], ['deny']);
+    expect(score).toEqual(0);
+  });
+
   it('returns single item for no XFO and no CSP', () => {
     const {score, results} = ClickjackingMitigation.constructResults(``, []);
     expect(score).toEqual(0);

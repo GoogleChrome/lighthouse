@@ -296,6 +296,12 @@ message LighthouseResult {
 
     // Precomputed lantern estimates to use instead of observed analysis.
     google.protobuf.Struct precomputed_lantern_data = 32;
+
+    // User agent client hints to apply along with the emulated user agent.
+    // Can be an object with any of `platform`, `platformVersion`,
+    // `architecture` and `model`, `false` to apply no client hints, or `null`
+    // to use the defaults for the form factor.
+    google.protobuf.Value emulated_user_agent_metadata = 33;
   }
 
   // The settings that were used to run this audit
@@ -404,6 +410,11 @@ message LhrCategory {
 
     // Any audit IDs closely relevant to this one.
     repeated string relevant_audits = 5;
+
+    // Optional secondary groupings (e.g. subject matter), each shown as a pill and
+    // used for filtering in standard categories (not performance). Each matches a
+    // key of `category_groups`.
+    repeated string tags = 6;
   }
 
   // References to all the audit members and their weight in this category.

@@ -1,5 +1,7 @@
 # Using Puppeteer with Lighthouse
 
+> **Note:** For automating interactions, multi-step journeys, or timespan and snapshot audits, use [Lighthouse User Flows](./user-flows.md). It is built on top of Puppeteer and is the recommended approach for most workflows beyond a single page load.
+
 ## Recipes
 
 ### [Using Puppeteer for authenticated pages](./recipes/auth/README.md)
@@ -20,13 +22,11 @@ import lighthouse from 'lighthouse';
 const url = 'https://chromestatus.com/features';
 
 // Use Puppeteer to launch headless Chrome
-// - Omit `--enable-automation` (See https://github.com/GoogleChrome/lighthouse/issues/12988)
 // - Don't use 800x600 default viewport
 const browser = await puppeteer.launch({
   // Set to false if you want to see the script in action.
   headless: 'new',
   defaultViewport: null,
-  ignoreDefaultArgs: ['--enable-automation']
 });
 const page = await browser.newPage();
 

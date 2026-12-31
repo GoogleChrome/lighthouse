@@ -50,6 +50,7 @@ import perfFrameMetrics from './test-definitions/perf-frame-metrics.js';
 import perfPreload from './test-definitions/perf-preload.js';
 import perfTraceElements from './test-definitions/perf-trace-elements.js';
 import redirectsClientPaintServer from './test-definitions/redirects-client-paint-server.js';
+import redirectsCrossProcess from './test-definitions/redirects-cross-process.js';
 import redirectsHistoryPushState from './test-definitions/redirects-history-push-state.js';
 import redirectsHttp from './test-definitions/redirects-http.js';
 import redirectsMultipleServer from './test-definitions/redirects-multiple-server.js';
@@ -122,6 +123,7 @@ const smokeTests = [
   perfPreload,
   perfTraceElements,
   redirectsClientPaintServer,
+  redirectsCrossProcess,
   redirectsHistoryPushState,
   redirectsHttp,
   redirectsMultipleServer,

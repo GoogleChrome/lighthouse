@@ -5,6 +5,7 @@
  */
 
 import {Audit} from '../audit.js';
+import {getRelTokens} from '../../lib/link-rel.js';
 import UrlUtils from '../../lib/url-utils.js';
 import * as i18n from '../../lib/i18n/i18n.js';
 
@@ -187,7 +188,7 @@ class LinkText extends Audit {
   static audit(artifacts) {
     const failingLinks = artifacts.AnchorElements
       .filter(link => {
-        if (!link.href || link.rel.includes('nofollow')) return false;
+        if (!link.href || getRelTokens(link.rel).includes('nofollow')) return false;
 
         const href = link.href.toLowerCase();
         if (
@@ -206,7 +207,7 @@ class LinkText extends Audit {
             return true;
           }
 
-          const searchTerm = trimmedText.toLowerCase();
+          const searchTerm = trimmedText.toLowerCase().replace(/\s+/g, ' ');
           // Use language if detected, otherwise look at everything.
           if (link.textLang) {
             // Language tags are case-insensitive, e.g. `EN` and `en-US` are both English.

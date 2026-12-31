@@ -117,14 +117,17 @@ export class ReportRenderer {
       ? match[1].replace('/', ' ').replace('Chrome', 'Chromium')
       : 'Chromium';
     const channel = report.configSettings.channel;
-    const benchmarkIndex = report.environment.benchmarkIndex.toFixed(0);
     const axeVersion = report.environment.credits?.['axe-core'];
     const ardVersion = report.environment.credits?.['ard'];
 
-    const devicesTooltipTextLines = [
-      `${Globals.strings.runtimeSettingsBenchmark}: ${benchmarkIndex}`,
-      `${Globals.strings.runtimeSettingsCPUThrottling}: ${envValues.cpuThrottling}`,
-    ];
+    const devicesTooltipTextLines = [];
+    if (report.environment.benchmarkIndex) {
+      const benchmarkIndex = report.environment.benchmarkIndex.toFixed(0);
+      devicesTooltipTextLines.push(
+        `${Globals.strings.runtimeSettingsBenchmark}: ${benchmarkIndex}`);
+    }
+    devicesTooltipTextLines.push(
+      `${Globals.strings.runtimeSettingsCPUThrottling}: ${envValues.cpuThrottling}`);
     if (envValues.screenEmulation) {
       devicesTooltipTextLines.push(
         `${Globals.strings.runtimeSettingsScreenEmulation}: ${envValues.screenEmulation}`);

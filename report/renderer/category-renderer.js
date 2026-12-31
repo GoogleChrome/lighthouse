@@ -556,7 +556,38 @@ export class CategoryRenderer {
       });
     }
 
-    const numFailingAudits = clumps.get('failed')?.length;
+    const failedAudits = clumps.get('failed') || [];
+    const numFailingAudits = failedAudits.length;
+
+    // Audit tags reference keys of groupDefinitions, and are ordered by it. Rendered audit
+    // elements use the audit id.
+    const groupIds = Object.keys(groupDefinitions);
+    /** @type {Map<string, string[]>} */
+    const tagsByAuditId = new Map();
+    for (const auditRef of category.auditRefs) {
+      const tags = groupIds.filter(id => auditRef.tags?.includes(id));
+      if (tags.length) tagsByAuditId.set(auditRef.id, tags);
+    }
+
+    // Render a tag filter if any failing audits are tagged.
+    const failingTags =
+      new Set(failedAudits.flatMap(auditRef => tagsByAuditId.get(auditRef.id) || []));
+    const filterChoices = groupIds
+      .filter(id => failingTags.has(id))
+      .map(id => ({
+        id,
+        label: groupDefinitions[id].title,
+        title: groupDefinitions[id].description,
+      }));
+    if (filterChoices.length) {
+      this.renderAuditFilter(filterChoices, element, selectedTag => {
+        for (const auditEl of element.querySelectorAll('div.lh-audit')) {
+          const tags = tagsByAuditId.get(auditEl.id) || [];
+          auditEl.hidden = selectedTag !== 'All' && !tags.includes(selectedTag);
+        }
+      });
+    }
+
     // Render each clump.
     for (const [clumpId, auditRefs] of clumps) {
       if (auditRefs.length === 0) continue;
@@ -578,6 +609,18 @@ export class CategoryRenderer {
         openByDefault,
       });
       element.append(clumpElem);
+    }
+
+    // Add a pill for each of an audit's tags.
+    for (const auditEl of element.querySelectorAll('div.lh-audit')) {
+      const tags = tagsByAuditId.get(auditEl.id);
+      if (!tags) continue;
+      const descEl = this.dom.find('.lh-audit__description', auditEl);
+      for (const tag of tags) {
+        const adornEl = this.dom.createChildOf(descEl, 'span', 'lh-audit__adorn');
+        adornEl.title = groupDefinitions[tag].description || '';
+        adornEl.textContent = groupDefinitions[tag].title;
+      }
     }
 
     return element;

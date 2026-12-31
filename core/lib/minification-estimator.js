@@ -151,6 +151,11 @@ function computeTokenLength(content, features) {
         templateLiteralDepth.pop();
         totalTokenLength++;
         lastTokenEnd = i + 1;
+      } else if (char === '\\' && i + 1 < content.length) {
+        // Skip over any escaped characters, e.g. the quotes in the CSS class `.content-\[\'\'\]`
+        totalTokenLength += 2;
+        i++;
+        lastTokenEnd = i + 1;
       } else if (char === `'` || char === '"' || char === '`') {
         // Start the string
         isInString = true;

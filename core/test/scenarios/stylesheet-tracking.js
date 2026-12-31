@@ -11,9 +11,6 @@ import {snapshotGather} from '../../gather/snapshot-runner.js';
 import {createTestState} from './pptr-test-utils.js';
 import {LH_ROOT} from '../../../shared/root.js';
 
-/* eslint-env browser */
-/* global document */
-
 /**
  * Custom/plugin gatherer using the standard pattern of registering a
  * `CSS.styleSheetAdded` listener before calling `DOM.enable` + `CSS.enable`.
@@ -207,32 +204,19 @@ describe('User flow stylesheet tracking', function() {
       expect(getSortedStylesheetContents(customStylesheets)).toEqual(expectedStylesheets);
     });
 
-  it('collects stylesheets in standalone config when CSSUsage and ImageElements run first',
+  it('collects stylesheets in standalone config when CSSUsage runs first',
     async () => {
       const pageUrl = `${state.serverBaseUrl}/start.html`;
       await state.page.goto(pageUrl, {waitUntil: ['networkidle0']});
-
-      // Add an unsized image so ImageElements enables DOM + CSS to fetch matched CSS rules.
-      await state.page.evaluate(async () => {
-        const img = document.createElement('img');
-        img.src =
-          'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-        document.body.appendChild(img);
-        await img.decode();
-      });
 
       const {artifacts} = await snapshotGather(state.page, {
         config: {
           artifacts: [
             {id: 'CSSUsage', gatherer: 'css-usage'},
-            {id: 'ImageElements', gatherer: 'image-elements'},
             {id: 'Stylesheets', gatherer: 'stylesheets'},
           ],
         },
       });
-
-      expect(artifacts.ImageElements).toHaveLength(1);
-      expect(artifacts.ImageElements[0].cssEffectiveRules).toBeDefined();
 
       expect(getSortedStylesheetContents(artifacts.Stylesheets)).toEqual([
         'body {\n  border: 5px solid black;\n}',

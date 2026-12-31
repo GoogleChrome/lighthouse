@@ -16,10 +16,13 @@ import {Sentry} from '../lib/sentry.js';
  * @param {LH.Config.ResolvedConfig} resolvedConfig
  * @param {LH.Gatherer.Driver} driver
  * @param {{gatherMode: LH.Gatherer.GatherMode}} context
+ * @param {{benchmarkIndex?: number}} [options]
  * @return {Promise<LH.BaseArtifacts>}
  */
-async function getBaseArtifacts(resolvedConfig, driver, context) {
-  const BenchmarkIndex = await getBenchmarkIndex(driver.executionContext);
+async function getBaseArtifacts(resolvedConfig, driver, context, options = {}) {
+  const BenchmarkIndex = options.benchmarkIndex ?? (
+    context.gatherMode === 'snapshot' ? 0 : await getBenchmarkIndex(driver.executionContext)
+  );
   const {userAgent, product} = await getBrowserVersion(driver.defaultSession);
   const HostDPR = await getDevicePixelRatio(driver.executionContext);
 

@@ -97,8 +97,12 @@ function getSlowHostCpuWarning(context) {
   if (!isThrottledMethod || !isDefaultMultiplier) return;
 
   // Only warn if the device didn't meet the threshold.
+  // A BenchmarkIndex of 0 indicates it was not computed (e.g. snapshot mode).
   // See https://github.com/GoogleChrome/lighthouse/blob/main/docs/throttling.md#cpu-throttling
-  if (baseArtifacts.BenchmarkIndex > SLOW_CPU_BENCHMARK_INDEX_THRESHOLD) return;
+  if (!baseArtifacts.BenchmarkIndex ||
+      baseArtifacts.BenchmarkIndex > SLOW_CPU_BENCHMARK_INDEX_THRESHOLD) {
+    return;
+  }
 
   return str_(UIStrings.warningSlowHostCpu);
 }

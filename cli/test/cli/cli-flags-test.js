@@ -122,6 +122,69 @@ describe('CLI flags', function() {
     });
   });
 
+  describe('emulatedUserAgentMetadata', () => {
+    const url = 'http://www.example.com';
+
+    it('parses each property as a string', () => {
+      const flags = getFlags([
+        url,
+        '--emulatedUserAgentMetadata.platform=Android',
+        '--emulatedUserAgentMetadata.platformVersion=13.0',
+        '--emulatedUserAgentMetadata.architecture=',
+        '--emulatedUserAgentMetadata.model="Pixel 7"',
+      ].join(' '), {noExitOnFailure: true});
+      expect(flags.emulatedUserAgentMetadata).toStrictEqual({
+        platform: 'Android',
+        platformVersion: '13.0',
+        architecture: '',
+        model: 'Pixel 7',
+      });
+    });
+
+    it('only includes the properties that were set', () => {
+      const flags = getFlags(`${url} --emulatedUserAgentMetadata.platformVersion=15`,
+          {noExitOnFailure: true});
+      expect(flags.emulatedUserAgentMetadata).toStrictEqual({platformVersion: '15'});
+    });
+
+    it('parses the --no-emulatedUserAgentMetadata flag as false', () => {
+      const flags = getFlags(`${url} --no-emulatedUserAgentMetadata`, {noExitOnFailure: true});
+      expect(flags.emulatedUserAgentMetadata).toBe(false);
+    });
+
+    it('is not set by default', () => {
+      const flags = getFlags(url, {noExitOnFailure: true});
+      expect(flags).not.toHaveProperty('emulatedUserAgentMetadata');
+    });
+
+    it('throws on a value that is not an object', () => {
+      expect(() => getFlags(`${url} --emulatedUserAgentMetadata=Android`, {noExitOnFailure: true}))
+        .toThrow(`Invalid value: Argument 'emulatedUserAgentMetadata' must be an object`);
+      expect(() => getFlags(`${url} --emulatedUserAgentMetadata`, {noExitOnFailure: true}))
+        .toThrow(`Invalid value: Argument 'emulatedUserAgentMetadata' must be an object`);
+    });
+
+    it('throws on a property that is not a string', () => {
+      expect(() => getFlags(`${url} --no-emulatedUserAgentMetadata.model`, {noExitOnFailure: true}))
+        .toThrow(`Invalid value: 'emulatedUserAgentMetadata.model' must be a string`);
+    });
+
+    it('accepts kebab-case sub-properties', () => {
+      const flags = getFlags(`${url} --emulatedUserAgentMetadata.platform-version=13.0`,
+          {noExitOnFailure: true});
+      expect(flags.emulatedUserAgentMetadata).toStrictEqual({platformVersion: '13.0'});
+    });
+
+    it('throws on an unrecognized property', () => {
+      expect(() => getFlags(`${url} --emulatedUserAgentMetadata.platformVersoin=13.0`,
+          {noExitOnFailure: true}))
+        .toThrow('Unrecognized emulatedUserAgentMetadata option: platformVersoin');
+      expect(() => getFlags(`${url} --emulatedUserAgentMetadata.mobile=false`,
+          {noExitOnFailure: true}))
+        .toThrow('Unrecognized emulatedUserAgentMetadata option: mobile');
+    });
+  });
+
   describe('screenEmulation', () => {
     const url = 'http://www.example.com';
 

@@ -448,6 +448,25 @@ describe('Images: size audit', () => {
     assert.equal(result.details.items[0].expectedSize, '160 x 80');
   });
 
+  it('de-dupes by full data URL before shortening URLs for the report', async () => {
+    const prefix = 'data:image/jpeg;base64,' + 'A'.repeat(100);
+    const images = ['AAAA', 'BBBB', 'AAAA'].map(suffix => generateImage(
+      {displayedWidth: 96, displayedHeight: 96},
+      {width: 32, height: 32},
+      {},
+      prefix + suffix
+    ));
+    const result = await ImageSizeResponsiveAudit.audit({
+      ImageElements: images,
+      ViewportDimensions: {innerWidth: WIDTH, innerHeight: HEIGHT, devicePixelRatio: 1},
+    });
+
+    const urls = result.details.items.map(item => item.url);
+    assert.equal(urls.length, 2);
+    assert.equal(urls[0], urls[1]);
+    assert.ok(urls[0].length <= 100);
+  });
+
   it('sorts images by size delta', async () => {
     const result = await ImageSizeResponsiveAudit.audit({
       ImageElements: [

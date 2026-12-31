@@ -79,7 +79,9 @@ class CharsetDefined extends Audit {
     if (CHARSET_HTML_REGEX.test(artifacts.MainDocumentContent.slice(0, 1024))) {
       // If so, double-check the DOM attributes, considering both legacy http-equiv and html5 charset styles.
       isCharsetSet = isCharsetSet || artifacts.MetaElements.some(meta => {
-        return (meta.charset && IANA_REGEX.test(meta.charset)) ||
+        // Browsers strip ASCII whitespace around the label, e.g. `<meta charset=" utf-8">`.
+        // https://encoding.spec.whatwg.org/#concept-encoding-get
+        return (meta.charset && IANA_REGEX.test(meta.charset.trim())) ||
           (meta.httpEquiv === 'content-type' &&
           meta.content &&
           CHARSET_HTTP_REGEX.test(meta.content));

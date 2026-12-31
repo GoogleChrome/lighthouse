@@ -470,17 +470,17 @@ declare namespace Artifacts {
       height: number;
     };
     /**
-     * The width/height of the element as defined by matching CSS rules.
-     * These are distinct from the `computedStyles` properties in that they are the raw property value.
-     * e.g. `width` would be `"100vw"`, not the computed width in pixels.
-     * Set to `undefined` if the data was not collected.
+     * The width/height that the CSS cascade gives to the element, which includes its `width`/`height` HTML attributes.
+     * These are distinct from the pixels used in layout, which `getComputedStyle` returns: percentages are kept,
+     * e.g. `width` would be `"100%"`. Other lengths are converted to pixels, e.g. `"100vw"` to `"412px"`.
+     * Set to `undefined` if the data was not collected, which is always the case for CSS images.
      */
     cssEffectiveRules?: {
-      /** The width of the image as expressed by CSS rules. Set to `null` if there was no width set in CSS. */
+      /** The width of the image as expressed by CSS. Set to `null` if it is `auto`, which is the default. */
       width: string | null;
-      /** The height of the image as expressed by CSS rules. Set to `null` if there was no height set in CSS. */
+      /** The height of the image as expressed by CSS. Set to `null` if it is `auto`, which is the default. */
       height: string | null;
-      /** The aspect ratio of the image as expressed by CSS rules. Set to `null` if there was no aspect ratio set in CSS. */
+      /** The aspect ratio of the image as expressed by CSS. Set to `null` if it is `auto`, which is the default. */
       aspectRatio: string | null;
     };
     /** The computed styles as determined by `getComputedStyle`. */
@@ -630,7 +630,7 @@ declare namespace Artifacts {
     timings: TraceTimes;
     /** The subset of trace events from the main frame's process, sorted by timestamp. Due to cross-origin navigations, the main frame may have multiple processes, so events may be from more than one process.  */
     processEvents: Array<TraceEvent>;
-    /** The subset of trace events from the page's main thread, sorted by timestamp. */
+    /** The subset of trace events from the page's main thread, sorted by timestamp. If the main frame moved to another process, these are the main thread events of the process that it was in at the time. */
     mainThreadEvents: Array<TraceEvent>;
     /** The subset of trace events from the main frame, sorted by timestamp. */
     frameEvents: Array<TraceEvent>;
@@ -902,6 +902,7 @@ export interface TraceEvent {
       isMainFrame?: boolean;
       persistentIds?: boolean,
       processId?: number;
+      processPseudoId?: string;
       isLoadingMainFrame?: boolean;
       documentLoaderURL?: string;
       navigationId?: string;
@@ -953,6 +954,7 @@ export interface TraceEvent {
       blockingDuration?: number;
       candidateIndex?: number;
       priority?: string;
+      renderBlocking?: Lantern.Types.RenderBlocking;
       requestMethod?: string;
       resourceType?: string;
       fromCache?: boolean;
@@ -988,7 +990,7 @@ export interface TraceEvent {
   /** Timestamp of the event in microseconds. */
   ts: number;
   dur: number;
-  ph: 'B' | 'b' | 'D' | 'E' | 'e' | 'F' | 'I' | 'M' | 'N' | 'n' | 'O' | 'R' | 'S' | 'T' | 'X';
+  ph: 'B' | 'b' | 'c' | 'D' | 'E' | 'e' | 'F' | 'I' | 'M' | 'N' | 'n' | 'O' | 'R' | 'S' | 'T' | 'X';
   s?: 't';
   id?: string;
   id2?: {

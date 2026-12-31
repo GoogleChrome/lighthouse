@@ -20,6 +20,7 @@
   - [Lighthouse Integrations in Web Perf services](#lighthouse-integrations-in-web-perf-services)
   - [Lighthouse Integrations in non-Web Perf services](#lighthouse-integrations-in-non-web-perf-services)
   - [Plugins](#plugins)
+  - [Stack Packs](#stack-packs)
   - [Related projects](#related-projects)
 - [FAQ](#faq)
   * [How does Lighthouse work?](#how-does-lighthouse-work)
@@ -95,9 +96,11 @@ Configuration:
                                  Additionally, use the CHROME_PATH environment variable to use a specific Chrome binary. Requires Chromium version 66.0 or later. If omitted, any detected Chrome Canary or Chrome stable will be used.  [string] [default: ""]
   --port                         The port to use for the debugging protocol. Use 0 for a random port  [number] [default: 0]
   --hostname                     The hostname to use for the debugging protocol.  [string] [default: "localhost"]
+  --reuse-page                   Run in the page that is already open in the connected browser instead of opening a new one. Only used when the browser has exactly one page open.  [boolean]
   --form-factor                  Determines how performance metrics are scored and if mobile-only audits are skipped. For desktop, use --preset=desktop instead.  [string] [choices: "mobile", "desktop"]
   --screenEmulation              Sets screen emulation parameters. See also --preset. Use --screenEmulation.disabled to disable. Otherwise set these 4 parameters individually: --screenEmulation.mobile --screenEmulation.width=360 --screenEmulation.height=640 --screenEmulation.deviceScaleFactor=2
   --emulatedUserAgent            Sets useragent emulation  [string]
+  --emulatedUserAgentMetadata    Sets the user agent client hints sent with the emulated useragent. Use --no-emulatedUserAgentMetadata to send none. Otherwise set any of these 4 parameters individually: --emulatedUserAgentMetadata.platform=Windows --emulatedUserAgentMetadata.platformVersion=15.0.0 --emulatedUserAgentMetadata.architecture=x86 --emulatedUserAgentMetadata.model=""
   --max-wait-for-load            The timeout (in milliseconds) to wait before the page is considered done loading and the run should continue. WARNING: Very high values can lead to large traces and instability  [number]
   --enable-error-reporting       Enables error reporting, overriding any saved preference. --no-enable-error-reporting will do the opposite. More: https://github.com/GoogleChrome/lighthouse/blob/main/docs/error-reporting.md  [boolean]
   --gather-mode, -G              Collect artifacts from a connected browser and save to disk. (Artifacts folder path may optionally be provided). If audit-mode is not also enabled, the run will quit early.
@@ -398,6 +401,12 @@ This section details services that have integrated Lighthouse data. If you're wo
 * **[lighthouse-plugin-publisher-ads](https://github.com/googleads/publisher-ads-lighthouse-plugin)** - a tool to improve ad speed and overall quality through a series of automated audits. At the moment, this is primarily targeted at sites using Google Ad Manager. This tool will aid in resolving discovered problems, providing a tool to be used to evaluate effectiveness of iterative changes while suggesting actionable feedback.
 
 * **[lighthouse-plugin-crux](https://github.com/dvelasquez/lighthouse-plugin-crux)** - a plugin that quickly gathers real-user-metrics data from the [Chrome UX Report API](https://developers.google.com/web/tools/chrome-user-experience-report/api/reference).
+
+## Stack Packs
+
+Lighthouse detects the technologies a page is built with (such as WordPress, React, or Angular) and uses [Stack Packs](https://github.com/GoogleChrome/lighthouse-stack-packs) to display stack-specific recommendations alongside relevant audits.
+
+See the repository for the full list of supported stacks, or read its [contributing guide](https://github.com/GoogleChrome/lighthouse-stack-packs/blob/master/CONTRIBUTING.md) to add or update a stack pack.
 
 ## Related projects
 

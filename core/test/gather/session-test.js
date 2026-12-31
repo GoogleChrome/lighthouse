@@ -196,6 +196,23 @@ describe('ProtocolSession', () => {
       const resultPromise = session.sendCommand('Page.navigate', {url: ''});
       await expect(resultPromise).rejects.toThrow('Url is not valid');
     });
+
+    it('maps Tracing.start already started error to TRACING_ALREADY_STARTED', async () => {
+      rawSend.mockRejectedValue(
+        new Error('Tracing has already been started (possibly in another tab).')
+      );
+      const resultPromise = session.sendCommand('Tracing.start');
+      await expect(resultPromise).rejects.toMatchObject({
+        code: 'TRACING_ALREADY_STARTED',
+        lhrRuntimeError: true,
+        friendlyMessage: expect.toBeDisplayString(
+          'Tracing has already been started in Chrome. ' +
+          'Running multiple Lighthouse runs concurrently in the same Chrome instance ' +
+          'is not supported. Launch a separate Chrome instance for each concurrent run, ' +
+          'or restart Chrome and try again.'
+        ),
+      });
+    });
   });
 
   describe('.has/get/setNextProtocolTimeout', () => {

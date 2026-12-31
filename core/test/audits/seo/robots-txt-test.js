@@ -36,6 +36,39 @@ describe('SEO: robots.txt audit', () => {
     });
   });
 
+  it('fails when fetch fails with a non-CSP error message', () => {
+    const auditResult = RobotsTxtAudit.audit({
+      RobotsTxt: {
+        status: null,
+        content: null,
+        errorMessage: 'Timed out fetching resource',
+      },
+    });
+
+    assert.equal(auditResult.score, 0);
+    assert.equal(auditResult.notApplicable, undefined);
+    expect(auditResult.explanation).toBeDisplayString(
+      'Fetch of robots.txt failed: Timed out fetching resource'
+    );
+  });
+
+  it('is not applicable when fetch is blocked by CSP', () => {
+    const errorMessage = 'Protocol error (Network.loadNetworkResource): CSP violation';
+    const auditResult = RobotsTxtAudit.audit({
+      RobotsTxt: {
+        status: null,
+        content: null,
+        errorMessage,
+      },
+    });
+
+    assert.equal(auditResult.score, 1);
+    assert.equal(auditResult.notApplicable, true);
+    expect(auditResult.explanation).toBeDisplayString(
+      `Fetch of robots.txt failed: ${errorMessage}`
+    );
+  });
+
   it('fails when request for /robots.txt returns a HTTP500+ or 429 error', () => {
     const testData = [
       {

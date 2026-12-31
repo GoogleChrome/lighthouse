@@ -146,6 +146,10 @@ function getYargsParser(manualArgv) {
         default: '127.0.0.1',
         describe: 'The hostname to use for the debugging protocol.',
       },
+      'reuse-page': {
+        type: 'boolean',
+        describe: 'Run in the page that is already open in the connected browser instead of opening a new one. Only used when the browser has exactly one page open.',
+      },
       'form-factor': {
         type: 'string',
         describe: 'Determines how performance metrics are scored and if mobile-only audits are skipped. For desktop, use --preset=desktop instead.',
@@ -158,6 +162,10 @@ function getYargsParser(manualArgv) {
         type: 'string',
         coerce: coerceOptionalStringBoolean,
         describe: 'Sets useragent emulation',
+      },
+      'emulatedUserAgentMetadata': {
+        describe: 'Sets the user agent client hints sent with the emulated useragent. Use --no-emulatedUserAgentMetadata to send none. Otherwise set any of these 4 parameters individually: --emulatedUserAgentMetadata.platform=Windows --emulatedUserAgentMetadata.platformVersion=15.0.0 --emulatedUserAgentMetadata.architecture=x86 --emulatedUserAgentMetadata.model=""',
+        coerce: coerceEmulatedUserAgentMetadata,
       },
       'max-wait-for-load': {
         type: 'number',
@@ -215,11 +223,18 @@ function getYargsParser(manualArgv) {
     })
     .group([
       'save-assets', 'list-all-audits', 'list-locales', 'list-trace-categories', 'additional-trace-categories',
-      'config-path', 'preset', 'chrome-flags', 'port', 'hostname', 'form-factor', 'screenEmulation', 'emulatedUserAgent',
-      'max-wait-for-load', 'enable-error-reporting', 'gather-mode', 'audit-mode',
+      'config-path', 'preset', 'chrome-flags', 'port', 'hostname', 'reuse-page', 'form-factor', 'screenEmulation', 'emulatedUserAgent',
+      'emulatedUserAgentMetadata', 'max-wait-for-load', 'enable-error-reporting', 'gather-mode', 'audit-mode',
       'only-audits', 'only-categories', 'skip-audits', 'disable-full-page-screenshot', 'ignore-status-code',
       'url-file', 'fail-fast',
     ], 'Configuration:')
+    // Without a type, yargs would parse a value like `13.0` as a number.
+    .string([
+      'emulatedUserAgentMetadata.platform',
+      'emulatedUserAgentMetadata.platformVersion',
+      'emulatedUserAgentMetadata.architecture',
+      'emulatedUserAgentMetadata.model',
+    ])
 
     // Output
     .options({
@@ -591,6 +606,50 @@ function coerceScreenEmulation(value) {
   }
 
   return screenEmulationSettings;
+}
+
+/**
+ * Take yarg's unchecked value and ensure it is a proper LH.SharedFlagsSettings['emulatedUserAgentMetadata'].
+ * @param {unknown} value
+ * @return {Partial<LH.UserAgentMetadataSettings>|false|undefined}
+ */
+function coerceEmulatedUserAgentMetadata(value) {
+  if (value === undefined) return;
+
+  // `--no-emulatedUserAgentMetadata`
+  if (value === false) return false;
+
+  if (!isObjectOfUnknownValues(value)) {
+    throw new Error(`Invalid value: Argument 'emulatedUserAgentMetadata' must be an object, specified per-property ('emulatedUserAgentMetadata.platform', 'emulatedUserAgentMetadata.model', etc)`);
+  }
+
+  /** @type {Array<keyof LH.UserAgentMetadataSettings>} */
+  const keys = ['platform', 'platformVersion', 'architecture', 'model'];
+  /** @type {Set<string>} */
+  const validKeys = new Set([
+    ...keys,
+    // Yargs keeps the dashed key alongside its camelCase expansion (e.g. `platform-version`).
+    'platform-version',
+  ]);
+  for (const key of Object.keys(value)) {
+    if (!validKeys.has(key)) {
+      throw new Error(`Unrecognized emulatedUserAgentMetadata option: ${key}`);
+    }
+  }
+
+  /** @type {Partial<LH.UserAgentMetadataSettings>} */
+  const userAgentMetadata = {};
+
+  for (const key of keys) {
+    const possibleSetting = value[key];
+    if (possibleSetting === undefined) continue;
+    if (typeof possibleSetting !== 'string') {
+      throw new Error(`Invalid value: 'emulatedUserAgentMetadata.${key}' must be a string`);
+    }
+    userAgentMetadata[key] = possibleSetting;
+  }
+
+  return userAgentMetadata;
 }
 
 export {

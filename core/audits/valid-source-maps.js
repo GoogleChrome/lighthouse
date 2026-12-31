@@ -118,7 +118,8 @@ class ValidSourceMaps extends Audit {
           if (!map) continue;
           const sourcesContent = map.sourcesContent || [];
           for (let i = 0; i < map.sources.length; i++) {
-            if (sourcesContent.length < i || !sourcesContent[i]) missingSourcesContentCount += 1;
+            // An empty string is the content of an empty file, so it is not missing.
+            if (typeof sourcesContent[i] !== 'string') missingSourcesContentCount += 1;
           }
         }
         if (missingSourcesContentCount > 0) {

@@ -42,6 +42,41 @@ describe('getBaseArtifacts', () => {
   it('should fetch benchmark index', async () => {
     const artifacts = await getBaseArtifacts(resolvedConfig, driverMock.asDriver(), {gatherMode});
     expect(artifacts.BenchmarkIndex).toEqual(500);
+    expect(driverMock._executionContext.evaluate).toHaveBeenCalledTimes(2);
+  });
+
+  it('should reuse cached benchmark index when provided', async () => {
+    const artifacts = await getBaseArtifacts(
+      resolvedConfig,
+      driverMock.asDriver(),
+      {gatherMode},
+      {benchmarkIndex: 1234}
+    );
+    expect(artifacts.BenchmarkIndex).toEqual(1234);
+    // Only getDevicePixelRatio should be evaluated, not computeBenchmarkIndex.
+    expect(driverMock._executionContext.evaluate).toHaveBeenCalledTimes(1);
+  });
+
+  it('should skip benchmark index in snapshot mode', async () => {
+    const artifacts = await getBaseArtifacts(
+      resolvedConfig,
+      driverMock.asDriver(),
+      {gatherMode: 'snapshot'}
+    );
+    expect(artifacts.BenchmarkIndex).toEqual(0);
+    // Only getDevicePixelRatio should be evaluated, not computeBenchmarkIndex.
+    expect(driverMock._executionContext.evaluate).toHaveBeenCalledTimes(1);
+  });
+
+  it('should still use cached benchmark index in snapshot mode when provided', async () => {
+    const artifacts = await getBaseArtifacts(
+      resolvedConfig,
+      driverMock.asDriver(),
+      {gatherMode: 'snapshot'},
+      {benchmarkIndex: 1234}
+    );
+    expect(artifacts.BenchmarkIndex).toEqual(1234);
+    expect(driverMock._executionContext.evaluate).toHaveBeenCalledTimes(1);
   });
 
   it('should fetch host user agent', async () => {

@@ -41,10 +41,10 @@ const DEFAULT_HOSTNAME = '127.0.0.1';
 const DEFAULT_PORT = 9222;
 
 /**
- * @param {{driver: Driver, resolvedConfig: LH.Config.ResolvedConfig, requestor: LH.NavigationRequestor}} args
+ * @param {{driver: Driver, resolvedConfig: LH.Config.ResolvedConfig, requestor: LH.NavigationRequestor, benchmarkIndex?: number}} args
  * @return {Promise<{baseArtifacts: LH.BaseArtifacts}>}
  */
-async function _setup({driver, resolvedConfig, requestor}) {
+async function _setup({driver, resolvedConfig, requestor, benchmarkIndex}) {
   await driver.connect();
 
   // We can't trigger the navigation through user interaction if we reset the page before starting.
@@ -58,7 +58,12 @@ async function _setup({driver, resolvedConfig, requestor}) {
     await driver._networkMonitor?.enable();
   }
 
-  const baseArtifacts = await getBaseArtifacts(resolvedConfig, driver, {gatherMode: 'navigation'});
+  const baseArtifacts = await getBaseArtifacts(
+    resolvedConfig,
+    driver,
+    {gatherMode: 'navigation'},
+    {benchmarkIndex}
+  );
 
   const {warnings} =
     await prepare.prepareTargetForNavigationMode(driver, resolvedConfig.settings, requestor);
@@ -254,11 +259,11 @@ async function _cleanup({requestedUrl, driver, resolvedConfig}) {
 /**
  * @param {LH.Puppeteer.Page|undefined} page
  * @param {LH.NavigationRequestor|undefined} requestor
- * @param {{config?: LH.Config, flags?: LH.Flags, signal?: AbortSignal }} [options]
+ * @param {{config?: LH.Config, flags?: LH.Flags, signal?: AbortSignal, benchmarkIndex?: number}} [options]
  * @return {Promise<LH.Gatherer.GatherResult>}
  */
 async function navigationGather(page, requestor, options = {}) {
-  const {flags = {}, config, signal} = options;
+  const {flags = {}, config, signal, benchmarkIndex} = options;
   log.setLevel(flags.logLevel || 'error');
 
   const {resolvedConfig} = await initializeConfig('navigation', config, flags);
@@ -281,8 +286,22 @@ async function navigationGather(page, requestor, options = {}) {
     if (!page) {
       const {hostname = DEFAULT_HOSTNAME, port = DEFAULT_PORT} = flags;
       lhBrowser = await puppeteer.connect({browserURL: `http://${hostname}:${port}`, defaultViewport: null});
-      lhPage = await lhBrowser.newPage();
-      page = lhPage;
+      if (flags.reusePage) {
+        const openPages = await lhBrowser.pages();
+        if (openPages.length === 1) {
+          // The existing page belongs to the user, so it is not closed during cleanup.
+          page = openPages[0];
+        } else {
+          log.warn(
+            'navigation-runner',
+            `Found ${openPages.length} open pages; expected 1 for --reuse-page. Opening a new page instead.` // eslint-disable-line max-len
+          );
+        }
+      }
+      if (!page) {
+        lhPage = await lhBrowser.newPage();
+        page = lhPage;
+      }
     }
 
     const driver = new Driver(page);
@@ -293,6 +312,7 @@ async function navigationGather(page, requestor, options = {}) {
       requestor: normalizedRequestor,
       computedCache,
       signal,
+      benchmarkIndex,
     };
     const {baseArtifacts} = await _setup(context);
 

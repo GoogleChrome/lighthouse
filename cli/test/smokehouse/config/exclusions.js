@@ -17,7 +17,7 @@ const exclusions = {
     'errors-expired-ssl', 'errors-infinite-loop',
     // Disabled because Chrome will follow the redirect first, and Lighthouse will
     // only ever see/run the final URL.
-    'redirects-client-paint-server', 'redirects-multiple-server',
+    'redirects-client-paint-server', 'redirects-cross-process', 'redirects-multiple-server',
     'redirects-single-server', 'redirects-single-client',
     'redirects-history-push-state', 'redirects-scripts',
     'redirects-http',
@@ -65,6 +65,7 @@ const exclusions = {
     'perf-preload',
     'perf-trace-elements',
     'redirects-client-paint-server',
+    'redirects-cross-process',
     'redirects-history-push-state',
     'redirects-multiple-server',
     'redirects-scripts',

@@ -60,7 +60,6 @@ function createTestState({chromeArgs, port = 0, secondaryPort = 0} = {}) {
       before(async () => {
         this.browser = await puppeteer.launch({
           executablePath: getChromePath(),
-          ignoreDefaultArgs: ['--enable-automation'],
           args: chromeArgs,
         });
       });

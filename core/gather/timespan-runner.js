@@ -25,11 +25,11 @@ const str_ = i18n.createIcuMessageFn(import.meta.url, UIStrings);
 
 /**
  * @param {LH.Puppeteer.Page} page
- * @param {{config?: LH.Config, flags?: LH.Flags}} [options]
+ * @param {{config?: LH.Config, flags?: LH.Flags, benchmarkIndex?: number}} [options]
  * @return {Promise<{endTimespanGather(): Promise<LH.Gatherer.GatherResult>}>}
  */
 async function startTimespanGather(page, options = {}) {
-  const {flags = {}, config} = options;
+  const {flags = {}, config, benchmarkIndex} = options;
   log.setLevel(flags.logLevel || 'error');
 
   const {resolvedConfig} = await initializeConfig('timespan', config, flags);
@@ -39,7 +39,12 @@ async function startTimespanGather(page, options = {}) {
   /** @type {Map<string, LH.ArbitraryEqualityMap>} */
   const computedCache = new Map();
   const artifactDefinitions = resolvedConfig.artifacts || [];
-  const baseArtifacts = await getBaseArtifacts(resolvedConfig, driver, {gatherMode: 'timespan'});
+  const baseArtifacts = await getBaseArtifacts(
+    resolvedConfig,
+    driver,
+    {gatherMode: 'timespan'},
+    {benchmarkIndex}
+  );
   const artifactState = getEmptyArtifactState();
   /** @type {Omit<import('./runner-helpers.js').CollectPhaseArtifactOptions, 'phase'>} */
   const phaseOptions = {

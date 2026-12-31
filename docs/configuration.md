@@ -82,7 +82,7 @@ For full list see [our config settings typedef](https://github.com/GoogleChrome/
 
 ### `artifacts: Object[]`
 
-The list of artifacts to collect on a single Lighthouse run. This property is required and on extension will be concatenated with the existing set of artifacts.
+The list of artifacts to collect on a single Lighthouse run. This property is required and on extension will be merged with the existing set of artifacts by `id` (new `id`s are appended and matching `id`s override the default entry).
 
 ```js
 {
@@ -96,8 +96,39 @@ The list of artifacts to collect on a single Lighthouse run. This property is re
 | Name | Type | Description |
 | -- | -- | -- |
 | id | `string` | Unique identifier for this artifact. This is how the artifact is referenced in audits. |
-| gatherer | `string` | Gatherer used to produce this artifact. Does not need to be unique within the `artifacts` list. |
+| gatherer | <code>string&#124;Gatherer&#124;Object</code> | Gatherer used to produce this artifact (a path string, a `Gatherer` class or instance, or an object with `path`, `implementation`, or `instance`). Does not need to be unique within the `artifacts` list. |
 | alwaysGather | `boolean` (optional) | If `true`, the artifact will always be collected (provided it supports the gather mode) even if no active audit requires it. |
+
+#### Replacing a default gatherer
+
+To replace a default gatherer when extending `lighthouse:default`, declare an entry in `artifacts` with the same `id` as the default entry in [`default-config.js`](https://github.com/GoogleChrome/lighthouse/blob/main/core/config/default-config.js):
+
+```js
+import {Gatherer} from 'lighthouse';
+
+class CustomAccessibility extends Gatherer {
+  meta = {
+    supportedModes: ['navigation'],
+  };
+
+  getArtifact(passContext) {
+    // Collect and return a custom Accessibility artifact matching the shape
+    // expected by the built-in accessibility audits.
+  }
+}
+
+/** @type {import('lighthouse').Config} */
+const config = {
+  extends: 'lighthouse:default',
+  artifacts: [
+    {id: 'Accessibility', gatherer: CustomAccessibility},
+  ],
+};
+
+export default config;
+```
+
+When overriding a default gatherer, `gatherer` must be a `Gatherer` subclass (as shown above) or a module path string (see the [custom audit recipe](./recipes/custom-audit/custom-config.js)).
 
 ### `audits: (string|Object)[]`
 

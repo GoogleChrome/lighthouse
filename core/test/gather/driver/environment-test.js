@@ -85,6 +85,11 @@ describe('Warnings', () => {
       Object.assign(context.baseArtifacts, {BenchmarkIndex: 1500});
       expect(environment.getSlowHostCpuWarning(context)).toBe(undefined);
     });
+
+    it('should ignore zero benchmarkindex values', () => {
+      Object.assign(context.baseArtifacts, {BenchmarkIndex: 0});
+      expect(environment.getSlowHostCpuWarning(context)).toBe(undefined);
+    });
   });
 
   describe('.getEnvironmentWarnings()', () => {
