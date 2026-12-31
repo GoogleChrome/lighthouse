@@ -8,6 +8,11 @@
 // eslint-disable-next-line max-len
 const PUNCTUATOR_REGEX = /(return|case|else|{|\(|\[|\.\.\.|;|,|<|>|<=|>=|==|!=|===|!==|\+|-|\*|%|\*\*|\+\+|--|<<|>>|>>>|&|\||\^|!|~|&&|\|\||\?|:|=|\+=|-=|\*=|%=|\*\*=|<<=|>>=|>>>=|&=|\|=|\^=|=>|\/|\/=|\})$/;
 
+// Minifiers keep `/*! */` comments and the ones with these tags.
+// https://github.com/terser/terser#format-options
+// https://esbuild.github.io/api/#legal-comments
+const LICENSE_COMMENT_REGEX = /^!|@(license|preserve|copyright)\b/i;
+
 /**
  * Look backwards from `lastTokenEnd` in `content` for an ECMAScript punctuator.
  * This is used to differentiate a RegExp from a divide statement.
@@ -119,7 +124,8 @@ function computeTokenLength(content, features) {
         // Start the multi-line comment
         isInMultilineComment = true;
         // Check if it's a license comment so we know whether to count it
-        isInLicenseComment = content[i + 2] === '!';
+        const comment = content.slice(i + 2, content.indexOf('*/', i + 2));
+        isInLicenseComment = LICENSE_COMMENT_REGEX.test(comment);
         // += 2 because we are processing 2 characters, not just 1
         if (isInLicenseComment) totalTokenLength += 2;
         // Skip over the '*' character since we've already processed it

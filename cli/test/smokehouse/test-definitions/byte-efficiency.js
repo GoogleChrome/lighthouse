@@ -116,7 +116,7 @@ const expectations = {
           items: [
             {
               url: 'http://localhost:10200/byte-efficiency/script.js',
-              wastedBytes: '45816 +/- 100',
+              wastedBytes: '45729 +/- 100',
               wastedPercent: '87 +/- 5',
             },
             {
