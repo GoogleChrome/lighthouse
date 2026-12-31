@@ -270,6 +270,47 @@ Array [
         .toEqual(2);
       spy.mockRestore();
     });
+
+    it('should block url patterns in OOPIFs and workers', async () => {
+      state.server.baseDir = `${LH_ROOT}/cli/test/fixtures`;
+      const {page, serverBaseUrl} = state;
+
+      await page.goto(`${serverBaseUrl}/oopif-scripts-timespan.html`);
+
+      const run = await api.startTimespan(state.page, {
+        flags: {
+          onlyAudits: ['network-requests'],
+          blockedUrlPatterns: ['*simple-script.js*'],
+        },
+      });
+      for (const iframe of page.frames()) {
+        if (iframe.url().includes('/oopif-simple-page.html')) {
+          await iframe.click('button');
+        }
+      }
+      await page.waitForNetworkIdle().catch(() => {});
+      const result = await run.endTimespan();
+
+      if (!result) throw new Error('Lighthouse failed to produce a result');
+
+      const networkRequestsDetails = /** @type {LH.Audit.Details.Table} */ (
+        result.lhr.audits['network-requests'].details);
+      const statusCodesByUrl = Object.fromEntries(
+        networkRequestsDetails.items.map(r => [r.url, r.statusCode]));
+
+      expect(statusCodesByUrl).toEqual({
+        'http://localhost:10200/simple-script.js': -1,
+        'http://localhost:10200/simple-script.js?esm': -1,
+        'http://localhost:10200/simple-script.js?importScripts': -1,
+        'http://localhost:10200/simple-worker.js': 200,
+        'http://localhost:10200/simple-worker.mjs': 200,
+        'http://localhost:10503/simple-script.js': -1,
+        'http://localhost:10503/simple-script.js?esm': -1,
+        'http://localhost:10503/simple-script.js?importScripts': -1,
+        'http://localhost:10503/simple-worker.js': 200,
+        'http://localhost:10503/simple-worker.mjs': 200,
+      });
+    });
   });
 
   describe('navigation', () => {
