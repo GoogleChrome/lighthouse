@@ -112,13 +112,14 @@ async function resetStorageForUrl(session, url, clearStorageTypes) {
  *
  * This method assumes `prepareTargetForNavigationMode` or `prepareTargetForTimespanMode` has already been invoked.
  *
- * @param {LH.Gatherer.ProtocolSession} session
+ * @param {LH.Gatherer.Driver} driver
  * @param {LH.Config.Settings} settings
  */
-async function prepareThrottlingAndNetwork(session, settings) {
+async function prepareThrottlingAndNetwork(driver, settings) {
   const status = {msg: 'Preparing network conditions', id: `lh:gather:prepareThrottlingAndNetwork`};
   log.time(status);
 
+  const session = driver.defaultSession;
   await emulation.throttle(session, settings);
 
   // Set request blocking before any network activity.
@@ -126,6 +127,14 @@ async function prepareThrottlingAndNetwork(session, settings) {
   // neccessary at the beginning of the next section.
   const blockedUrls = settings.blockedUrlPatterns || [];
   await session.sendCommand('Network.setBlockedURLs', {urls: blockedUrls});
+  if (blockedUrls.length) {
+    // `Network.setBlockedURLs` only applies to the target it is sent to, so repeat it for OOPIFs and
+    // workers. Those targets can close at any time, so errors are ignored.
+    await driver.targetManager.onTargetAttached(async ({session: targetSession}) => {
+      if (targetSession === session) return;
+      await targetSession.sendCommandAndIgnore('Network.setBlockedURLs', {urls: blockedUrls});
+    });
+  }
 
   const headers = settings.extraHeaders;
   if (headers) await session.sendCommand('Network.setExtraHTTPHeaders', {headers});
@@ -159,7 +168,7 @@ async function prepareTargetForTimespanMode(driver, settings) {
   log.time(status);
 
   await prepareDeviceEmulation(driver, settings);
-  await prepareThrottlingAndNetwork(driver.defaultSession, settings);
+  await prepareThrottlingAndNetwork(driver, settings);
   await warmUpIntlSegmenter(driver);
 
   log.timeEnd(status);
@@ -222,7 +231,7 @@ async function prepareTargetForNavigationMode(driver, settings, requestor) {
     warnings.push(...storageWarnings);
   }
 
-  await prepareThrottlingAndNetwork(driver.defaultSession, settings);
+  await prepareThrottlingAndNetwork(driver, settings);
 
   log.timeEnd(status);
 

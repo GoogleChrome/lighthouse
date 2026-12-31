@@ -21,7 +21,8 @@ let prepare;
 let constants;
 
 const url = 'https://example.com';
-let sessionMock = createMockSession();
+let driverMock = createMockDriver();
+let sessionMock = driverMock._session;
 
 describe('driver/prepare', () => {
   before(async () => {
@@ -38,7 +39,8 @@ describe('driver/prepare', () => {
   });
 
   beforeEach(() => {
-    sessionMock = createMockSession();
+    driverMock = createMockDriver();
+    sessionMock = driverMock._session;
     sessionMock.sendCommand
     .mockResponse('Network.emulateNetworkConditions')
     .mockResponse('Emulation.setCPUThrottlingRate')
@@ -58,7 +60,7 @@ describe('driver/prepare', () => {
   describe('.prepareThrottlingAndNetwork()', () => {
     it('sets throttling appropriately', async () => {
       await prepare.prepareThrottlingAndNetwork(
-      sessionMock.asSession(),
+      driverMock.asDriver(),
       {
         ...constants.defaultSettings,
         throttlingMethod: 'devtools',
@@ -85,7 +87,7 @@ describe('driver/prepare', () => {
 
     it('disables throttling', async () => {
       await prepare.prepareThrottlingAndNetwork(
-      sessionMock.asSession(),
+      driverMock.asDriver(),
       {
         ...constants.defaultSettings,
         throttlingMethod: 'provided',
@@ -113,7 +115,7 @@ describe('driver/prepare', () => {
 
     it('unsets url patterns when empty', async () => {
       await prepare.prepareThrottlingAndNetwork(
-      sessionMock.asSession(),
+      driverMock.asDriver(),
       {
         ...constants.defaultSettings,
         blockedUrlPatterns: null,
@@ -123,11 +125,12 @@ describe('driver/prepare', () => {
       expect(sessionMock.sendCommand.findInvocation('Network.setBlockedURLs')).toEqual({
         urls: [],
       });
+      expect(driverMock._targetManager.onTargetAttached).not.toHaveBeenCalled();
     });
 
     it('blocks url patterns', async () => {
       await prepare.prepareThrottlingAndNetwork(
-      sessionMock.asSession(),
+      driverMock.asDriver(),
       {
         ...constants.defaultSettings,
         blockedUrlPatterns: ['https://a.example.com'],
@@ -139,9 +142,52 @@ describe('driver/prepare', () => {
       });
     });
 
+    it('blocks url patterns in OOPIFs and workers', async () => {
+      const iframeSession = createMockSession();
+      const workerSession = createMockSession();
+      const closedIframeSession = createMockSession();
+      iframeSession.sendCommand.mockResponse('Network.setBlockedURLs');
+      workerSession.sendCommand.mockResponse('Network.setBlockedURLs');
+      closedIframeSession.sendCommand
+        .mockResponse('Network.setBlockedURLs', () => Promise.reject(new Error('Target closed')));
+
+      driverMock._targetManager.onTargetAttached.mockImplementation(async (listener) => {
+        await listener({
+          target: /** @type {any} */ ({type: 'page', targetId: 'MAIN_FRAME'}),
+          session: sessionMock.asSession(),
+        });
+        await listener({
+          target: /** @type {any} */ ({type: 'iframe', targetId: 'CLOSED_FRAME'}),
+          session: closedIframeSession.asSession(),
+        });
+        await listener({
+          target: /** @type {any} */ ({type: 'iframe', targetId: 'OOPIF_FRAME'}),
+          session: iframeSession.asSession(),
+        });
+        await listener({
+          target: /** @type {any} */ ({type: 'worker', targetId: 'WORKER'}),
+          session: workerSession.asSession(),
+        });
+      });
+
+      await prepare.prepareThrottlingAndNetwork(
+        driverMock.asDriver(),
+        {
+          ...constants.defaultSettings,
+          blockedUrlPatterns: ['https://a.example.com'],
+        }
+      );
+
+      for (const session of [sessionMock, iframeSession, workerSession]) {
+        expect(session.sendCommand.findAllInvocations('Network.setBlockedURLs')).toEqual([
+          {urls: ['https://a.example.com']},
+        ]);
+      }
+    });
+
     it('sets extraHeaders', async () => {
       await prepare.prepareThrottlingAndNetwork(
-      sessionMock.asSession(),
+      driverMock.asDriver(),
       {...constants.defaultSettings, extraHeaders: {'Cookie': 'monster', 'x-men': 'wolverine'}}
       );
 
@@ -155,7 +201,6 @@ describe('driver/prepare', () => {
   });
 
   describe('.prepareTargetForNavigationMode()', () => {
-    let driverMock = createMockDriver();
     let requestor = fnAny();
 
     beforeEach(() => {
@@ -322,8 +367,6 @@ describe('driver/prepare', () => {
   });
 
   describe('.prepareTargetForTimespanMode()', () => {
-    let driverMock = createMockDriver();
-
     beforeEach(() => {
       driverMock = createMockDriver();
       sessionMock = driverMock._session;
