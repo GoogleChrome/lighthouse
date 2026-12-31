@@ -18,6 +18,8 @@ const throwNotConnectedFn = () => {
 /** @type {LH.Gatherer.ProtocolSession} */
 const throwingSession = {
   setTargetInfo: throwNotConnectedFn,
+  getDefaultProtocolTimeout: throwNotConnectedFn,
+  setDefaultProtocolTimeout: throwNotConnectedFn,
   hasNextProtocolTimeout: throwNotConnectedFn,
   getNextProtocolTimeout: throwNotConnectedFn,
   setNextProtocolTimeout: throwNotConnectedFn,

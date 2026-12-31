@@ -10,6 +10,8 @@ import {createMockCdpSession} from './mock-driver.js';
 
 /** @type {Array<keyof LH.Gatherer.ProtocolSession>} */
 const DELEGATED_FUNCTIONS = [
+  'getDefaultProtocolTimeout',
+  'setDefaultProtocolTimeout',
   'hasNextProtocolTimeout',
   'getNextProtocolTimeout',
   'setNextProtocolTimeout',
