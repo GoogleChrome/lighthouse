@@ -42,7 +42,7 @@ describe('Has inspector issues audit', () => {
       {
         resolutionStatus: 'MixedContentBlocked',
         insecureURL: 'www.mixedcontent.com',
-        mainResourceURL: 'www.mixedcontent.com',
+        mainResourceURL: 'www.mainresource.com',
       },
       {
         resolutionStatus: 'MixedContentWarning',
@@ -66,7 +66,7 @@ describe('Has inspector issues audit', () => {
         type: 'subitems',
         items: [
           {
-            // Fell back to `mainResourceURL` since no `request`.
+            // Fell back to `insecureURL` since no `request`.
             url: 'www.mixedcontent.com',
           },
           {
