@@ -17,6 +17,7 @@ import {Util} from '../../shared/util.js';
 
 const KB = 1024;
 const MAX_CONSOLE_ERRORS = 1000;
+const IGNORED_LOG_CATEGORIES = new Set(['fetch-4xx', 'xhr-4xx']);
 
 const UIStrings = {
   /** Title of a Lighthouse audit that provides detail on browser errors. This descriptive title is shown to users when no browser errors were logged into the devtools console. */
@@ -88,7 +89,8 @@ class ErrorLogs extends Audit {
 
     /** @type {Array<{source: string, description: string|undefined, sourceLocation: LH.Audit.Details.SourceLocationValue|undefined}>} */
     const consoleRows = artifacts.ConsoleMessages
-      .filter(item => item.level === 'error')
+      .filter(item => item.level === 'error' &&
+        !('category' in item && item.category && IGNORED_LOG_CATEGORIES.has(item.category)))
       .map(item => {
         const bundle = bundles.find(bundle => bundle.script.scriptId === item.scriptId);
         return {

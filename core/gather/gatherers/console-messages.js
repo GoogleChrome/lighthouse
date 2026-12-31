@@ -119,7 +119,7 @@ class ConsoleMessages extends BaseGatherer {
    * @param {LH.Crdp.Log.EntryAddedEvent} event
    */
   onLogEntry(event) {
-    const {source, level, text, stackTrace, timestamp, url, lineNumber} = event.entry;
+    const {source, level, text, category, stackTrace, timestamp, url, lineNumber} = event.entry;
 
     // JS events have a stack trace, which we use to get the column.
     // CSS/HTML events only expose a line number.
@@ -130,6 +130,7 @@ class ConsoleMessages extends BaseGatherer {
       source,
       level,
       text,
+      category,
       stackTrace,
       timestamp,
       url,

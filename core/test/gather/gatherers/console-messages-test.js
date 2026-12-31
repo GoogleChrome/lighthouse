@@ -477,4 +477,67 @@ describe('ConsoleMessages', () => {
       'Failed to load resource: the server responded with a status of 404 (File not found)');
     assert.equal(artifact[1].url, 'http://localhost:8000/favicon.ico');
   });
+
+  it('preserves category on log entries', async () => {
+    const consoleGatherer = new ConsoleMessagesGatherer();
+    const logEntries = [
+      {
+        entry: {
+          source: 'network',
+          level: 'error',
+          category: 'fetch-4xx',
+          text: 'Failed to load resource: the server responded with a status of 404 (Not Found)',
+          timestamp: 1605302299179.507,
+          url: 'http://localhost:8000/api/check',
+        },
+      },
+      {
+        entry: {
+          source: 'network',
+          level: 'error',
+          category: 'xhr-4xx',
+          text: 'Failed to load resource: the server responded with a status of 400 (Bad Request)',
+          timestamp: 1605302299180.507,
+          url: 'http://localhost:8000/api/submit',
+        },
+      },
+      {
+        entry: {
+          source: 'network',
+          level: 'error',
+          category: 'cors',
+          text: 'Access to fetch has been blocked by CORS policy',
+          timestamp: 1605302299181.507,
+          url: 'http://other.example.com/data',
+        },
+      },
+      {
+        entry: {
+          source: 'network',
+          level: 'error',
+          text: 'Failed to load resource: the server responded with a status of 500',
+          timestamp: 1605302299182.507,
+          url: 'http://localhost:8000/api/boom',
+        },
+      },
+    ];
+
+    const driver = new MockDriver();
+    const options = {driver};
+
+    await consoleGatherer.startInstrumentation(options);
+    for (const logEntry of logEntries) {
+      driver.defaultSession.fireForTest('Log.entryAdded', logEntry);
+    }
+
+    await consoleGatherer.stopInstrumentation(options);
+    const artifact = await consoleGatherer.getArtifact(options);
+
+    assert.deepEqual(artifact.map(entry => entry.category), [
+      'fetch-4xx',
+      'xhr-4xx',
+      'cors',
+      undefined,
+    ]);
+  });
 });
