@@ -482,9 +482,11 @@ export class LighthouseReportViewer {
         return;
       }
 
-      const match = url.pathname.match(/[a-f0-9]{5,}/);
+      // The path is /[username/]id[/revision]. The username can contain hex characters too, and
+      // a revision is 40 characters long, while an ID has at most 32.
+      const match = url.pathname.match(/^\/(?:[^/]+\/)?([a-f0-9]{5,32})\b/);
       if (match) {
-        history.pushState({}, '', `${LighthouseReportViewer.APP_URL}?gist=${match[0]}`);
+        history.pushState({}, '', `${LighthouseReportViewer.APP_URL}?gist=${match[1]}`);
         this._loadFromDeepLink();
       }
     } catch (err) {
