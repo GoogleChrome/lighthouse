@@ -183,9 +183,11 @@ class Canonical extends Audit {
     }
 
     // another common mistake is to have canonical pointing from all pages of the website to its root
+    // A query makes it another page, e.g. `/?p=123`.
     if (
       canonicalURL.origin === baseURL.origin &&
       canonicalURL.pathname === '/' &&
+      !canonicalURL.search &&
       baseURL.pathname !== '/'
     ) {
       return {
