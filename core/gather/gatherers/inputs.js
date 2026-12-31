@@ -63,8 +63,15 @@ function collectElements() {
     });
 
     let preventsPaste;
-    if (!inputEl.readOnly) {
-      preventsPaste = !inputEl.dispatchEvent(new ClipboardEvent('paste', {cancelable: true}));
+    // Skip inputs that take no pasted text, since a paste listener on a form also gets the events of
+    // its checkboxes and buttons. Also skip one-character inputs: they are usually the boxes of a
+    // one-time code, where the listener cancels the paste to fill in all of the boxes itself.
+    if (inputEl.matches(':read-write') && inputEl.maxLength !== 1) {
+      // A real paste event bubbles and is composed, so listeners on ancestors can cancel it too.
+      // For example, React adds all of its listeners to the root container.
+      // https://w3c.github.io/clipboard-apis/#fire-a-clipboard-event
+      const event = new ClipboardEvent('paste', {bubbles: true, cancelable: true, composed: true});
+      preventsPaste = !inputEl.dispatchEvent(event);
     }
 
     inputArtifacts.push({
