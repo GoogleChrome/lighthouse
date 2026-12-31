@@ -111,6 +111,14 @@ describe('minification estimator', () => {
       assert.equal(computeCSSTokenLength(full), minified.length);
     });
 
+    it('should handle license comments marked with a tag', () => {
+      for (const tag of ['@license', '@preserve', '@copyright']) {
+        const comment = `/**\n * ${tag} foo v1.0\n */`;
+        const js = `${comment}\nconst x = 1; /* @param */`;
+        assert.equal(computeJSTokenLength(js), comment.length + 'constx=1;'.length);
+      }
+    });
+
     it('should handle unbalanced comments', () => {
       const full = `
         /*
@@ -254,8 +262,8 @@ describe('minification estimator', () => {
     it('should handle large, real, unminified javscript files', () => {
       assert.equal(zoneJs.length, 166320);
       const minificationPct = 1 - computeJSTokenLength(zoneJs) / zoneJs.length;
-      // Unminified source script. estimated 50.2% smaller minified
-      expect(minificationPct).toBeCloseTo(0.502);
+      // Unminified source script. estimated 47.7% smaller minified
+      expect(minificationPct).toBeCloseTo(0.477);
     });
 
     it('should handle large, real, already-minified javscript files', () => {
