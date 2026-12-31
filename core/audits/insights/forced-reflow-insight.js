@@ -8,6 +8,7 @@ import {UIStrings} from '@paulirish/trace_engine/models/trace/insights/ForcedRef
 
 import {Audit} from '../audit.js';
 import * as i18n from '../../lib/i18n/i18n.js';
+import {Helpers} from '../../lib/trace-engine.js';
 import {adaptInsightToAuditProduct} from './insight-audit.js';
 
 // eslint-disable-next-line max-len
@@ -33,7 +34,12 @@ class ForcedReflowInsight extends Audit {
    * @returns {LH.Audit.Details.Table}
    */
   static makeTopFunctionTable(topLevelFunctionCallData) {
-    const {topLevelFunctionCall} = topLevelFunctionCallData;
+    // The line and column of `topLevelFunctionCall` are one-indexed if it comes from a `FunctionCall`
+    // event, but zero-indexed if it comes from a CPU profile. Source locations are zero-indexed.
+    const [event] = topLevelFunctionCallData.topLevelFunctionCallEvents;
+    const topLevelFunctionCall = Helpers.Trace.rawCallFrameForEntry(event) ??
+      topLevelFunctionCallData.topLevelFunctionCall;
+
     /** @type {LH.Audit.Details.Table['headings']} */
     const headings = [
       // eslint-disable-next-line max-len
