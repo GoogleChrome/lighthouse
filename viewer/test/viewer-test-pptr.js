@@ -352,6 +352,30 @@ describe('Lighthouse Viewer', () => {
     await ensureNoErrors();
   });
 
+  it('reads the gist ID from a gist URL', async () => {
+    await viewerPage.goto(viewerUrl, {waitUntil: 'networkidle2', timeout: 30000});
+    const id = '0d3c5a3b8c4e8f1a2b3c4d5e6f708192';
+    const revision = 'a'.repeat(40);
+    const paths = [
+      id,
+      `${id}/${revision}`,
+      `paulirish/${id}`,
+      `facebook/${id}`,
+      `facebook/${id}/${revision}`,
+      `user12345/${id}/raw`,
+    ];
+    const gistIds = await viewerPage.evaluate(paths => {
+      window.viewer._loadFromDeepLink = () => {};
+      return paths.map(path => {
+        window.viewer._loadFromGistURL(`https://gist.github.com/${path}`);
+        return new URLSearchParams(location.search).get('gist');
+      });
+    }, paths);
+
+    expect(gistIds).toEqual(paths.map(() => id));
+    await ensureNoErrors();
+  });
+
   describe('PSI', () => {
     itIfProtoExists('Renders proto roundtrip report', async () => {
       await verifyLhrLoadsWithNoErrors(`${LH_ROOT}/.tmp/sample_v2_round_trip.json`);
