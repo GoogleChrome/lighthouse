@@ -834,6 +834,7 @@ declare namespace Artifacts {
   interface ConsoleProtocolLog extends BaseConsoleMessage {
     source: Crdp.Log.LogEntry['source'],
     level: Crdp.Log.LogEntry['level'],
+    category?: Crdp.Log.LogEntry['category'],
     eventType: 'protocolLog';
   }
 

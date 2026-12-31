@@ -365,4 +365,125 @@ describe('ConsoleMessages error logs audit', () => {
       assert.equal(auditResult.details.items[0].description, 'Uncaught TypeError: x is undefined');
     });
   });
+
+  describe('ignored log categories', () => {
+    it('ignores fetch-4xx and xhr-4xx protocol log errors', async () => {
+      const context = {options: {}, computedCache: new Map()};
+      const auditResult = await ErrorLogsAudit.audit({
+        ConsoleMessages: [
+          {
+            eventType: 'protocolLog',
+            source: 'network',
+            level: 'error',
+            category: 'fetch-4xx',
+            text: 'Failed to load resource: the server responded with a status of 404 (Not Found)',
+            url: 'http://example.com/api/check',
+          },
+          {
+            eventType: 'protocolLog',
+            source: 'network',
+            level: 'error',
+            category: 'xhr-4xx',
+            text:
+              'Failed to load resource: the server responded with a status of 400 (Bad Request)',
+            url: 'http://example.com/api/submit',
+          },
+        ],
+        SourceMaps: [],
+        Scripts: [],
+      }, context);
+      assert.equal(auditResult.score, 1);
+      assert.equal(auditResult.details.items.length, 0);
+    });
+
+    it('still reports cors, untagged network errors, console.error, and exceptions', async () => {
+      const context = {options: {}, computedCache: new Map()};
+      const auditResult = await ErrorLogsAudit.audit({
+        ConsoleMessages: [
+          {
+            eventType: 'protocolLog',
+            source: 'network',
+            level: 'error',
+            category: 'fetch-4xx',
+            text: 'Ignored fetch 404',
+            url: 'http://example.com/api/404',
+          },
+          {
+            eventType: 'protocolLog',
+            source: 'network',
+            level: 'error',
+            category: 'cors',
+            text: 'CORS error',
+            url: 'http://other.example.com/data',
+          },
+          {
+            eventType: 'protocolLog',
+            source: 'network',
+            level: 'error',
+            text: 'Static 404',
+            url: 'http://example.com/missing.png',
+          },
+          {
+            eventType: 'protocolLog',
+            source: 'network',
+            level: 'error',
+            text: 'Server 500',
+            url: 'http://example.com/api/500',
+          },
+          {
+            eventType: 'consoleAPI',
+            source: 'console.error',
+            level: 'error',
+            text: 'console.error call',
+          },
+          {
+            eventType: 'exception',
+            source: 'exception',
+            level: 'error',
+            text: 'Uncaught ReferenceError: boom',
+          },
+        ],
+        SourceMaps: [],
+        Scripts: [],
+      }, context);
+      assert.equal(auditResult.score, 0);
+      assert.deepEqual(
+        auditResult.details.items.map(item => item.description),
+        [
+          'console.error call',
+          'CORS error',
+          'Server 500',
+          'Static 404',
+          'Uncaught ReferenceError: boom',
+        ]
+      );
+    });
+
+    it('does not count fetch-4xx and xhr-4xx errors toward the error limit', async () => {
+      const context = {options: {}, computedCache: new Map()};
+      const ignored = Array.from({length: MAX_CONSOLE_ERRORS}, (_, i) => ({
+        eventType: 'protocolLog',
+        source: 'network',
+        level: 'error',
+        category: i % 2 === 0 ? 'fetch-4xx' : 'xhr-4xx',
+        text: 'Failed to load resource: the server responded with a status of 404 (Not Found)',
+      }));
+      const auditResult = await ErrorLogsAudit.audit({
+        ConsoleMessages: [
+          ...ignored,
+          {
+            eventType: 'exception',
+            source: 'exception',
+            level: 'error',
+            text: 'Uncaught TypeError: real error',
+          },
+        ],
+        SourceMaps: [],
+        Scripts: [],
+      }, context);
+      assert.equal(auditResult.score, 0);
+      assert.equal(auditResult.details.items.length, 1);
+      assert.equal(auditResult.details.items[0].description, 'Uncaught TypeError: real error');
+    });
+  });
 });
