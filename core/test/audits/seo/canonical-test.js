@@ -196,6 +196,23 @@ describe('SEO: Document has valid canonical link', () => {
     });
   });
 
+  it('passes when canonical points to a page in the query of the root', async () => {
+    const mainDocumentUrl = 'https://example.com/index.php?p=123';
+    const mainResource = {url: mainDocumentUrl};
+    const devtoolsLog = networkRecordsToDevtoolsLog([mainResource]);
+    const artifacts = {
+      DevtoolsLog: devtoolsLog,
+      URL: {mainDocumentUrl},
+      LinkElements: [
+        link({rel: 'canonical', source: 'head', href: 'https://example.com/?p=123'}),
+      ],
+    };
+
+    const context = {computedCache: new Map()};
+    const auditResult = await CanonicalAudit.audit(artifacts, context);
+    assert.equal(auditResult.score, 1);
+  });
+
   it('succeeds when there are multiple identical canonical links', () => {
     const mainDocumentUrl = 'http://www.example.com/';
     const mainResource = {url: mainDocumentUrl};
