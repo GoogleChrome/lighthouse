@@ -562,20 +562,6 @@ describe('NavigationRunner', () => {
       await runner._cleanup({requestedUrl, driver, resolvedConfig});
       expect(mocks.storageMock.clearDataForOrigin).not.toHaveBeenCalled();
     });
-
-    it('should close lhPage and disconnect lhBrowser when both are provided', async () => {
-      const lhPage = /** @type {any} */ ({close: fnAny()});
-      const lhBrowser = /** @type {any} */ ({disconnect: fnAny()});
-      await runner._cleanup({requestedUrl, driver, resolvedConfig, lhPage, lhBrowser});
-      expect(lhPage.close).toHaveBeenCalled();
-      expect(lhBrowser.disconnect).toHaveBeenCalled();
-    });
-
-    it('should disconnect lhBrowser without closing a reused page', async () => {
-      const lhBrowser = /** @type {any} */ ({disconnect: fnAny()});
-      await runner._cleanup({requestedUrl, driver, resolvedConfig, lhBrowser});
-      expect(lhBrowser.disconnect).toHaveBeenCalled();
-    });
   });
 
   describe('navigation', () => {
@@ -637,6 +623,44 @@ describe('NavigationRunner', () => {
       const gatherFn = mockRunner.gather.mock.calls[0][0];
 
       await expect(gatherFn()).rejects.toThrow('Used a new page');
+    });
+
+    it('should close the page it opened and disconnect when the run fails', async () => {
+      const newPage = {
+        ...createUnusablePage('Run failed'),
+        close: fnAny().mockResolvedValue(undefined),
+      };
+      const browser = {
+        pages: fnAny(),
+        newPage: fnAny().mockResolvedValue(newPage),
+        disconnect: fnAny().mockResolvedValue(undefined),
+      };
+      puppeteerMock.connect.mockResolvedValue(browser);
+      mockRunner.gather.mockImplementation(gatherFn => gatherFn());
+
+      await expect(runner.navigationGather(undefined, requestedUrl)).rejects.toThrow('Run failed');
+      expect(newPage.close).toHaveBeenCalled();
+      expect(browser.disconnect).toHaveBeenCalled();
+    });
+
+    it('should disconnect without closing a reused page when the run fails', async () => {
+      const openPage = {
+        ...createUnusablePage('Run failed'),
+        close: fnAny().mockResolvedValue(undefined),
+      };
+      const browser = {
+        pages: fnAny().mockResolvedValue([openPage]),
+        newPage: fnAny(),
+        disconnect: fnAny().mockResolvedValue(undefined),
+      };
+      puppeteerMock.connect.mockResolvedValue(browser);
+      mockRunner.gather.mockImplementation(gatherFn => gatherFn());
+
+      const flags = {reusePage: true};
+      const gatherPromise = runner.navigationGather(undefined, requestedUrl, {flags});
+      await expect(gatherPromise).rejects.toThrow('Run failed');
+      expect(openPage.close).not.toHaveBeenCalled();
+      expect(browser.disconnect).toHaveBeenCalled();
     });
   });
 });
